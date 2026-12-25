@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Tale, type Player } from "../lib/tale";
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+/** Every line lasts a second, unless it's stopped. */
+async function begin() {
+  const played: { id: string; pos?: string }[] = [];
+  let end = () => {};
+  const voice: Player = {
+    prepare() {},
+    play(id, pos) { played.push({ id, pos }); return new Promise(r => { end = r; setTimeout(r, 1000); }); },
+    stop() { end(); },
+  };
+  const tale = new Tale(voice, () => {});
+  void tale.run();
+  const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+  const until = async (scene: string, waiting = true) => {
+    for (let i = 0; i < 400 && !(tale.view.state.scene === scene && tale.view.waiting === waiting && !tale.view.reacting); i++) await wait(0.25);
+    expect(tale.view.state.scene).toBe(scene);
+  };
+  const ids = () => played.map(p => p.id);
+  return { tale, played, ids, wait, until };
+}
+type Game = Awaited<ReturnType<typeof begin>>;
+const answer = ({ tale }: Game, ok = true) => tale.answered(tale.answering(), ok);
+async function toGrief(g: Game) {
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper"); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("grief");
+}
+async function toFinalRiddle(g: Game) {
+  await toGrief(g); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("suitorsRiddle"); answer(g);
+  await g.until("defence"); answer(g);
+  await g.until("finalRiddle");
+}
+
+test("the whole story can be won, and ends with what the player heard", async () => {
+  const g = await begin();
+  await toFinalRiddle(g);
+  await g.wait(12);
+  expect(g.tale.view.state.scene).toBe("won");
+  await g.wait(4);
+  expect(g.ids().slice(-3)).toEqual(["v1", "v2", "v3"]);
+  expect(g.tale.view).toMatchObject({ over: true, state: { torches: 3 } });
+  expect(g.tale.view.choices.map(c => [c.test, c.picked === c.target])).toEqual([["whisper", true], ["grief", true]]);
+});
+test("he whispers one word between his two lines, and it can be heard once more", async () => {
+  const g = await begin();
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper");
+  const { target, shown } = g.tale.view.cards!;
+  expect(g.ids().slice(-5)).toEqual(["k1", "k2", "w1", target, "w2"]);
+  expect(shown).toHaveLength(6);
+  g.tale.repeat();
+  await g.wait(1);
+  g.tale.repeat();
+  await g.wait(1);
+  expect(g.ids().filter(id => id === target)).toHaveLength(2);
+  expect(g.tale.view).toMatchObject({ waiting: true, line: "w2", cards: { repeated: true } });
+});
+test("a wrong word is recorded and answered", async () => {
+  const g = await begin();
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper");
+  const { target, shown } = g.tale.view.cards!;
+  const picked = shown.find(id => id !== target)!;
+  g.tale.touch("word_99"); // not on the screen
+  g.tale.touch(picked);
+  await g.wait(0.1);
+  expect(g.ids().at(-1)).toBe("t2");
+  expect(g.tale.view.choices).toEqual([{ test: "whisper", shown, target, picked }]);
+});
+test("speaking instead of touching costs a torch, then he waits for the touch again", async () => {
+  const g = await begin();
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper");
+  const { target } = g.tale.view.cards!;
+  const before = g.ids().length;
+  g.tale.heard(g.tale.listening());
+  await g.wait(1.5);
+  expect(g.ids().slice(before)).toEqual(["r1"]);
+  expect(g.tale.view).toMatchObject({ waiting: true, state: { scene: "whisper", torches: 2 }, cards: { target } });
+});
+test("the three griefs come from the left, the front and the right", async () => {
+  const g = await begin();
+  await toGrief(g);
+  const { shown, target } = g.tale.view.cards!;
+  expect(g.played.slice(-3)).toEqual(shown.map((id, i) => ({ id, pos: ["left", "front", "right"][i] })));
+  expect(target).toMatch(/^grief_\d_sad$/);
+});
+test("only the first grief choice is kept if the act starts again", async () => {
+  const g = await begin();
+  await toGrief(g);
+  const first = g.tale.view.cards!;
+  g.tale.touch(first.shown[0]);
+  await g.until("suitorsDeeds", false);
+  for (let i = 0; i < 3; i++) { g.tale.heard(g.tale.listening()); await g.wait(1.5); }
+  await g.until("grief");
+  g.tale.touch(g.tale.view.cards!.shown[1]);
+  expect(g.tale.view.choices.filter(c => c.test === "grief")).toEqual([{ test: "grief", shown: first.shown, target: first.target, picked: first.shown[0] }]);
+});
+test("cards can't be touched before he has finished", async () => {
+  const g = await begin();
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper", false);
+  g.tale.touch(g.tale.view.cards!.target);
+  expect(g.tale.view.choices).toEqual([]);
+});
+test("in the last riddle he taunts at 4 and 8 seconds, and 12 seconds of silence wins", async () => {
+  const g = await begin();
+  await toFinalRiddle(g);
+  expect(g.ids().at(-1)).toBe("f7");
+  await g.wait(3.5);
+  expect(g.ids().at(-1)).toBe("f7");
+  await g.wait(1);
+  expect(g.ids().at(-1)).toBe("f8");
+  await g.wait(4);
+  expect(g.ids().at(-1)).toBe("f9");
+  expect(g.tale.view.state.scene).toBe("finalRiddle");
+  await g.wait(3.5);
+  expect(g.tale.view.state.scene).toBe("won");
+});
+test("speaking in the last riddle starts it again once, then loses", async () => {
+  const g = await begin();
+  await toFinalRiddle(g);
+  await g.wait(9);
+  g.tale.heard(g.tale.listening());
+  await g.wait(1.5);
+  expect(g.ids().slice(-2)).toEqual(["x1", "f7"]);
+  await g.wait(1); // f7 ends, and the 12 seconds begin again
+  await g.wait(10);
+  expect(g.tale.view.state.scene).toBe("finalRiddle");
+  g.tale.heard(g.tale.listening());
+  await g.wait(2);
+  expect(g.ids().at(-1)).toBe("x2");
+  expect(g.tale.view).toMatchObject({ over: true, state: { scene: "lost" } });
+});
+test("he uses a saved attack, and an answer counts only while it's wanted", async () => {
+  const g = await begin();
+  await g.until("headsRiddle");
+  const early = g.tale.answering();
+  expect(early).not.toBeNull();
+  g.tale.answered(early, true);
+  expect(g.tale.answering()).toBeNull(); // he's replying
+  await g.until("whisper");
+  g.tale.answered(early, true); // too late
+  expect(g.tale.view.state.scene).toBe("whisper");
+  g.tale.touch(g.tale.view.cards!.target);
+  await g.until("grief"); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("suitorsRiddle"); answer(g, false);
+  await g.until("defence");
+  expect(g.ids().slice(-5)).toEqual(["q1", "k3", "k4", "p1", "b1"]);
+});

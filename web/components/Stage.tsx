@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AnswerClip } from "../lib/answer";
 import { ruleFor, type Rule } from "../lib/game";
 import { lineById, plain } from "../lib/story";
 import { Tale, type View } from "../lib/tale";
+import { Ending } from "./Ending";
+import { Grief } from "./Grief";
 import { listenFor, Mic } from "./Mic";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
+import { Whisper } from "./Whisper";
 
 const INSTRUCTIONS: Record<Rule, string> = {
   silent: "Stay silent",
@@ -16,13 +20,14 @@ const INSTRUCTIONS: Record<Rule, string> = {
 };
 const DEVELOPING = process.env.NODE_ENV === "development";
 
-type Game = { tale: Tale; voice: Voice; mic?: Mic };
+type Game = { tale: Tale; voice: Voice; mic?: Mic; answer?: AnswerClip };
 
 export function Stage() {
   const [view, setView] = useState<View | null>(null);
   const [mic, setMic] = useState<"unasked" | "asking" | "on" | "off">("unasked");
   const [hearing, setHearing] = useState("loading the speech detector"); // shown only while developing
   const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
+  const [thinking, setThinking] = useState(false); // he's judging the player's answer
   const game = useRef<Game | null>(null);
 
   async function begin() {
@@ -40,6 +45,17 @@ export function Stage() {
 
     // The detector loads during the intro, when nothing the player says can count.
     let mark: number | null = null;
+    let answerMark: number | null = null;
+    const answer = (mine.answer = new AnswerClip(async samples => {
+      const from = answerMark;
+      if (from === null || from !== tale.answering()) return;
+      setThinking(true);
+      const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+      setThinking(false);
+      setHearing(spoke ? `answer: ${text}` : "no answer in that");
+      // Until he can understand answers, more than five words counts as a good one.
+      if (spoke) tale.answered(from, text.trim().split(/\s+/).length > 5);
+    }));
     const check = async (samples: Float32Array) => {
       const from = mark;
       // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
@@ -56,11 +72,16 @@ export function Stage() {
         mark = tale.listening();
         setStirred(mark !== null);
         setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice");
+        const wanted = tale.answering();
+        if (wanted !== answerMark) answer.clear(); // left over from an earlier question
+        answerMark = wanted;
+        if (wanted !== null) answer.voiceStarted();
       },
       onEarly: check,
       onEnd: samples => {
         setStirred(false);
-        if (samples) void check(samples);
+        if (answerMark !== null) answer.voiceEnded(samples);
+        else if (samples) void check(samples);
       },
     }).then(() => setHearing("ready"), e => {
       console.error("The speech detector didn't load:", e);
@@ -69,6 +90,7 @@ export function Stage() {
   }
 
   useEffect(() => () => {
+    game.current?.answer?.clear();
     game.current?.tale.close();
     game.current?.voice.close();
     game.current?.mic?.close();
@@ -87,7 +109,7 @@ export function Stage() {
         const rule = ruleFor(tale.view.state.scene);
         if (!tale.view.waiting) tale.skip();
         else if (rule === "speak") tale.send({ type: "answered", ok: true });
-        else if (rule === "touch") tale.send({ type: "touched", correct: true });
+        else if (rule === "touch" && tale.view.cards) tale.touch(tale.view.cards.target);
         else tale.send({ type: "silenceHeld" });
       }
     };
@@ -99,22 +121,34 @@ export function Stage() {
 
   const line = view.line ? lineById(view.line) : null;
   const rule = ruleFor(view.state.scene);
-  // Answers arrive in a later task, so the public version stops at the first riddle for now.
-  const unfinished = !DEVELOPING && view.waiting;
+  // The public version stops at the first riddle until answers are understood.
+  const unfinished = !DEVELOPING && view.waiting && rule === "speak";
+  const { cards } = view;
+  // Showing the whispered word would give the answer away.
+  const secret = view.line !== null && view.line === cards?.target && cards.test === "whisper";
 
   const instruction =
-    view.state.scene === "intro" ? "Listen. The silence begins with his first tale."
+    thinking ? "He is weighing your answer"
+    : view.state.scene === "intro" ? "Listen. The silence begins with his first tale."
     : rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak"
+    : view.state.scene === "grief" && view.waiting ? "Touch the one whose grief is real. Don't speak."
     : INSTRUCTIONS[rule];
 
   return (
     <main className="stage" data-torches={view.state.torches}>
       <div className="words">
-        {line && (
+        {view.over && <Ending won={view.state.scene === "won"} choices={view.choices} />}
+        {line && !secret && !view.over && (
           <>
             <p className="hindi" lang="hi">{plain(line.text)}</p>
             <p className="english">{line.en}</p>
           </>
+        )}
+        {cards?.test === "whisper" && view.waiting && (
+          <Whisper cards={cards} onTouch={id => game.current?.tale.touch(id)} onRepeat={() => game.current?.tale.repeat()} />
+        )}
+        {cards?.test === "grief" && (
+          <Grief cards={cards} speaking={view.waiting ? null : view.line} ready={view.waiting} onTouch={id => game.current?.tale.touch(id)} />
         )}
       </div>
       <p className="rule" role="status">

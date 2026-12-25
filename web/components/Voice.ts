@@ -17,10 +17,10 @@ export class Voice implements Player {
     if (!this.clips.has(lineId)) this.clips.set(lineId, this.load(`/audio/${lineId}.mp3`));
   }
 
-  async play(lineId: string): Promise<void> {
+  async play(lineId: string, pos?: string): Promise<void> {
     const line = lineById(lineId);
     this.prepare(lineId);
-    await this.start(this.clips.get(lineId)!, line.pos, plain(line.text));
+    await this.start(this.clips.get(lineId)!, pos ?? line.pos, plain(line.text));
   }
 
   async playData(base64Mp3: string, pos: string, text = ""): Promise<void> {

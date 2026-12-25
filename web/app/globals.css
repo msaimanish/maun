@@ -93,6 +93,95 @@ body {
 .opening li + li {
   margin-top: 0.5rem;
 }
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin: 2rem auto 0;
+}
+.choices button {
+  padding: 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.4;
+  border: 1px solid var(--ember);
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.5);
+  cursor: pointer;
+}
+.choices button:hover {
+  color: #000;
+  background: var(--flame);
+}
+.choices small {
+  display: block;
+  font-size: 1rem;
+}
+.again {
+  margin-top: 1.25rem;
+  padding: 0.5rem 1rem;
+  font-size: 1.125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.again:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+
+/* The one speaking steps into the light. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.figures button {
+  padding: 0.5rem;
+  font-size: 1.125rem;
+  border-radius: 0.25rem;
+}
+.figures svg {
+  height: clamp(110px, 24dvh, 220px);
+  margin: 0 auto 0.75rem;
+  fill: #4a2814;
+  transition: fill 0.3s;
+}
+.figures .face {
+  fill: #000;
+}
+.figures [data-speaking="true"] svg {
+  fill: var(--ember);
+}
+.figures button:enabled {
+  cursor: pointer;
+}
+.figures button:enabled svg {
+  fill: #7a3a16;
+}
+.figures button:enabled:is(:hover, :focus-visible) svg {
+  fill: var(--flame);
+}
+
+.ending h1 {
+  font-size: clamp(2.25rem, 1.5rem + 3.5vw, 4rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.ending h2 {
+  margin-top: 2.5rem;
+  font-size: 1.5rem;
+  color: var(--flame);
+}
+.ending li {
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
 :focus-visible {
   outline: 3px solid #fff;
   outline-offset: 4px;
