@@ -38,6 +38,10 @@ test("a Hindi question that ends like a statement gets its question mark back", 
   const line = cleanAttack({ ...ok, hi: "तुम कहते हो कि काम ही प्यार है। तो क्या शब्द कुछ नहीं।", en: "You say actions are love. So are words nothing?" });
   expect(line?.plain).toBe("तुम कहते हो कि काम ही प्यार है। तो क्या शब्द कुछ नहीं?");
 });
+test("he never names anyone, because the two tales have different people in them", () => {
+  expect(cleanAttack({ ...ok, hi: "पहले मीरा को चुनना था। अब जादू वाले ने उसे कमा लिया?" })).toBeNull();
+  expect(cleanAttack({ ...ok, en: "First Maya should choose. Now he has earned her?" })).toBeNull();
+});
 test("he can't turn \"the one who\" into a woman the player never mentioned", () => {
   const lines = [{ ...ok, en: "First the body was nothing. Now the woman who weeps wins?" }, { ...ok, hi: "पहले शरीर कुछ नहीं। अब रोने वाली औरत जीतेगी?" }];
   for (const line of lines) {
@@ -68,14 +72,14 @@ test("a line that can't be performed never wins, however well it scores", async 
   yesEach.mockImplementation(scores({ true_2: 0.7 }));
   expect((await writeAttack(sarvam, "contradiction", beliefs))?.en).toBe("Line 1?");
 });
-test("if no line is good enough he writes once more, then gives up", async () => {
+test("if no line is good enough he writes again, three times at most", async () => {
   yesEach.mockImplementationOnce(scores({ true_1: 0.1, true_2: 0.1, true_3: 0.1, true_4: 0.49 }));
   expect(await writeAttack(sarvam, "contradiction", beliefs)).not.toBeNull();
   expect(askJson).toHaveBeenCalledTimes(2);
   askJson.mockClear();
   yesEach.mockImplementation(async (_: unknown, q: Record<string, string>) => Object.fromEntries(Object.keys(q).map(k => [k, 0.1])));
   expect(await writeAttack(sarvam, "contradiction", beliefs)).toBeNull();
-  expect(askJson).toHaveBeenCalledTimes(2);
+  expect(askJson).toHaveBeenCalledTimes(3);
 });
 test("he doesn't write again when time is short", async () => {
   yesEach.mockResolvedValue({});
@@ -96,6 +100,28 @@ test("a challenge needs a higher score, because Prism is less sure what the King
   yesEach.mockImplementation(scores(low));
   expect(await writeAttack(sarvam, "challenge", beliefs)).toBeNull();
   expect(await writeAttack(sarvam, "contradiction", beliefs)).not.toBeNull();
+});
+test("he writes from the player's own words, and the checks see the beliefs too", async () => {
+  const said = { ...beliefs, saidEarlier: "The head, the body is a garment.", saidNow: "The one who stayed by her ashes." };
+  await writeAttack(sarvam, "contradiction", said);
+  expect(JSON.parse(askJson.mock.calls[0][1])).toEqual({ earlier: said.saidEarlier, now: said.saidNow });
+  expect(yesEach.mock.calls[0][0]).toMatchObject({ earlier: "The body is nothing. (He said: The head, the body is a garment.)" });
+});
+test("names are taken out of the player's words before he writes", async () => {
+  await writeAttack(sarvam, "contradiction", { ...beliefs, saidEarlier: "Neither. Meera should choose for herself.", saidNow: "The one with Suraj's head, not chandan." });
+  expect(JSON.parse(askJson.mock.calls[0][1])).toEqual({ earlier: "Neither. the woman should choose for herself.", now: "The one with the wise friend's head, not the strong friend." });
+});
+test("a challenge uses the beliefs alone, because extra words made him mix up the two answers", async () => {
+  yesEach.mockImplementation(scores({ accuses_1: 0 }));
+  await writeAttack(sarvam, "challenge", { ...beliefs, saidEarlier: "The head.", saidNow: "The ashes." });
+  expect(JSON.parse(askJson.mock.calls[0][1])).toEqual(beliefs);
+  expect(yesEach.mock.calls[0][0]).toMatchObject(beliefs);
+});
+test("a woman he did mention may appear in the attack", async () => {
+  askJson.mockResolvedValue({ thought: "x", lines: [{ ...ok, en: "First the body was nothing. Now her ashes matter?" }] });
+  const plain = { earlier: "The body is nothing.", now: "Remains matter." };
+  expect(await writeAttack(sarvam, "contradiction", plain)).toBeNull();
+  expect(await writeAttack(sarvam, "contradiction", { ...plain, saidNow: "He stayed by her ashes." })).not.toBeNull();
 });
 test("a challenge that sounds like an accusation loses", async () => {
   yesEach.mockImplementation(scores({ accuses_1: 0.9, accuses_2: 0.05, accuses_3: 0.7, accuses_4: 0.6 }));

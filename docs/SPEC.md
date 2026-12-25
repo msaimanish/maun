@@ -60,15 +60,15 @@ If Saaras fails or is slow, the player isn't punished. **When in doubt, they sta
 
 1. Saaras turns the spoken answer into English. Typed answers skip this.
 2. Sarvam 105B extracts one belief, as a single plain sentence.
-3. Prism scores whether the two beliefs pull against each other, from 0 to 1.
+3. Prism scores whether the two beliefs pull against each other, from 0 to 1. Each belief comes with the player's words, as `belief (He said: answer)`, because a short belief loses details like the ashes. On the 20 pairs in `scripts/pairs.json`, this caught 9 of 10 clashes with 1 false accusation, against 7 and 2 for beliefs alone.
 4. At 0.4 or more, Betaal attacks the contradiction. Below that, he challenges the weaker reason and never claims a contradiction. Manish lowered this from 0.6 on 25 December. Adjust it using `scripts/contradiction_test.py`.
-5. Sarvam 105B writes four lines in Hindi and English. Prism checks each one: is it true to both beliefs, is the clash clear, is the Hindi right, and does the subtitle match? Code checks it can be performed. The line with the best weakest score wins. If none reaches 0.5, he writes once more, then a saved line plays. A challenge is checked differently (is it fair to one belief, does it raise a real doubt, does it avoid accusing him?) and needs 0.6. `web/lib/attack.ts` is the game's version, and `scripts/attack_writer.py` was the first.
+5. Sarvam 105B writes four lines in Hindi and English. For a contradiction he works from the player's own answers, with names taken out. For a challenge he sees only the beliefs. Prism checks each one: is it true to both beliefs, is the clash clear, is the Hindi right, and does the subtitle match? Code checks it can be performed. The line with the best weakest score wins. If none reaches 0.5, he writes again, up to three times in all, then a saved line plays. A challenge is checked differently (is it fair to one belief, does it raise a real doubt, does it avoid accusing him?) and needs 0.6. `web/lib/attack.ts` is the game's version, and `scripts/attack_writer.py` was the first.
 6. The performed voice records it while the player walks (lines `k3` and `k4`, then wind and footsteps). The game matches its loudness to the recorded lines.
 7. If that takes more than 20 seconds or fails, Bulbul V4 Flash says it without tags. If that fails too, play saved line `b1` or `b2`.
 
 Step 7 also keeps the game alive after the hackathon, when access to the performed voice ends.
 
-Belief text stays in the browser and is sent back when needed. The server doesn't store it.
+Beliefs and answers stay in the browser as text and are sent back when needed. The server doesn't store it.
 
 ## The take engine
 
@@ -104,7 +104,7 @@ One Next.js site on Vercel's free plan. No other server.
 | `POST /api/play` | nothing | `{playId}` or `{full: true}` |
 | `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}`, plus `failed` when it couldn't check |
 | `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors` or `defence`), and for a defence the `accusation` it answers | `{ok, belief, english}` |
-| `POST /api/attack` | JSON: `playId`, `earlier`, `now` | `{hi, en, audio, voice, kind}` or `{saved: true}` |
+| `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow` | `{hi, en, audio, voice, kind}` or `{saved: true}` |
 | `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
 | `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for both tests |
 

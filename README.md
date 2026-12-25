@@ -45,7 +45,7 @@ flowchart LR
 
 - **It gives you the benefit of the doubt.** When it isn't sure, you stayed silent. It filters out coughs, laughs and his own voice from your speakers, and a slow network never costs you a torch.
 - **It doesn't wait for you to finish.** It checks after 0.6 seconds of speech and again at 1.5, so he can interrupt you.
-- **He uses your answers against you.** Prism compares the beliefs behind your two answers. Sarvam 105B writes four replies, Prism checks each one is fair, and the best is performed while you walk. If your answers don't clash, he questions one of them instead of accusing you.
+- **He uses your answers against you.** Prism compares your two answers and the beliefs behind them. Sarvam 105B writes four replies, Prism checks each one is fair, and the best is performed while you walk. If your answers don't clash, he questions one of them instead of accusing you.
 - **Your voice isn't stored.** Only clips with a voice in them are sent to Sarvam. The game saves which word or figure you touched, and nothing about who you are.
 
 ## How it measures the voice

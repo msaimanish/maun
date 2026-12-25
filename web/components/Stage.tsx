@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
-import type { Riddle } from "../lib/beliefs";
+import type { Answer, Riddle } from "../lib/beliefs";
 import { ruleFor, type Rule, type Scene } from "../lib/game";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { Ending } from "./Ending";
@@ -37,11 +37,12 @@ async function saveChoice(playId: string | null, choice: Choice) {
   await fetch("/api/choice", { method: "POST", keepalive: true, body: JSON.stringify({ playId, ...choice }) }).catch(() => {});
 }
 
-/** His attack, made from the player's two beliefs. Null if there's nothing to go on or it takes too long, so he uses a saved line. */
-async function findAttack(playId: string, earlier: string | null, now: string | null): Promise<Attack | null> {
-  if (!earlier || !now) return null;
+/** His attack, made from the player's two answers. Null if there's nothing to go on or it takes too long, so he uses a saved line. */
+async function findAttack(playId: string, first: Answer | null, second: Answer): Promise<Attack | null> {
+  if (!first?.belief || !second.belief) return null;
+  const answers = { earlier: first.belief, now: second.belief, saidEarlier: first.english, saidNow: second.english };
   try {
-    const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify({ playId, earlier, now }), signal: AbortSignal.timeout(30_000) });
+    const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify({ playId, ...answers }), signal: AbortSignal.timeout(30_000) });
     const attack = (await reply.json()) as Partial<Attack>;
     return reply.ok && attack.audio ? (attack as Attack) : null;
   } catch {
@@ -91,7 +92,7 @@ export function Stage() {
     let mark: number | null = null;
     let answerMark: number | null = null;
     let judging = false;
-    let earlier: string | null = null; // the belief behind their first answer
+    let first: Answer | null = null; // to compare with their second
     let overHim = false; // the voice began while he was still asking, so it may be his own echo
     const answer = (mine.answer = new AnswerClip(async samples => {
       const from = answerMark;
@@ -111,8 +112,8 @@ export function Stage() {
       // With no words in it, keep listening rather than call it a weak answer.
       if (!answer || (!answer.ok && !answer.english)) return setHearing("no answer in that");
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
-      if (riddle === "heads") earlier = answer.belief;
-      if (riddle === "suitors") tale.expect(findAttack(id, earlier, answer.belief));
+      if (riddle === "heads") first = answer;
+      if (riddle === "suitors") tale.expect(findAttack(id, first, answer));
       tale.answered(from, answer.ok);
     }, 900, () => void opened?.cut()));
     const check = async (samples: Float32Array) => {

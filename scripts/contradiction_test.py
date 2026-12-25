@@ -17,14 +17,18 @@ def main():
         score_pairs(pairs)
     attack([p for p in pairs if p["conflict"]], chosen or [1, 2, 3])
 
+def with_words(p, i):
+    """The game shows Prism the short belief and what the player said (withWords in web/lib/attack.ts)."""
+    return f"{p[f'belief_{i}']} (He said: {p[f'answer_{i}']})"
+
 def score_pairs(pairs):
     scored = []
     for p in pairs:
-        score, _ = yes({"belief_1": p["a"], "belief_2": p["b"]}, CONFLICT)
+        score, _ = yes({"belief_1": with_words(p, 1), "belief_2": with_words(p, 2)}, CONFLICT)
         scored.append((score, p))
-        print(f"{score:.2f}  {'conflict' if p['conflict'] else 'fits    '}  {p['b'][:70]}")
+        print(f"{score:.2f}  {'conflict' if p['conflict'] else 'fits    '}  {p['answer_2'][:70]}")
     print("\nlimit  caught  false accusations")
-    for limit in (0.4, 0.5, 0.6, 0.7, 0.8):
+    for limit in (0.3, 0.4, 0.5, 0.6, 0.7):
         caught = sum(s >= limit and p["conflict"] for s, p in scored)
         false = sum(s >= limit and not p["conflict"] for s, p in scored)
         print(f"{limit:.1f}    {caught:2}/{sum(p['conflict'] for p in pairs)}   {false:2}/{sum(not p['conflict'] for p in pairs)}")

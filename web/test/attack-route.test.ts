@@ -32,6 +32,12 @@ test("beliefs that fit together are only challenged", async () => {
   yesEach.mockImplementation(async (_: unknown, q: object) => Object.fromEntries(Object.keys(q).map(k => [k, k.startsWith("accuses") ? 0.1 : 0.9])));
   expect((await attack(good)).body.kind).toBe("challenge");
 });
+test("Prism compares what they said as well as what they believe", async () => {
+  await attack({ ...good, saidEarlier: "The head, of course.", saidNow: "a".repeat(400) });
+  expect(yes.mock.calls[0][0]).toEqual({ belief_1: `${good.earlier} (He said: The head, of course.)`, belief_2: `${good.now} (He said: ${"a".repeat(300)})` });
+  await attack({ ...good, saidEarlier: 7, saidNow: " " });
+  expect(yes.mock.calls[1][0]).toEqual({ belief_1: good.earlier, belief_2: good.now });
+});
 test("if the performed voice fails, the fast one speaks", async () => {
   speak.mockRejectedValueOnce(new SarvamError(422));
   expect((await attack(good)).body.voice).toBe("fast");
@@ -51,6 +57,7 @@ test("no good line means a saved one, with no voice paid for", async () => {
   yesEach.mockResolvedValue({});
   expect(await attack(good)).toEqual(SAVED);
   expect(speak).not.toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith("attack:", "no line was good enough");
 });
 test("over the limit, no credits are spent", async () => {
   countCall.mockResolvedValue(false);

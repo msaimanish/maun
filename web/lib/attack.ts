@@ -4,11 +4,13 @@ export type RawAttack = { emotion: string; hi: string; en: string };
 /** "text" has the acting tag, for the performed voice. "plain" is what he says. */
 export type AttackLine = { text: string; plain: string; en: string };
 export type Kind = "contradiction" | "challenge";
-type Beliefs = { earlier: string; now: string };
+/** What the player believes, and what they actually said if we have it. */
+export type Beliefs = { earlier: string; now: string; saidEarlier?: string; saidNow?: string };
 
 const EMOTIONS = ["happy", "sad", "angry", "fear", "confused", "whisper", "shout"];
 // "ढूंढती हो", "कर रही हो": the King spoken to as a woman. Prism misses this, so code checks it.
 const FEMININE = /(?:ती|रही) हो(?![\u0900-\u097F])/;
+const NAMES = new RegExp("\\b(suraj|chandan|meera|maya)\\b|सूरज|चंदन|चन्दन|मीरा|माया".normalize(), "i");
 // The writer sometimes ends a Hindi question with a full stop.
 const QUESTION = /(क्या|क्यों|कैसे|कौन|किस|कहाँ)[^।?]*।$/;
 const WOMAN = new RegExp("\\b(woman|women|girl|lady|wife|bride|she|her)\\b|औरत|स्त्री|महिला|लड़की|पत्नी|दुल्हन".normalize(), "i");
@@ -21,6 +23,7 @@ export function cleanAttack(raw: RawAttack, beliefs?: string[]): AttackLine | nu
   if (!EMOTIONS.includes(raw.emotion)) return null;
   if (hi.length < 10 || hi.length > 220 || en.length < 1 || en.length > 300) return null;
   if (!/[\u0900-\u097F]/.test(hi) || /[A-Za-z<>[\]]/.test(hi) || FEMININE.test(hi)) return null;
+  if (NAMES.test(`${hi} ${en}`)) return null;
   if (hi.includes("?") !== en.includes("?")) return null;
   // "The one who" sometimes becomes "the woman who", which the player never said.
   if (beliefs && WOMAN.test(`${hi} ${en}`) && !beliefs.some(b => WOMAN.test(b.normalize()))) return null;
@@ -34,6 +37,10 @@ export function attackKind(conflict: number, limit = 0.4): Kind {
 
 export const CONFLICT =
   "Do these two beliefs pull against each other, so that a clever opponent could fairly accuse the speaker of contradicting himself?";
+
+/** A short belief loses details, like the ashes, so Prism also sees what they said. Tested on scripts/pairs.json:
+ *  given as separate fields, the words made it worse. */
+export const withWords = (belief: string, said?: string) => (said ? `${belief} (He said: ${said})` : belief);
 
 const OPENING = `You write for Betaal, a sly, witty ghost riding on King Vikram's back. He asks the King riddles from old tales, then turns the King's own answers against him.
 The King first said "earlier". Just now he said "now".`;
@@ -51,7 +58,8 @@ hi: "पहले तुमने कहा कि धन कुछ नहीं
 en: "First you said wealth is nothing. Now you make the richest man the judge?"
 
 Rules:
-- Say both beliefs truthfully. Never reverse them, swap them or add facts.`,
+- Say both beliefs truthfully. Never reverse them, swap them or add facts.
+- "earlier" and "now" may be his own spoken answers, heard by a machine. Throw his images back at him, such as the ashes, the garment or the spell.`,
   challenge: `Question the weaker of the King's two reasons. Do not say or suggest that he contradicted himself.
 
 First fill in "thought": one plain English sentence naming the weaker reason and a real case where it fails.
@@ -68,6 +76,7 @@ Rules:
 };
 
 const RULES = `
+- Never use anyone's name.
 - Keep the King's own terms. If he said "the one who", say "the one who" ("जो"), never "the woman who" or "the man who".
 - "hi": one or two short spoken Hindi sentences in Devanagari, under 150 characters. Say it the way people talk, starting with words like "तुमने कहा" or "तुम कहते हो". Everyday words, never bookish ones, and correct grammar. Speak to the King as "तुम", with masculine verbs. No English words, tags or brackets.
 - "en": the same line in English, for subtitles, with nothing added or left out. If "hi" ends with a question, so does "en".
@@ -108,14 +117,23 @@ const CHECKS: Record<Kind, Record<string, string>> = {
 /** The lowest score that passes. In a small test, false challenges reached 0.57 and fair ones mostly scored above 0.7. */
 const ENOUGH: Record<Kind, number> = { contradiction: 0.5, challenge: 0.6 };
 
+/** Names would end up in his lines, where cleanAttack refuses them. */
+const unnamed = (said: string) =>
+  said.replace(/\b(meera|maya)\b/gi, "the woman").replace(/\bsuraj\b/gi, "the wise friend").replace(/\bchandan\b/gi, "the strong friend");
+
 /** Sarvam 105B writes four lines and Prism checks each. The best fair one wins, or null if none is good enough. */
-export async function writeAttack(sarvam: Sarvam, kind: Kind, beliefs: Beliefs, again = () => true): Promise<AttackLine | null> {
-  const { earlier, now } = beliefs;
-  const { lines } = await sarvam.askJson<{ lines: RawAttack[] }>(`${OPENING} ${TASKS[kind]}${RULES}`, JSON.stringify({ earlier, now }), SCHEMA);
-  const state: Record<string, string> = { earlier, now };
+export async function writeAttack(sarvam: Sarvam, kind: Kind, beliefs: Beliefs, again = () => true, tries = 3): Promise<AttackLine | null> {
+  const { earlier, now, saidEarlier, saidNow } = beliefs;
+  // He writes sharper lines from a real answer than from a general belief, and Prism checks them against both.
+  // For a challenge, the extra words made him mix the two answers into something the player never said.
+  const clash = kind === "contradiction";
+  const facts = clash ? [withWords(earlier, saidEarlier), withWords(now, saidNow)] : [earlier, now];
+  const source = clash ? { earlier: unnamed(saidEarlier ?? earlier), now: unnamed(saidNow ?? now) } : { earlier, now };
+  const { lines } = await sarvam.askJson<{ lines: RawAttack[] }>(`${OPENING} ${TASKS[kind]}${RULES}`, JSON.stringify(source), SCHEMA);
+  const state: Record<string, string> = { earlier: facts[0], now: facts[1] };
   const questions: Record<string, string> = {};
   const usable = lines.flatMap((raw, i) => {
-    const line = cleanAttack(raw, [earlier, now]);
+    const line = cleanAttack(raw, facts);
     if (!line) return [];
     const n = String(i + 1);
     state[`line_${n}`] = line.plain;
@@ -133,7 +151,7 @@ export async function writeAttack(sarvam: Sarvam, kind: Kind, beliefs: Beliefs, 
     const best = rated.reduce((a, b) => (b.score > a.score ? b : a));
     if (best.score >= ENOUGH[kind]) return best.line;
   }
-  return again() ? writeAttack(sarvam, kind, beliefs, () => false) : null;
+  return tries > 1 && again() ? writeAttack(sarvam, kind, beliefs, again, tries - 1) : null;
 }
 
 /** Waits for the performed voice, but not for ever. */
