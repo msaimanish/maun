@@ -2,7 +2,7 @@
 
 A five-minute voice game for the Sarvam Year-End Hackathon, Beta Testers track. The player is King Vikram, carrying the ghost Betaal. Stay silent during his tales, answer his riddles aloud, and he turns your own answers against you. Every choice also measures how well a new text-to-speech model performs.
 
-Read `docs/SPEC.md` first, then work through `docs/PLAN.md` one task at a time. `story/story.json` is the script.
+Read `docs/SPEC.md` first, then work through `docs/PLAN.md` one task at a time. `web/story/story.json` is the script.
 
 **Deadline:** submitted by 8 pm IST on 29 December 2026. The hackathon closes at midnight that night. Manish is building alone, with your help.
 
@@ -47,6 +47,6 @@ Sarvam credits are limited to about 1,000 rupees' worth.
 | Folder | Job |
 |---|---|
 | `web/` | The game, its server routes and the report page (Next.js, on Vercel) |
+| `web/story/` | The script, the voices, and the lines for the voice test |
 | `studio/` | Records, checks and keeps the best take of every line (Python, runs on Manish's Mac) |
-| `story/` | The script, the voices, and the lines for the voice test |
 | `scripts/` | Two early tests and the secret check |

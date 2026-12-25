@@ -1,0 +1,53 @@
+"""Decides whether one take of a line is good enough. No network, no sound: only text and scores."""
+import re
+import unicodedata
+from difflib import SequenceMatcher
+
+# Sounds a computer can hear. All but the whisper are YAMNet's own class names.
+# YAMNet scored real whispers and shouts from this voice at 0.00, so whispers are judged by how
+# little voicing they have (sounds.voiced_share), and shouts are left to a person.
+SOUND_CLASSES = {
+    "LAUGH": ["Laughter", "Giggle", "Snicker", "Belly laugh", "Chuckle, chortle"],
+    "CRY": ["Crying, sobbing", "Whimper", "Wail, moan"],
+    "SIGH": ["Sigh"],
+    "COUGH": ["Cough"],
+    "whisper": ["No voicing"],
+}
+TAG = re.compile(r"<[^>]*>|\[[^\]]*\]")
+TAG_WORDS = {"happy", "sad", "angry", "fear", "confused", "whisper", "shout",
+             "laugh", "cry", "sigh", "cough"}
+MIN_WHISPER = 0.5  # real whispers scored 0.65 to 0.90, ordinary speech 0.34 or less
+NUKTA = "\u093c"
+
+def strip_tags(text):
+    return " ".join(TAG.sub(" ", text).split())
+
+def _plain(text):
+    """Letters, digits and vowel signs only, so punctuation and the nukta dot never count as mistakes."""
+    text = unicodedata.normalize("NFD", strip_tags(text)).replace(NUKTA, "")
+    return " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in text).lower().split())
+
+def word_match(script, heard):
+    return SequenceMatcher(None, _plain(script), _plain(heard), autojunk=False).ratio()
+
+def leaked_tag(heard):
+    return any(w in TAG_WORDS for w in _plain(heard).split())
+
+def expected_sounds(script):
+    return [name for name in (t.strip("<>[]") for t in TAG.findall(script)) if name in SOUND_CLASSES]
+
+def judge(script, heard, sound_scores, min_words=0.85, min_sound=0.10):
+    """Lists the problems with a take. An empty list means it's clean."""
+    problems = []
+    if word_match(script, heard) < min_words:
+        problems.append("words")
+    if leaked_tag(heard):
+        problems.append("tag_read_aloud")
+    for sound in expected_sounds(script):
+        enough = MIN_WHISPER if sound == "whisper" else min_sound
+        if max(sound_scores.get(c, 0) for c in SOUND_CLASSES[sound]) < enough:
+            problems.append(f"missing_{sound}")
+    return problems
+
+def needs_another(results, limit=3):
+    return len(results) < limit and [] not in results

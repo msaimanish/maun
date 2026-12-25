@@ -78,10 +78,11 @@ For each line in `story/story.json`, record a take, check it, and stop at the fi
 |---|---|---|
 | Words | Saaras transcript against the script | 85% similar or better |
 | Tag read aloud | English tag words in the transcript | None found |
-| Laugh, cry, sigh, cough, whisper, shout | YAMNet sound classifier | Matching sound scores 0.10 or more |
-| Happy, sad, angry, fear, confused | Manish listens | He approves it |
+| Laugh, cry, sigh, cough | YAMNet sound classifier | Matching sound scores 0.10 or more |
+| Whisper | How much of the speech is voiced | Under half is |
+| Happy, sad, angry, fear, confused, shout | Manish listens | He approves it |
 
-YAMNet has no class for the last group, so the code never claims to judge them. Manish approves every clip before it goes in the game. Record how often he agrees with the automatic checks.
+Nothing here can judge the last group, so the code never claims to. YAMNet has classes for whispers and shouts, but on 25 December it scored this voice's real whispers and shouts at about 0, while voicing told whispers apart clearly (10 to 35% voiced, against 66 to 96% for the rest). Manish approves every clip before it goes in the game. Record how often he agrees with the automatic checks.
 
 The four `story/matrix.json` voices also perform 11 of the model's 12 tags in Hindi and English, three takes each: 264 clips. The romance tag is left out. This gives the "what works where" table.
 

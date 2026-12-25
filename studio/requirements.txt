@@ -1,0 +1,5 @@
+httpx
+lameenc
+mediapipe
+numpy
+pytest
