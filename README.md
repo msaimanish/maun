@@ -109,4 +109,8 @@ The tests never call Sarvam, so they're free to run.
 - **His attack.** Betaal compares your two answers and uses your own words against you. For now he says a recorded line.
 - **Quick Play and typed answers**, for people without a microphone.
 
+## License
+
+The code is free to use under the [MIT License](LICENSE). The recorded voices in `web/public/audio/` were made with Sarvam's models, so Sarvam's own terms also apply to them.
+
 Maun means silence. It was made for the Sarvam Year-End Hackathon, Beta Testers track.
