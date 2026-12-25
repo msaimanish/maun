@@ -1,26 +1,156 @@
 @import "tailwindcss";
 
+/* Black page, white words. Torchlight is the only colour. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --core: #fff1c1;
+  --flame: #ffb238;
+  --ember: #d9480f;
+  --torch-height: clamp(110px, 20dvh, 170px);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-tiro), "Kohinoor Devanagari", serif;
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  padding: 1.5rem 1.5rem 0;
+  text-align: center;
+}
+
+.words {
+  align-self: center;
+  width: 100%;
+  max-width: 46rem;
+}
+.hindi {
+  font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.english {
+  margin-top: 1rem;
+  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.rule {
+  min-height: 3.5rem;
+  padding: 0.5rem 0 1rem;
+  font-size: 1.25rem;
+  color: var(--flame);
+}
+
+.opening h1 {
+  font-size: clamp(4.5rem, 3rem + 9vw, 9rem);
+  line-height: 1;
+}
+.premise {
+  max-width: 34rem;
+  text-wrap: balance;
+  margin: 1.5rem auto 2rem;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  line-height: 1.5;
+}
+.opening button {
+  min-width: 11rem;
+  padding: 0.75rem 2rem;
+  font-size: 1.5rem;
+  color: #000;
+  background: var(--flame);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.opening button:hover {
+  background: var(--core);
+}
+.opening ul {
+  margin: 2rem 0;
+  line-height: 1.8;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+/* Each torch throws its own pool of light behind the words. */
+.torches {
+  display: flex;
+  justify-content: space-between;
+  width: min(100%, 34rem);
+  height: var(--torch-height);
+}
+.torch {
+  position: relative;
+}
+.torch svg {
+  height: 100%;
+  overflow: visible;
+}
+.glow {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 35%;
+  width: 90vmax;
+  height: 90vmax;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgb(217 72 15 / 0.34), rgb(217 72 15 / 0.1) 45%, transparent);
+  transition: opacity 1.2s ease-out;
+}
+.stake {
+  fill: #2b1a10;
+}
+.flame {
+  transform-origin: 30px 75px;
+  animation: flicker 1.7s ease-in-out infinite alternate;
+  transition: opacity 0.4s;
+}
+.torch:nth-child(2) .flame {
+  animation-duration: 2.3s;
+}
+.torch:nth-child(3) .flame {
+  animation-duration: 1.9s;
+  animation-direction: alternate-reverse;
+}
+.smoke {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  opacity: 0;
+}
+.torch[data-lit="false"] :is(.flame, .glow) {
+  opacity: 0;
+}
+.torch[data-lit="false"] .smoke {
+  animation: smoke 2.5s ease-out;
+}
+
+@keyframes flicker {
+  0% { transform: scale(1, 1) skewX(0deg); }
+  30% { transform: scale(0.96, 1.05) skewX(2deg); }
+  60% { transform: scale(1.03, 0.95) skewX(-2deg); }
+  100% { transform: scale(0.98, 1.07) skewX(1deg); }
+}
+@keyframes smoke {
+  0% { opacity: 0; transform: translateY(20px); }
+  25% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateY(-20px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flame, .torch[data-lit="false"] .smoke { animation: none; }
+  .glow, .flame { transition: none; }
+}
+@media (max-height: 640px) {
+  .opening h1 { font-size: 3.5rem; }
+  .premise { margin: 0.75rem auto 1rem; }
+  .opening ul { margin: 1rem 0; line-height: 1.5; }
 }
