@@ -9,6 +9,7 @@ import { Tale, type Choice, type View } from "../lib/tale";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
 import { listenFor, Mic, readAnswer } from "./Mic";
+import { Theatre } from "./Theatre";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
@@ -49,6 +50,8 @@ export function Stage() {
   const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
   const [answering, setAnswering] = useState(false); // the player is part-way through an answer
   const [thinking, setThinking] = useState(false); // he's judging the player's answer
+  const [flat, setFlat] = useState(false); // this browser can't draw the 3D world
+  const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const game = useRef<Game | null>(null);
 
   async function begin() {
@@ -169,7 +172,26 @@ export function Stage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!view) return <Opening onBegin={begin} asking={mic === "asking"} />;
+  const speaking = view !== null && view.line !== null && !view.waiting && !view.over;
+  const theatre = !flat && (
+    <Theatre
+      moment={{
+        line: view?.line ?? null, torches: view?.state.torches ?? 3, stirred: stirred && !view?.reacting, speaking,
+        lit: view?.cards?.test !== "grief" ? null : speaking ? view.cards.shown.indexOf(view.line!) : pointed,
+      }}
+      onFail={() => setFlat(true)}
+    />
+  );
+
+  if (!view) {
+    return (
+      <main className="stage" data-torches={3} data-flat={flat}>
+        {theatre}
+        <Opening onBegin={begin} asking={mic === "asking"} />
+        {flat && <Torches lit={3} />}
+      </main>
+    );
+  }
 
   const line = view.line ? lineById(view.line) : null;
   const rule = ruleFor(view.state.scene);
@@ -188,7 +210,8 @@ export function Stage() {
     : INSTRUCTIONS[rule];
 
   return (
-    <main className="stage" data-torches={view.state.torches}>
+    <main className="stage" data-torches={view.state.torches} data-flat={flat}>
+      {theatre}
       <div className="words">
         {view.over && <Ending won={view.state.scene === "won"} choices={view.choices} />}
         {line && !secret && !view.over && (
@@ -200,13 +223,16 @@ export function Stage() {
         {cards?.test === "whisper" && view.waiting && (
           <Whisper cards={cards} onTouch={id => game.current?.tale.touch(id)} onRepeat={() => game.current?.tale.repeat()} />
         )}
-        {cards?.test === "grief" && (
-          <Grief cards={cards} speaking={view.waiting ? null : view.line} ready={view.waiting} onTouch={id => game.current?.tale.touch(id)} />
-        )}
         {answering && rule === "speak" && !view.reacting && (
           <button type="button" className="done" onClick={() => game.current?.answer?.finishNow()}>Done</button>
         )}
       </div>
+      {cards?.test === "grief" && (
+        <Grief
+          cards={cards} speaking={view.waiting ? null : view.line} ready={view.waiting}
+          onPoint={setPointed} onTouch={id => game.current?.tale.touch(id)}
+        />
+      )}
       <p className="rule" role="status">
         {stuck ? "He needs to hear your answer. Allow the microphone, then reload the page." : view.reacting ? "" : instruction}
       </p>
@@ -218,21 +244,18 @@ export function Stage() {
 
 function Opening({ onBegin, asking }: { onBegin: () => void; asking: boolean }) {
   return (
-    <main className="stage" data-torches={3}>
-      <div className="words opening">
-        <h1>Maun</h1>
-        <p className="premise">
-          You are King Vikram, and a ghost rides on your back. Stay silent while Betaal tells his tales. Answer only when he asks.
-        </p>
-        <button type="button" onClick={onBegin} disabled={asking}>{asking ? "Allow the microphone" : "Begin"}</button>
-        <ul>
-          <li>Wear headphones. He moves around you.</li>
-          <li>The voices are AI-generated.</li>
-          <li>He listens through your microphone. Only clips with a voice in them leave your computer. Sarvam turns them into words, and this game doesn&apos;t store them.</li>
-          <li>The game saves which words and figures you touch, to measure the voices. It never saves who you are.</li>
-        </ul>
-      </div>
-      <Torches lit={3} />
-    </main>
+    <div className="words opening">
+      <h1>Maun</h1>
+      <p className="premise">
+        You are King Vikram, and a ghost rides on your back. Stay silent while Betaal tells his tales. Answer only when he asks.
+      </p>
+      <button type="button" onClick={onBegin} disabled={asking}>{asking ? "Allow the microphone" : "Begin"}</button>
+      <ul>
+        <li>Wear headphones. He moves around you.</li>
+        <li>The voices are AI-generated.</li>
+        <li>He listens through your microphone. Only clips with a voice in them leave your computer. Sarvam turns them into words, and this game doesn&apos;t store them.</li>
+        <li>The game saves which words and figures you touch, to measure the voices. It never saves who you are.</li>
+      </ul>
+    </div>
   );
 }

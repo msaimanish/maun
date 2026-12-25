@@ -245,6 +245,18 @@ test("every line can be performed", () => {
 
 ---
 
+## Added on 25 December: the 3D story
+
+Manish asked for the whole story to be shown in 3D, and for a README.
+
+- [x] Test the staging: every line has a scene, whispers and griefs give nothing away, heads swap and stay swapped, an interrupted tale carries on where it was.
+- [x] Build the forest, dolls, fire, props and camera in `web/components/world/`, and `Theatre.tsx` to show them behind the words.
+- [x] Keep the plain screen for browsers that can't draw 3D.
+- [x] Write `README.md` with pictures from the game.
+- [ ] Manish plays it through once with sound, and on a phone.
+
+---
+
 ## Task 5: Hearing whether you spoke
 
 **Files:** create `web/lib/silence.ts`, `web/lib/wav.ts`, `web/lib/sarvam.ts`, `web/components/Mic.ts`, `web/app/api/listen/route.ts`, and tests.

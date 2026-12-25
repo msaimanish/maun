@@ -1,0 +1,51 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { Moment, World } from "./world/World";
+
+type Props = {
+  moment: Moment;
+  /** This browser can't draw the 3D world, so the plain screen has to do. */
+  onFail: () => void;
+};
+
+/** The 3D story behind the words. It loads by itself, so the page opens before it does. */
+export function Theatre({ moment, onFail }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const world = useRef<World | null>(null);
+  const latest = useRef(moment);
+  const fail = useRef(onFail);
+
+  useEffect(() => {
+    const here = canvas.current!;
+    let gone = false;
+    const lost = () => fail.current();
+    here.addEventListener("webglcontextlost", lost);
+    import("./world/World").then(({ World }) => {
+      if (gone) return;
+      world.current = new World(here, {
+        calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        // The grief buttons sit over the three men, wherever the camera puts them.
+        onMen: places => places.forEach((x, i) => here.parentElement?.style.setProperty(`--man-${i}`, x.toFixed(4))),
+      });
+      world.current.show(latest.current);
+    }).catch(e => {
+      console.warn("The 3D world didn't start:", e);
+      if (!gone) lost();
+    });
+    return () => {
+      gone = true;
+      here.removeEventListener("webglcontextlost", lost);
+      world.current?.dispose();
+      world.current = null;
+    };
+  }, []);
+
+  const { line, torches, stirred, speaking, lit } = moment;
+  useEffect(() => {
+    latest.current = { line, torches, stirred, speaking, lit };
+    world.current?.show(latest.current);
+  }, [line, torches, stirred, speaking, lit]);
+
+  return <canvas ref={canvas} className="theatre" aria-hidden="true" />;
+}

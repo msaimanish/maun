@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { World } from "../../components/world/World";
+import { CHAINS } from "../../lib/staging";
+import { lineById } from "../../lib/story";
+
+const LINES = [...CHAINS.flat().map(l => (l === "grief" ? "grief_0_sad" : l)), "r1", "q1"];
+
+export function WorldTest() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const world = useRef<World | null>(null);
+  const [line, setLine] = useState("");
+  const [torches, setTorches] = useState(3);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    let gone = false;
+    void import("../../components/world/World").then(({ World }) => {
+      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { calm: false, onMen() {} });
+    }).catch(e => setProblem(String(e)));
+    return () => {
+      gone = true;
+      world.current?.dispose();
+    };
+  }, []);
+  useEffect(() => {
+    world.current?.show({ line: line || null, torches, stirred: false, speaking: line !== "", lit: line.startsWith("grief") ? 1 : null });
+  }, [line, torches]);
+
+  return (
+    <main className="relative h-dvh">
+      <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
+      <div className="absolute left-2 top-2 flex gap-2 text-sm">
+        <select value={line} onChange={e => setLine(e.target.value)} className="bg-black">
+          <option value="">Opening</option>
+          {LINES.map(l => <option key={l} value={l}>{l}: {lineById(l).en.slice(0, 50)}</option>)}
+        </select>
+        <button type="button" onClick={() => setTorches(t => (t + 3) % 4)}>Torches: {torches}</button>
+        <span role="alert">{problem}</span>
+      </div>
+    </main>
+  );
+}
