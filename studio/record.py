@@ -61,15 +61,18 @@ def to_record(lines, voices, takes, reviews):
             chosen.append(line)
     return chosen
 
+def estimate_rupees(texts):
+    """For one take of each: the voice at Bulbul V4 Flash's 2 rupees per 1,000 characters
+    (the performed voice's price isn't published), and transcription at 0.49 rupees per minute."""
+    return sum(map(len, texts)) * 2 / 1000, sum(len(strip_tags(t)) for t in texts) / 12 / 60 * 0.49
+
 def estimate(lines, takes_each=3):
-    """The most this can cost, at Bulbul V4 Flash's 2 rupees per 1,000 characters
-    (the performed voice's price isn't published) and 0.49 rupees per minute of transcription."""
-    voice = sum(len(l["text"]) for l in lines) * 2 / 1000
-    checking = sum(len(strip_tags(l["text"])) for l in lines) / 12 / 60 * 0.49
+    """The most this can cost."""
+    voice, checking = estimate_rupees([l["text"] for l in lines])
     return len(lines), len(lines) * takes_each * 2, (voice + checking) * takes_each
 
-def perform(text, voice):
-    data, secs = post("/text-to-speech", {"text": text, "language_code": "hi-IN", "speaker": voice,
+def perform(text, voice, language="hi-IN"):
+    data, secs = post("/text-to-speech", {"text": text, "language_code": language, "speaker": voice,
                                           "model": need("TTS_MODEL"), "output_audio_codec": "wav"})
     return Take(base64.b64decode("".join(data["audios"])), secs, data.get("warnings") or [], data.get("request_id"))
 
