@@ -21,6 +21,7 @@ type Game = { tale: Tale; voice: Voice; mic?: Mic };
 export function Stage() {
   const [view, setView] = useState<View | null>(null);
   const [mic, setMic] = useState<"unasked" | "asking" | "on" | "off">("unasked");
+  const [hearing, setHearing] = useState("loading the speech detector"); // shown only while developing
   const game = useRef<Game | null>(null);
 
   async function begin() {
@@ -39,14 +40,22 @@ export function Stage() {
     // The detector loads during the intro, when nothing the player says can count.
     let mark: number | null = null;
     opened?.listen({
-      onStart: () => { mark = tale.listening(); },
+      onStart: () => {
+        mark = tale.listening();
+        setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice, waiting for it to stop");
+      },
       onEnd: async samples => {
         const from = mark;
         if (from === null) return;
-        const { spoke } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+        setHearing("asking Sarvam");
+        const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+        setHearing(spoke ? `words: ${text}` : "no words from you");
         if (spoke) tale.heard(from);
       },
-    }).catch(() => setMic("off"));
+    }).then(() => setHearing("ready"), e => {
+      console.error("The speech detector didn't load:", e);
+      setMic("off");
+    });
   }
 
   useEffect(() => () => {
@@ -83,7 +92,10 @@ export function Stage() {
   // Answers arrive in a later task, so the public version stops at the first riddle for now.
   const unfinished = !DEVELOPING && view.waiting;
 
-  const instruction = rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak" : INSTRUCTIONS[rule];
+  const instruction =
+    view.state.scene === "intro" ? "Listen. The silence begins with his first tale."
+    : rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak"
+    : INSTRUCTIONS[rule];
 
   return (
     <main className="stage" data-torches={view.state.torches}>
@@ -99,6 +111,7 @@ export function Stage() {
         {unfinished ? "The tale stops here for now. The rest is still being made." : view.reacting ? "" : instruction}
       </p>
       <Torches lit={view.state.torches} />
+      {DEVELOPING && <p className="debug">Microphone {mic}. Heard: {hearing}</p>}
     </main>
   );
 }
