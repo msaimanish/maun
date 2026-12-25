@@ -112,6 +112,20 @@ body {
   height: 100%;
   overflow: visible;
 }
+.torch svg .flames {
+  transform-origin: 30px 75px;
+  transition: transform 0.12s ease-out;
+}
+.torches[data-stirred="true"] .flames {
+  transform: scale(0.55);
+}
+.torches[data-stirred="true"] .torch[data-lit="true"] .flame {
+  animation-duration: 0.18s;
+}
+.torches[data-stirred="true"] .torch[data-lit="true"] .glow {
+  opacity: 0.4;
+  transition-duration: 0.12s;
+}
 .glow {
   position: absolute;
   z-index: -1;
@@ -121,7 +135,7 @@ body {
   height: 90vmax;
   transform: translate(-50%, -50%);
   background: radial-gradient(closest-side, rgb(217 72 15 / 0.34), rgb(217 72 15 / 0.1) 45%, transparent);
-  transition: opacity 1.2s ease-out;
+  transition: opacity 0.6s ease-out;
 }
 .stake {
   fill: #2b1a10;

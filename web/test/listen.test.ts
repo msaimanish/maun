@@ -18,6 +18,7 @@ const SILENT = { status: 200, body: { spoke: false, text: "" } };
 test("words count as speaking", async () => {
   transcribe.mockResolvedValue("कौन है वहाँ");
   expect((await listen()).body).toEqual({ spoke: true, text: "कौन है वहाँ" });
+  expect(transcribe.mock.calls[0].slice(1)).toEqual(["transcribe", "hi-IN"]);
 });
 test("his own voice coming back does not", async () => {
   transcribe.mockResolvedValue("तुम्हारे पीछे कौन है");

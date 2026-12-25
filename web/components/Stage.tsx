@@ -22,6 +22,7 @@ export function Stage() {
   const [view, setView] = useState<View | null>(null);
   const [mic, setMic] = useState<"unasked" | "asking" | "on" | "off">("unasked");
   const [hearing, setHearing] = useState("loading the speech detector"); // shown only while developing
+  const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
   const game = useRef<Game | null>(null);
 
   async function begin() {
@@ -39,18 +40,27 @@ export function Stage() {
 
     // The detector loads during the intro, when nothing the player says can count.
     let mark: number | null = null;
+    const check = async (samples: Float32Array) => {
+      const from = mark;
+      // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
+      if (from === null || from !== tale.listening()) return;
+      setHearing("asking Sarvam");
+      const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+      setHearing(spoke ? `words: ${text}` : "no words from you");
+      if (!spoke) return;
+      setStirred(false); // the rest of this sentence can't cost another torch
+      tale.heard(from);
+    };
     opened?.listen({
       onStart: () => {
         mark = tale.listening();
-        setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice, waiting for it to stop");
+        setStirred(mark !== null);
+        setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice");
       },
-      onEnd: async samples => {
-        const from = mark;
-        if (from === null) return;
-        setHearing("asking Sarvam");
-        const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
-        setHearing(spoke ? `words: ${text}` : "no words from you");
-        if (spoke) tale.heard(from);
+      onEarly: check,
+      onEnd: samples => {
+        setStirred(false);
+        if (samples) void check(samples);
       },
     }).then(() => setHearing("ready"), e => {
       console.error("The speech detector didn't load:", e);
@@ -110,7 +120,7 @@ export function Stage() {
       <p className="rule" role="status">
         {unfinished ? "The tale stops here for now. The rest is still being made." : view.reacting ? "" : instruction}
       </p>
-      <Torches lit={view.state.torches} />
+      <Torches lit={view.state.torches} stirred={stirred && !view.reacting} />
       {DEVELOPING && <p className="debug">Microphone {mic}. Heard: {hearing}</p>}
     </main>
   );

@@ -51,8 +51,8 @@ The player wears headphones. The screen is almost black, with three torches and 
 ## Listening for speech
 
 1. A speech detector in the browser (`@ricky0123/vad-web`) finds clips that contain a voice. Everything else never leaves the player's computer, which protects privacy and saves credits.
-2. Each clip goes to Saaras V4, which returns words.
-3. It counts as speaking only if there's at least one real word and it isn't Betaal's own voice coming back through the microphone.
+2. The torches shiver as soon as a voice starts. After 0.6 seconds of speech, and again at 1.5, what's been said so far goes to Saaras V4, so Betaal can cut in mid-sentence. The whole clip goes when the voice stops, unless he has already reacted. This check asks for Hindi, because short snippets of Betaal's own voice otherwise come back in other scripts and can't be recognised.
+3. It counts as speaking only if there's at least one real word (laughs and hums aren't words) and it isn't Betaal's own voice coming back through the microphone.
 
 If Saaras fails or is slow, the player isn't punished. **When in doubt, they stayed silent.**
 
@@ -113,7 +113,7 @@ One Next.js site on Vercel's free plan. No other server.
 | Use | Request |
 |---|---|
 | Voice | `POST /text-to-speech`, JSON `{text, language_code, speaker, model, output_audio_codec}`. Audio is base64, in `audios[]`. |
-| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown`, `file`. At most 30 seconds. |
+| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown` (`hi-IN` for the silence check), `file`. At most 30 seconds. |
 | Writing | `POST /v1/chat/completions`, `model=sarvam-105b`, with `response_format` JSON schema |
 | Judging | `POST /v2/systemone`, `model=sarvam-prism`, `{state, questions}`. Read `answers.q.noul`. |
 

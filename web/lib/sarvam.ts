@@ -30,11 +30,11 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
   }
 
   return {
-    async transcribe(audio: Blob, mode: "transcribe" | "translate"): Promise<string> {
+    async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | "hi-IN" = "unknown"): Promise<string> {
       const form = new FormData();
       form.set("model", "saaras:v4");
       form.set("mode", mode);
-      form.set("language_code", "unknown");
+      form.set("language_code", language);
       form.set("file", audio, "speech.wav");
       const { transcript } = await post<{ transcript: string | null }>("/speech-to-text", form, AbortSignal.timeout(10_000));
       return transcript ?? "";
