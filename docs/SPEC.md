@@ -61,7 +61,7 @@ If Saaras fails or is slow, the player isn't punished. **When in doubt, they sta
 1. Saaras turns the spoken answer into English. Typed answers skip this.
 2. Sarvam 105B extracts one belief, as a single plain sentence.
 3. Prism scores whether the two beliefs pull against each other, from 0 to 1.
-4. At 0.6 or more, Betaal attacks the contradiction. Below that, he challenges the weaker reason and never claims a contradiction. Adjust 0.6 using `scripts/contradiction_test.py`.
+4. At 0.4 or more, Betaal attacks the contradiction. Below that, he challenges the weaker reason and never claims a contradiction. Manish lowered this from 0.6 on 25 December. Adjust it using `scripts/contradiction_test.py`.
 5. Sarvam 105B writes four lines in Hindi and English. Prism checks each one: is it true to both beliefs, is the clash clear, is the Hindi right, and does the subtitle match? Code checks it can be performed. The line with the best weakest score wins, and if none reaches 0.5, a saved line plays. `scripts/attack_writer.py` is the working version.
 6. The performed voice records it while the player walks (lines `k3` and `k4`, then wind).
 7. If that takes more than 20 seconds or fails, Bulbul V4 Flash says it without tags. If that fails too, play saved line `b1` or `b2`.
