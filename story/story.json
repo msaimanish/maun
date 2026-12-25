@@ -1,0 +1,677 @@
+[
+ {
+  "id": "i1",
+  "scene": "intro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>श्श्श... बोलना मत।",
+  "en": "Shh... don't speak."
+ },
+ {
+  "id": "i2",
+  "scene": "intro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "राजा विक्रम। आख़िर तुमने मुझे पेड़ से उतार ही लिया।",
+  "en": "King Vikram. So you finally took me down from my tree."
+ },
+ {
+  "id": "i3",
+  "scene": "intro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<happy>मुझे श्मशान तक ले चलो। [LAUGH] पर एक शर्त है।",
+  "en": "Carry me to the cremation ground. But there is one condition."
+ },
+ {
+  "id": "i4",
+  "scene": "intro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindRight",
+  "text": "<whisper>जब मैं कहानी सुनाऊँ, तुम चुप रहोगे। एक शब्द बोले... और एक मशाल बुझ जाएगी।",
+  "en": "While I tell a tale, you stay silent. One word... and a torch goes out."
+ },
+ {
+  "id": "i5",
+  "scene": "intro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "पर जब मैं सवाल पूछूँ, तब जवाब देना होगा।",
+  "en": "But when I ask a question, you must answer."
+ },
+ {
+  "id": "h1",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "एक नगर में दो दोस्त रहते थे। सूरज बहुत बुद्धिमान था, और चंदन बहुत बलवान।",
+  "en": "Two friends lived in a city. Suraj was very wise, and Chandan was very strong."
+ },
+ {
+  "id": "h2",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "मीरा का विवाह सूरज से हुआ। एक दिन तीनों जंगल के मंदिर की ओर चले।",
+  "en": "Meera married Suraj. One day, all three set out for the temple in the forest."
+ },
+ {
+  "id": "h3",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "behindLeft",
+  "text": "<whisper>राजा... तुम्हारे पीछे कौन है?",
+  "en": "King... who is behind you?"
+ },
+ {
+  "id": "h4",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<fear>रास्ते में डाकू टूट पड़े! पल भर में... दोनों दोस्तों के सिर धड़ से अलग हो गए।",
+  "en": "Bandits fell upon them! In a moment... both friends had lost their heads."
+ },
+ {
+  "id": "h5",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<sad>मीरा रोती रही। [CRY] तब देवी प्रकट हुईं।",
+  "en": "Meera wept and wept. Then the goddess appeared."
+ },
+ {
+  "id": "h6",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "देवी बोलीं, सिर को धड़ से जोड़ दो। दोनों जी उठेंगे।",
+  "en": "The goddess said: join each head to its body, and both will live."
+ },
+ {
+  "id": "h7",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<shout>पर अँधेरे में मीरा ने सिर बदल दिए!",
+  "en": "But in the dark, Meera switched the heads!"
+ },
+ {
+  "id": "h8",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "right",
+  "text": "<happy>हँसी आ रही है ना? [LAUGH] हँस लो, कोई नहीं सुन रहा।",
+  "en": "You want to laugh, don't you? Go on, nobody is listening."
+ },
+ {
+  "id": "h9",
+  "scene": "heads",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "अब एक के पास सूरज का सिर था, और चंदन का शरीर। दूसरे के पास चंदन का सिर, और सूरज का शरीर।",
+  "en": "Now one had Suraj's head and Chandan's body. The other had Chandan's head and Suraj's body."
+ },
+ {
+  "id": "h10",
+  "scene": "headsRiddle",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "बोलो राजा! मीरा का पति कौन है? और क्यों?",
+  "en": "Speak, King! Which one is Meera's husband? And why?"
+ },
+ {
+  "id": "k1",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "walk",
+  "pos": "far",
+  "text": "<happy>[LAUGH] मैं चला अपने पेड़ पर!",
+  "en": "I'm off to my tree!"
+ },
+ {
+  "id": "k2",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "walk",
+  "pos": "front",
+  "text": "<shout>विक्रम! फिर से आ गए?",
+  "en": "Vikram! Back again?"
+ },
+ {
+  "id": "w1",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>एक शब्द देता हूँ। ध्यान से सुनो।",
+  "en": "I will give you a word. Listen closely."
+ },
+ {
+  "id": "w2",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindRight",
+  "text": "<whisper>बोलना मत... छूकर बताओ, कौन सा शब्द था।",
+  "en": "Don't say it... touch the word you heard."
+ },
+ {
+  "id": "t1",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "behindLeft",
+  "text": "<whisper>सही। एक मशाल फिर जल उठी।",
+  "en": "Right. A torch burns again."
+ },
+ {
+  "id": "t2",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "behindLeft",
+  "text": "<whisper>नहीं... वह शब्द नहीं था।",
+  "en": "No... that was not the word."
+ },
+ {
+  "id": "s1",
+  "scene": "suitors",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "तीन युवक माया से प्रेम करते थे। पर विवाह से पहले ही, एक साँप ने उसे डस लिया।",
+  "en": "Three young men loved Maya. But before any wedding, a snake bit her."
+ },
+ {
+  "id": "s2",
+  "scene": "suitors",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<sad>माया मर गई। [SIGH] और तीनों ने एक ही बात कही।",
+  "en": "Maya died. And all three said the very same thing."
+ },
+ {
+  "id": "s3",
+  "scene": "suitors",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>सुनो राजा। बोलना मत... छूकर बताओ, किसका दुख सच्चा है।",
+  "en": "Listen, King. Don't speak... touch the one whose grief is real."
+ },
+ {
+  "id": "g1",
+  "scene": "grief",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "behindRight",
+  "text": "<whisper>हूँ... तुमने सही चुना या नहीं, यह अंत में बताऊँगा।",
+  "en": "Hmm... whether you chose well, I will tell you at the end."
+ },
+ {
+  "id": "s4",
+  "scene": "suitorsDeeds",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "पहले ने माया की राख की रखवाली की। दिन-रात, उसी श्मशान में।",
+  "en": "The first guarded Maya's ashes, day and night, in that same cremation ground."
+ },
+ {
+  "id": "s5",
+  "scene": "suitorsDeeds",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "दूसरा उसकी अस्थियाँ लेकर गंगा तक गया।",
+  "en": "The second carried her bones to the Ganga."
+ },
+ {
+  "id": "s6",
+  "scene": "suitorsDeeds",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "front",
+  "text": "<fear>रुको राजा! तुम्हारे पैर के पास साँप है!",
+  "en": "Stop, King! There is a snake by your foot!"
+ },
+ {
+  "id": "s7",
+  "scene": "suitorsDeeds",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "तीसरा दूर देश से जीवन का मंत्र सीखकर लौटा।",
+  "en": "The third came back from a far country with a spell for life."
+ },
+ {
+  "id": "s8",
+  "scene": "suitorsDeeds",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<happy>मंत्र पढ़ा गया... और माया जी उठी!",
+  "en": "The spell was spoken... and Maya lived!"
+ },
+ {
+  "id": "s9",
+  "scene": "suitorsRiddle",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "बताओ राजा, माया पर किसका हक़ बनता है? या किसी का नहीं? और क्यों?",
+  "en": "Tell me, King. Who has earned Maya's hand? Or has nobody? And why?"
+ },
+ {
+  "id": "k3",
+  "scene": "attack",
+  "role": "betaal",
+  "kind": "walk",
+  "pos": "far",
+  "text": "<whisper>तुम्हारी बातें... मैं भूलता नहीं हूँ।",
+  "en": "The things you say... I do not forget them."
+ },
+ {
+  "id": "k4",
+  "scene": "attack",
+  "role": "betaal",
+  "kind": "walk",
+  "pos": "behindLeft",
+  "text": "चलते रहो, राजा। मैं सोच रहा हूँ।",
+  "en": "Keep walking, King. I am thinking."
+ },
+ {
+  "id": "p1",
+  "scene": "attack",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>अब मेरी बारी है।",
+  "en": "Now it is my turn."
+ },
+ {
+  "id": "b1",
+  "scene": "attack",
+  "role": "betaal",
+  "kind": "saved",
+  "pos": "behindLeft",
+  "text": "<angry>पर क्या तुम ख़ुद इस बात पर यक़ीन करते हो? साबित करो, राजा!",
+  "en": "But do you believe it yourself? Prove it, King!"
+ },
+ {
+  "id": "b2",
+  "scene": "attack",
+  "role": "betaal",
+  "kind": "saved",
+  "pos": "front",
+  "text": "<happy>[LAUGH] और अगर मैं कहूँ कि तुम ग़लत हो? एक और कारण दो!",
+  "en": "And what if I say you are wrong? Give me one more reason!"
+ },
+ {
+  "id": "d1",
+  "scene": "defence",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "back",
+  "text": "<happy>[LAUGH] मान गया, राजा! तुम्हारी बात में दम है।",
+  "en": "I give in, King! There is weight in what you say."
+ },
+ {
+  "id": "d2",
+  "scene": "defence",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "back",
+  "text": "<angry>तुम ख़ुद नहीं जानते कि तुम क्या मानते हो!",
+  "en": "You do not even know what you believe!"
+ },
+ {
+  "id": "f1",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "आख़िरी कहानी, राजा। एक पिता और उसका जवान बेटा जंगल से गुज़र रहे थे।",
+  "en": "The last tale, King. A father and his grown son were passing through a forest."
+ },
+ {
+  "id": "f2",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "उन्हें रेत पर दो स्त्रियों के पैरों के निशान मिले। एक के पैर बड़े थे, एक के छोटे।",
+  "en": "They found two women's footprints in the sand. One had large feet, one had small."
+ },
+ {
+  "id": "f3",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "पिता ने कहा, बड़े पैरों वाली से मैं विवाह करूँगा, और छोटे पैरों वाली से तुम।",
+  "en": "The father said: I will marry the one with large feet, and you the one with small."
+ },
+ {
+  "id": "f4",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "right",
+  "text": "<happy>पर बड़े पैर सयानी बेटी के थे... और छोटे पैर उसकी माँ के! [LAUGH]",
+  "en": "But the large feet were a grown daughter's... and the small feet were her mother's!"
+ },
+ {
+  "id": "f5",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "वचन तो वचन था। पिता का विवाह उस बेटी से हुआ, और बेटे का उसकी माँ से।",
+  "en": "A promise is a promise. The father married that daughter, and his son married her mother."
+ },
+ {
+  "id": "f6",
+  "scene": "finale",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "फिर दोनों के घर बच्चे हुए।",
+  "en": "Then both couples had children."
+ },
+ {
+  "id": "f7",
+  "scene": "finalRiddle",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "बोलो राजा! वे बच्चे आपस में क्या लगेंगे?",
+  "en": "Speak, King! What are those children to each other?"
+ },
+ {
+  "id": "f8",
+  "scene": "finalRiddle",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "behindLeft",
+  "text": "<whisper>बोलो... तुम्हें तो सब पता है।",
+  "en": "Speak... you know everything."
+ },
+ {
+  "id": "f9",
+  "scene": "finalRiddle",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "front",
+  "text": "<shout>जवाब दो, विक्रम!",
+  "en": "Answer me, Vikram!"
+ },
+ {
+  "id": "x1",
+  "scene": "finalRiddle",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "back",
+  "text": "<happy>ग़लत! [LAUGH] एक मौक़ा और देता हूँ।",
+  "en": "Wrong! I will give you one more chance."
+ },
+ {
+  "id": "x2",
+  "scene": "lost",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "far",
+  "text": "<happy>इस सवाल का कोई जवाब नहीं था, राजा! [LAUGH]",
+  "en": "That question had no answer, King!"
+ },
+ {
+  "id": "v1",
+  "scene": "won",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "<whisper>तुम... चुप हो।",
+  "en": "You... are silent."
+ },
+ {
+  "id": "v2",
+  "scene": "won",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "पहली बार किसी ने माना कि वह नहीं जानता।",
+  "en": "For the first time, someone has admitted that he does not know."
+ },
+ {
+  "id": "v3",
+  "scene": "won",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<sad>ले चलो मुझे, राजा। [SIGH] अब मैं नहीं उड़ूँगा।",
+  "en": "Take me with you, King. I will not fly away again."
+ },
+ {
+  "id": "r1",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "right",
+  "text": "<happy>तुम बोल पड़े! [LAUGH]",
+  "en": "You spoke!"
+ },
+ {
+  "id": "r2",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "front",
+  "text": "<shout>चुप्पी टूट गई!",
+  "en": "The silence is broken!"
+ },
+ {
+  "id": "r3",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "left",
+  "text": "<happy>इतनी जल्दी हार गए, राजा? [LAUGH]",
+  "en": "Beaten so soon, King?"
+ },
+ {
+  "id": "o1",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "back",
+  "text": "<happy>आख़िरी मशाल भी गई! [LAUGH] चलो, यह कहानी फिर से।",
+  "en": "There goes the last torch! Come, let us have this tale again."
+ },
+ {
+  "id": "a1",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "front",
+  "text": "<happy>वाह, राजा! अच्छा जवाब है।",
+  "en": "Well, well, King! A good answer."
+ },
+ {
+  "id": "q1",
+  "scene": "any",
+  "role": "betaal",
+  "kind": "react",
+  "pos": "front",
+  "text": "<angry>यह जवाब नहीं है, राजा! कारण कहाँ है?",
+  "en": "That is no answer, King! Where is your reason?"
+ },
+ {
+  "id": "word_0",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>दीपक... दीपक।",
+  "en": "lamp"
+ },
+ {
+  "id": "word_1",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>नदी... नदी।",
+  "en": "river"
+ },
+ {
+  "id": "word_2",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>साँप... साँप।",
+  "en": "snake"
+ },
+ {
+  "id": "word_3",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>चाँद... चाँद।",
+  "en": "moon"
+ },
+ {
+  "id": "word_4",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>राख... राख।",
+  "en": "ash"
+ },
+ {
+  "id": "word_5",
+  "scene": "whisper",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>मोर... मोर।",
+  "en": "peacock"
+ },
+ {
+  "id": "grief_0_sad",
+  "scene": "grief",
+  "role": "suitor0",
+  "kind": "test",
+  "pos": "left",
+  "text": "<sad>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_0_happy",
+  "scene": "grief",
+  "role": "suitor0",
+  "kind": "test",
+  "pos": "left",
+  "text": "<happy>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_0_angry",
+  "scene": "grief",
+  "role": "suitor0",
+  "kind": "test",
+  "pos": "left",
+  "text": "<angry>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_1_sad",
+  "scene": "grief",
+  "role": "suitor1",
+  "kind": "test",
+  "pos": "front",
+  "text": "<sad>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_1_happy",
+  "scene": "grief",
+  "role": "suitor1",
+  "kind": "test",
+  "pos": "front",
+  "text": "<happy>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_1_angry",
+  "scene": "grief",
+  "role": "suitor1",
+  "kind": "test",
+  "pos": "front",
+  "text": "<angry>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_2_sad",
+  "scene": "grief",
+  "role": "suitor2",
+  "kind": "test",
+  "pos": "right",
+  "text": "<sad>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_2_happy",
+  "scene": "grief",
+  "role": "suitor2",
+  "kind": "test",
+  "pos": "right",
+  "text": "<happy>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "grief_2_angry",
+  "scene": "grief",
+  "role": "suitor2",
+  "kind": "test",
+  "pos": "right",
+  "text": "<angry>मैं उसके बिना जी नहीं सकता।",
+  "en": "I cannot live without her."
+ },
+ {
+  "id": "z1",
+  "scene": "quick",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "दो दोस्तों के सिर बदल गए। पति कौन है... जिसका सिर है, या जिसका शरीर? और क्यों?",
+  "en": "Two friends' heads were switched. Who is the husband: the one with his head, or the one with his body? And why?"
+ },
+ {
+  "id": "z2",
+  "scene": "quick",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "माया मर गई थी। एक ने उसकी राख की रखवाली की, एक अस्थियाँ गंगा ले गया, और एक ने उसे जिलाया। किसका हक़ बनता है? और क्यों?",
+  "en": "Maya had died. One guarded her ashes, one took her bones to the Ganga, and one brought her back. Who has earned her hand? And why?"
+ }
+]

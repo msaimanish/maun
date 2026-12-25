@@ -1,0 +1,65 @@
+{
+ "voices": [
+  "mukul_hi_suspense",
+  "simran_hi_latenight",
+  "rustom_en_suspense",
+  "ishita_enhi_companion"
+ ],
+ "lines": [
+  {
+   "tag": "happy",
+   "hi": "<happy>हम जीत गए! मुझे पता था!",
+   "en": "<happy>We won! I knew it!"
+  },
+  {
+   "tag": "sad",
+   "hi": "<sad>वह चला गया। अब घर बहुत ख़ाली है।",
+   "en": "<sad>He is gone. The house is so empty now."
+  },
+  {
+   "tag": "angry",
+   "hi": "<angry>बस! अब एक शब्द और नहीं!",
+   "en": "<angry>Enough! Not one more word!"
+  },
+  {
+   "tag": "fear",
+   "hi": "<fear>दरवाज़ा... खुला है। मैंने तो बंद किया था!",
+   "en": "<fear>The door... it's open. I locked it!"
+  },
+  {
+   "tag": "confused",
+   "hi": "<confused>रुको... यह रास्ता तो यहाँ नहीं था।",
+   "en": "<confused>Wait... this road wasn't here before."
+  },
+  {
+   "tag": "whisper",
+   "hi": "<whisper>धीरे बोलो... वह सुन रहा है।",
+   "en": "<whisper>Speak softly... he is listening."
+  },
+  {
+   "tag": "shout",
+   "hi": "<shout>भागो! पुल टूट रहा है!",
+   "en": "<shout>Run! The bridge is falling!"
+  },
+  {
+   "tag": "LAUGH",
+   "hi": "अरे वाह! [LAUGH] यह तो कमाल है!",
+   "en": "Oh! [LAUGH] That is wonderful!"
+  },
+  {
+   "tag": "CRY",
+   "hi": "मैं... [CRY] मैं उसे बचा नहीं पाया।",
+   "en": "I... [CRY] I could not save him."
+  },
+  {
+   "tag": "SIGH",
+   "hi": "[SIGH] ठीक है। जैसा तुम कहो।",
+   "en": "[SIGH] Fine. Have it your way."
+  },
+  {
+   "tag": "COUGH",
+   "hi": "माफ़ कीजिए... [COUGH] गला ख़राब है।",
+   "en": "Sorry... [COUGH] my throat is bad."
+  }
+ ]
+}

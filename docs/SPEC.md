@@ -1,0 +1,143 @@
+# Maun: what we're building
+
+## Purpose
+
+Win the Beta Testers track. Sarvam asks for three things there: push the new model, build something creative or a test harness, and give hands-on feedback. Maun does all three at once. It's a game people want to finish, and playing it measures the model.
+
+**Success means:**
+- A judge alone with a laptop and headphones finishes in about five minutes, or gets the idea in 90 seconds with Quick Play.
+- Betaal catches a player's real contradiction and says so in his own voice.
+- At least 30 people play, and the report card shows counts with honest ranges.
+- Sarvam gets a two-page report with failing clips and workarounds.
+
+**It fails, even if it runs, if:**
+- it accuses a silent player of speaking;
+- it says a player contradicted themselves when they didn't;
+- a judge gets stuck without a microphone;
+- the secret model name leaks.
+
+## The game
+
+The player wears headphones. The screen is almost black, with three torches and English subtitles under the Hindi.
+
+| # | Scene | Rule | What happens |
+|---|---|---|---|
+| 1 | `intro` | none | Betaal whispers the rules |
+| 2 | `heads` | silent | Tale: two friends' heads are switched. Two tricks. |
+| 3 | `headsRiddle` | speak | "Which one is the husband? Why?" |
+| 4 | `whisper` | touch | He whispers a word behind you. Touch it, from six. |
+| 5 | `suitors` | silent | Tale: three men loved Maya |
+| 6 | `grief` | touch | All three say the same sentence with different feelings. Touch the one whose grief is real. |
+| 7 | `suitorsDeeds` | silent | What each man did. One trick. |
+| 8 | `suitorsRiddle` | speak | "Who has earned her hand? Why?" |
+| 9 | `attack` | silent | You walk. Then he uses your two answers against you. |
+| 10 | `defence` | speak | You answer him |
+| 11 | `finale` | silent | Tale: the father, the son, the daughter and the mother |
+| 12 | `finalRiddle` | silent | The riddle has no answer. Twelve seconds of silence wins. |
+| 13 | `won` or `lost` | none | Ending, then what your ears got right |
+
+**Torches.** Start with three.
+- Speaking in a silent or touch scene costs one. He laughs at you, and the tale goes on.
+- Losing the last one restarts that act with one torch. The game never ends early.
+- A weak answer costs one, but never the last.
+- The right whispered word relights one, up to three.
+- **The grief choice never changes torches.** A wrong choice may be the model's fault, so it mustn't be punished, and punishing it would spoil the data.
+- In `finalRiddle`, the first word spoken gets a second chance. The second loses.
+
+**Quick Play** (90 seconds, no microphone needed): lines `i1` and `i4`, then `z1` and `z2` with typed or spoken answers, then the attack.
+
+**Without a microphone,** the full game still works. Answers are typed, the silence rule is off, and the screen says so. In the final riddle a text box tempts them, and leaving it empty for 12 seconds wins.
+
+## Listening for speech
+
+1. A speech detector in the browser (`@ricky0123/vad-web`) finds clips that contain a voice. Everything else never leaves the player's computer, which protects privacy and saves credits.
+2. Each clip goes to Saaras V4, which returns words.
+3. It counts as speaking only if there's at least one real word and it isn't Betaal's own voice coming back through the microphone.
+
+If Saaras fails or is slow, the player isn't punished. **When in doubt, they stayed silent.**
+
+## The contradiction engine
+
+1. Saaras turns the spoken answer into English. Typed answers skip this.
+2. Sarvam 105B extracts one belief, as a single plain sentence.
+3. Prism scores whether the two beliefs pull against each other, from 0 to 1.
+4. At 0.6 or more, Betaal attacks the contradiction. Below that, he challenges the weaker reason and never claims a contradiction. Adjust 0.6 using `scripts/contradiction_test.py`.
+5. Sarvam 105B writes the line in Hindi and English. Code checks it before it's spoken.
+6. The performed voice records it while the player walks (lines `k3` and `k4`, then wind).
+7. If that takes more than 20 seconds or fails, Bulbul V4 Flash says it without tags. If that fails too, play saved line `b1` or `b2`.
+
+Step 7 also keeps the game alive after the hackathon, when access to the performed voice ends.
+
+Belief text stays in the browser and is sent back when needed. The server doesn't store it.
+
+## The take engine
+
+For each line in `story/story.json`, record a take, check it, and stop at the first clean one, with at most three takes.
+
+| Check | How | Passes when |
+|---|---|---|
+| Words | Saaras transcript against the script | 85% similar or better |
+| Tag read aloud | English tag words in the transcript | None found |
+| Laugh, cry, sigh, cough, whisper, shout | YAMNet sound classifier | Matching sound scores 0.10 or more |
+| Happy, sad, angry, fear, confused | Manish listens | He approves it |
+
+YAMNet has no class for the last group, so the code never claims to judge them. Manish approves every clip before it goes in the game. Record how often he agrees with the automatic checks.
+
+The four `story/matrix.json` voices also perform 11 of the model's 12 tags in Hindi and English, three takes each: 264 clips. The romance tag is left out. This gives the "what works where" table.
+
+## Measuring with players
+
+- **Whisper:** six words, one played at random. Guessing gets 1 in 6.
+- **Grief:** three voices and three feelings, dealt at random every game, so no voice or position is tied to a feeling. Guessing gets 1 in 3.
+- Players choose by touch, so a speech recognition mistake can't spoil the data.
+- Store only: test name, clips shown, target, choice, time, and a random play ID. No voices, names or answers. Tell players this before they start.
+- Show counts with a 95% range, such as "21 of 30 (52% to 83%)". With few players, the range is wide, and that's fine.
+- The report page needs a private key. Don't make results public unless Sarvam agrees.
+
+## Technical design
+
+One Next.js site on Vercel's free plan. No other server.
+
+| Route | Takes | Returns |
+|---|---|---|
+| `POST /api/play` | nothing | `{playId}` or `{full: true}` |
+| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}` |
+| `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors` or `defence`) | `{ok, belief, english}` |
+| `POST /api/attack` | JSON: `playId`, `earlier`, `now` | `{en, audio, voice, kind}` or `{saved: true}` |
+| `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
+| `GET /api/report?key=` | private key | rows for both tests |
+
+**Sarvam's web API.** Base `https://api.sarvam.ai`, header `api-subscription-key`.
+
+| Use | Request |
+|---|---|
+| Voice | `POST /text-to-speech`, JSON `{text, language_code, speaker, model, output_audio_codec}`. Audio is base64, in `audios[]`. |
+| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown`, `file`. At most 30 seconds. |
+| Writing | `POST /v1/chat/completions`, `model=sarvam-105b`, with `response_format` JSON schema |
+| Judging | `POST /v2/systemone`, `model=sarvam-prism`, `{state, questions}`. Read `answers.q.noul`. |
+
+The performed voice accepts 500 characters per request, tags included, and can take many seconds. Give it a 90-second timeout in the studio. Its tags fade after a sentence, which is why story lines are short. The fast voice would read tags aloud, so always send it plain text.
+
+**Database** (Neon, free plan):
+
+```sql
+create table plays (id uuid primary key default gen_random_uuid(), mode text not null default 'full',
+  calls int not null default 0, created_at timestamptz not null default now());
+create table choices (id bigserial primary key, play_id uuid not null references plays(id),
+  test text not null check (test in ('whisper','grief')), shown jsonb not null, target text not null,
+  picked text not null, created_at timestamptz not null default now(), unique (play_id, test));
+```
+
+**Limits:** 40 plays a day, 60 calls a play, answers cut at 300 characters. After the daily limit, people can still play with saved lines.
+
+## Look and sound
+
+- Black page, white text, and torchlight as the only colour. One typeface. No menus.
+- Betaal's place in 3D: `behindLeft`, `behindRight`, `left`, `right`, `front`, `back`, `far`. Use the browser's `PannerNode` with `HRTF`.
+- Quiet wind and footsteps while walking. Make these in code or use sounds with a clear licence.
+- Never play a sudden sound louder than the tale. Shouts are level-matched.
+- Say on screen that the voices are AI-generated.
+
+## Not in scope
+
+User accounts, multiplayer, more tales, voice cloning, a language switch, adaptive difficulty, and an app store version.
