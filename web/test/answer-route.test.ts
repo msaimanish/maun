@@ -27,6 +27,9 @@ test("an answer is judged and its belief comes back", async () => {
   expect((await answer({ text: "the head" })).body).toEqual(judged);
   expect(transcribe).toHaveBeenCalledOnce();
 });
+test("Quick Play's riddles are accepted", async () => {
+  for (const riddle of ["quickHeads", "quickSuitors"]) expect((await answer({ text: "the head", riddle })).status).toBe(200);
+});
 test("every call it makes counts", async () => {
   await answer({ text: "the head" });
   await answer({ audio: audio(1) });

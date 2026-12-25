@@ -2,7 +2,7 @@ import type { Sarvam } from "./sarvam";
 import { didSpeak } from "./silence";
 import { lineById, linesFor } from "./story";
 
-export type Riddle = "heads" | "suitors" | "defence";
+export type Riddle = "heads" | "suitors" | "quickHeads" | "quickSuitors" | "defence";
 export type Answer = {
   /** He gave a reason. Also true when we couldn't check, because that isn't the player's fault. */
   ok: boolean;
@@ -41,6 +41,8 @@ const tale = (...scenes: Parameters<typeof linesFor>[0][]) =>
 const ASKED: Record<Riddle, string> = {
   heads: tale("heads", "headsRiddle"),
   suitors: tale("suitorsDeeds", "suitorsRiddle"),
+  quickHeads: lineById("z1").en,
+  quickSuitors: lineById("z2").en,
   defence: lineById("b1").en, // unless he used the player's own words
 };
 

@@ -67,6 +67,13 @@ body {
   font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   line-height: 1.5;
 }
+.starts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0.75rem;
+}
 :is(.opening button, .done) {
   min-width: 11rem;
   padding: 0.75rem 2rem;
@@ -84,6 +91,24 @@ body {
 :is(.opening button, .done):enabled:hover {
   background: var(--core);
 }
+.opening small {
+  display: block;
+  font-size: 1rem;
+}
+.opening .other {
+  color: var(--flame);
+  background: rgb(0 0 0 / 0.5);
+  box-shadow: inset 0 0 0 1px var(--flame);
+}
+.opening .other:enabled:hover {
+  color: #000;
+}
+.done:disabled {
+  color: var(--flame);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ember);
+  cursor: default;
+}
 .done {
   margin-top: 2rem;
 }
@@ -95,6 +120,41 @@ body {
 }
 .opening li + li {
   margin-top: 0.5rem;
+}
+
+/* A place to type an answer. */
+.answer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  justify-items: center;
+  width: min(100%, 34rem);
+  margin: 1rem auto 0;
+}
+.answer :is(label, .again) {
+  grid-column: 1 / -1;
+}
+.answer .done {
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 1.1rem;
+}
+.answer .again {
+  margin: 0;
+}
+.answer label {
+  font-size: 1.125rem;
+}
+.answer textarea {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  resize: none;
+  border: 1px solid var(--flame);
+  border-radius: 0.25rem;
+  background: rgb(3 6 9 / 0.82);
 }
 
 .choices {
@@ -172,6 +232,13 @@ body {
   font-size: clamp(2.25rem, 1.5rem + 3.5vw, 4rem);
   line-height: 1.15;
   text-wrap: balance;
+}
+.ending blockquote {
+  margin-top: 1.25rem;
+}
+.ending .premise {
+  text-wrap: balance;
+  margin: 1.5rem auto 0;
 }
 .ending h2 {
   margin-top: 2.5rem;
@@ -441,7 +508,7 @@ body {
 .stage[data-flat="false"] .opening ul {
   margin: 1.25rem auto 0;
 }
-.stage[data-flat="false"] .premise {
+.stage[data-flat="false"] .opening .premise {
   margin: 0.75rem auto 1.25rem;
 }
 @media (min-aspect-ratio: 11/10) {
@@ -461,7 +528,10 @@ body {
   .stage[data-flat="false"] .opening ul {
     margin: 2rem 0 0;
   }
-  .stage[data-flat="false"] .premise {
+  .stage[data-flat="false"] .starts {
+    justify-content: start;
+  }
+  .stage[data-flat="false"] .opening .premise {
     margin: 1rem 0 1.75rem;
   }
 }
@@ -472,7 +542,7 @@ body {
   .stage[data-flat="false"] .opening h1 {
     font-size: 4rem;
   }
-  .stage[data-flat="false"] .premise {
+  .stage[data-flat="false"] .opening .premise {
     font-size: 1.2rem;
   }
 }

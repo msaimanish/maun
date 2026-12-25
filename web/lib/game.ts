@@ -2,9 +2,10 @@
 
 export type Scene =
   | "intro" | "heads" | "headsRiddle" | "whisper" | "suitors" | "grief" | "suitorsDeeds" | "suitorsRiddle"
-  | "attack" | "defence" | "finale" | "finalRiddle" | "won" | "lost";
+  | "attack" | "defence" | "finale" | "finalRiddle" | "won" | "lost"
+  | "quickIntro" | "quickHeads" | "quickSuitors" | "quickEnd";
 export type Rule = "silent" | "speak" | "touch" | "none";
-export type State = { scene: Scene; torches: number; finalTries: number; restarted: boolean };
+export type State = { scene: Scene; torches: number; finalTries: number; restarted: boolean; quick?: true };
 export type Event =
   | { type: "done" }
   | { type: "spoke" }
@@ -18,6 +19,7 @@ const RULES: Record<Scene, Rule> = {
   intro: "none", heads: "silent", headsRiddle: "speak", whisper: "touch", suitors: "silent", grief: "touch",
   suitorsDeeds: "silent", suitorsRiddle: "speak", attack: "silent", defence: "speak", finale: "silent",
   finalRiddle: "silent", won: "none", lost: "none",
+  quickIntro: "none", quickHeads: "speak", quickSuitors: "speak", quickEnd: "none",
 };
 
 const ORDER: Scene[] = [
@@ -25,11 +27,17 @@ const ORDER: Scene[] = [
   "attack", "defence", "finale", "finalRiddle", "won",
 ];
 
+/** Ninety seconds: two riddles, then his attack. */
+const QUICK: Scene[] = ["quickIntro", "quickHeads", "quickSuitors", "attack", "quickEnd"];
+const ENDS: Scene[] = ["won", "lost", "quickEnd"];
+
+export const isEnd = (scene: Scene) => ENDS.includes(scene);
+
 // Losing the last torch goes back to the start of the act. Scenes not listed restart at themselves.
 const ACT_START: Partial<Record<Scene, Scene>> = { grief: "suitors", suitorsDeeds: "suitors" };
 
-export function start(): State {
-  return { scene: "intro", torches: MAX_TORCHES, finalTries: 0, restarted: false };
+export function start(quick = false): State {
+  return { scene: quick ? "quickIntro" : "intro", torches: MAX_TORCHES, finalTries: 0, restarted: false, ...(quick && { quick }) };
 }
 
 export function ruleFor(scene: Scene): Rule {
@@ -37,7 +45,8 @@ export function ruleFor(scene: Scene): Rule {
 }
 
 function advance(state: State, torches = state.torches): State {
-  return { ...state, scene: ORDER[ORDER.indexOf(state.scene) + 1], torches, restarted: false };
+  const order = state.quick ? QUICK : ORDER;
+  return { ...state, scene: order[order.indexOf(state.scene) + 1], torches, restarted: false };
 }
 
 /** Returns the same object when the event doesn't fit the scene, so nothing changes. */
@@ -45,7 +54,7 @@ export function next(state: State, event: Event): State {
   const { scene, torches } = state;
   const rule = ruleFor(scene);
 
-  if (scene === "won" || scene === "lost") return state;
+  if (isEnd(scene)) return state;
 
   // The last riddle has its own rules: silence wins, and torches don't matter.
   if (scene === "finalRiddle") {

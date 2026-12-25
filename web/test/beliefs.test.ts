@@ -36,6 +36,12 @@ test("each riddle comes with its own tale", async () => {
   expect(yes.mock.calls[1][0].riddle).toContain("Who has earned Maya's hand?");
   expect(yes.mock.calls[1][0].riddle).toContain("carried her bones");
 });
+test("Quick Play's riddles are the ones the player heard", async () => {
+  await readAnswer(sarvam, "quickHeads", { text: SAID });
+  await readAnswer(sarvam, "quickSuitors", { text: SAID });
+  expect(yes.mock.calls[0][0].riddle).toContain("the one with his head, or the one with his body");
+  expect(yes.mock.calls[1][0].riddle).toContain("one took her bones to the Ganga");
+});
 test("a defence is judged against the accusation", async () => {
   await readAnswer(sarvam, "defence", { text: SAID });
   expect(yes.mock.calls[0][0]).toEqual({ accusation: "But do you believe it yourself? Prove it, King!", reply: SAID });

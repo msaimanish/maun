@@ -79,6 +79,7 @@ export const CHAINS: string[][] = [
   ["k3", "k4", "p1", "b1", "b2"],
   ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "v1", "v2", "v3"],
   ["x2"],
+  ["z1"], ["z2"],
 ];
 
 const SCRIPT: Record<string, Change[]> = {
@@ -239,6 +240,21 @@ const SCRIPT: Record<string, Change[]> = {
     { t: 2.4, betaal: { mode: "hang" } },
   ],
 };
+
+// Quick Play tells each tale in one line.
+SCRIPT.z1 = [
+  { cast: { suraj: { at: [-1.3, 0.3], face: 25 }, chandan: { at: [1.3, 0.3], face: -25 }, meera: { at: [0, 0], face: 0 } } },
+  { t: 1.1, burst: true, heads: { suraj: { on: "chandan" }, chandan: { on: "suraj" } } },
+  { t: 3, cast: { suraj: { at: [-1.3, 0.3], face: 25, pose: "offer" }, chandan: { at: [1.3, 0.3], face: -25, pose: "offer" } } },
+];
+SCRIPT.z2 = [
+  { light: 0.7, shot: { ...STAGE, from: ANGLED }, cast: { maya: { at: [0, 0.7], pose: "fallen" }, ...suitors(-0.5, "weep") } },
+  { t: 1.6, light: 1, shot: STAGE, props: { ashes: [0, 0.2] }, cast: { maya: null, suitor1: { at: [-1.5, 0.1], face: 60, pose: "kneel" }, suitor2: null, suitor3: null } },
+  { t: 3.2, cast: { suitor2: { at: [1.6, 0.1], face: 60, holds: "bones", pose: "offer" } } },
+  { t: 4.6, cast: { suitor3: { at: [0, -1.1], holds: "book", pose: "raise" } } },
+  { t: 5.4, burst: true, props: { ashes: null }, shot: { ...STAGE, from: ANGLED }, cast: { maya: { at: [0, 0.7] } } },
+  { t: 7, cast: { suitor1: { at: [-1.7, -0.2], face: 20, pose: "offer" }, suitor2: { at: [1.7, -0.2], face: -20, pose: "offer" }, suitor3: { at: [0, -1.1], holds: "book", pose: "offer" } } },
+];
 
 /** When he reacts, the tale stays as it was and the player sees his face. */
 const REACTIONS: Record<string, Shot> = {

@@ -33,6 +33,11 @@ export class Mic {
     }
   }
 
+  /** Tells you if the microphone is unplugged or switched off during the game. */
+  onLost(lost: () => void) {
+    this.stream.getAudioTracks().forEach(t => t.addEventListener("ended", lost));
+  }
+
   /** Loads the detector and starts listening. Throws if it can't load. */
   async listen({ onStart, onEarly, onEnd }: Listener) {
     const { MicVAD } = await import("@ricky0123/vad-web");
@@ -86,7 +91,7 @@ export class Mic {
 /** Asks whether a clip has the player's words in it. Any trouble counts as silence, and says it failed. */
 export async function listenFor(
   samples: Float32Array, recentLines: string[], playId: string,
-): Promise<{ spoke: boolean; text: string; failed?: boolean }> {
+): Promise<{ spoke: boolean; text: string; echo?: boolean; failed?: boolean }> {
   const form = new FormData();
   form.set("audio", toWav(samples), "speech.wav");
   form.set("playId", playId);

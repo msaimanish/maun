@@ -46,7 +46,11 @@ The player wears headphones. The story plays out in a 3D night forest behind the
 
 **Quick Play** (90 seconds, no microphone needed): lines `i1` and `i4`, then `z1` and `z2` with typed or spoken answers, then the attack.
 
-**Without a microphone,** the full game still works. Answers are typed, the silence rule is off, and the screen says so. In the final riddle a text box tempts them, and leaving it empty for 12 seconds wins.
+**Without a microphone,** the full game still works. Answers are typed, the silence rule is off, and the screen says so. In the final riddle a text box tempts them, and leaving it empty for 12 seconds wins. Anyone can go on without answering the browser's microphone question.
+
+**If the player leaves the page or goes offline,** he waits, then goes on from the same line. Nothing said while the page is hidden counts, and the final 12 seconds start again.
+
+**If he hears himself through the speakers,** nobody loses a torch, and the screen asks for headphones.
 
 ## Listening for speech
 

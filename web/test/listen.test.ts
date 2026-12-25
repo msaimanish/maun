@@ -24,7 +24,12 @@ test("words count as speaking", async () => {
 });
 test("his own voice coming back does not", async () => {
   transcribe.mockResolvedValue("तुम्हारे पीछे कौन है");
-  expect((await listen({ recent: JSON.stringify(["राजा... तुम्हारे पीछे कौन है?"]) })).body.spoke).toBe(false);
+  const heard = await listen({ recent: JSON.stringify(["राजा... तुम्हारे पीछे कौन है?"]) });
+  expect(heard.body).toEqual({ spoke: false, text: "", echo: true }); // so the game can ask for headphones
+});
+test("a cough is not his echo", async () => {
+  transcribe.mockResolvedValue("हम्म");
+  expect((await listen({ recent: JSON.stringify(["हम्म... तुम्हारे पीछे कौन है?"]) })).body).toEqual({ spoke: false, text: "" });
 });
 test("when Sarvam fails, the player stayed silent", async () => {
   transcribe.mockRejectedValue(new SarvamError(500));

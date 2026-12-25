@@ -17,7 +17,10 @@ export class Voice implements Player {
   }
 
   prepare(lineId: string) {
-    if (!this.clips.has(lineId)) this.clips.set(lineId, this.load(`/audio/${lineId}.mp3`));
+    if (this.clips.has(lineId)) return;
+    const clip = this.load(`/audio/${lineId}.mp3`);
+    this.clips.set(lineId, clip);
+    void clip.then(sound => sound || this.clips.delete(lineId)); // so it can be tried again
   }
 
   async play(lineId: string, pos?: string): Promise<void> {
@@ -40,6 +43,14 @@ export class Voice implements Player {
 
   stop() {
     this.end();
+  }
+
+  pause() {
+    void this.context.suspend();
+  }
+
+  resume() {
+    void this.context.resume();
   }
 
   close() {
@@ -70,7 +81,9 @@ export class Voice implements Player {
       const reply = await fetch(url);
       return reply.ok ? await this.context.decodeAudioData(await reply.arrayBuffer()) : null;
     } catch {
-      return null;
+      if (navigator.onLine) return null;
+      await new Promise(r => window.addEventListener("online", r, { once: true }));
+      return this.load(url);
     }
   }
 

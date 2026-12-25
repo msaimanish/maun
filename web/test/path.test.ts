@@ -4,19 +4,21 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** Every line lasts a second, unless it's stopped. */
-async function begin() {
+async function begin(quick = false) {
   const played: { id: string; pos?: string }[] = [];
-  let end = () => {};
+  let end = () => {}, paused = false, goOn = () => {};
   const walks: boolean[] = [];
-  const play = (id: string, pos?: string) => { played.push({ id, pos }); return new Promise<void>(r => { end = r; setTimeout(r, 1000); }); };
+  const play = (id: string, pos?: string) => { played.push({ id, pos }); return new Promise<void>(r => { end = r; setTimeout(() => (paused ? (goOn = r) : r()), 1000); }); };
   const voice: Player = {
     prepare() {},
     walk(on) { walks.push(on); },
     play,
     playData: (audio, pos) => play(audio, pos),
     stop() { end(); },
+    pause() { paused = true; },
+    resume() { paused = false; goOn(); },
   };
-  const tale = new Tale(voice, () => {});
+  const tale = new Tale(voice, () => {}, quick);
   void tale.run();
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
   const until = async (scene: string, waiting = true) => {
@@ -217,4 +219,65 @@ test("closing the page while he thinks stops everything", async () => {
   g.tale.close();
   await g.wait(10);
   expect(g.ids().at(-1)).toBe("k4");
+});
+
+test("Quick Play: two riddles, then his attack, and it's over", async () => {
+  const g = await begin(true);
+  await g.until("quickHeads");
+  expect(g.ids()).toEqual(["i1", "i4", "z1"]);
+  answer(g);
+  await g.until("quickSuitors");
+  g.tale.expect(Promise.resolve(ATTACK));
+  answer(g);
+  await g.wait(8);
+  expect(g.ids()).toEqual(["i1", "i4", "z1", "a1", "z2", "a1", "k3", "k4", "p1", "his-attack"]);
+  expect(g.tale.view).toMatchObject({ over: true, state: { scene: "quickEnd" } });
+  expect(wordsOf(g.tale.view)?.en).toBe(ATTACK.en);
+});
+
+test("leaving the page pauses him, and he goes on with the same line", async () => {
+  const g = await begin();
+  await g.wait(5.5); // in the middle of h1
+  g.tale.pause();
+  await g.wait(60);
+  expect(g.ids().at(-1)).toBe("h1");
+  expect(g.tale.listening()).toBeNull(); // a phone call is not the King speaking
+  g.tale.resume();
+  await g.wait(0.5);
+  expect(g.ids().at(-1)).toBe("h2");
+  expect(g.tale.listening()).not.toBeNull();
+});
+test("the last riddle can't be won by leaving the page", async () => {
+  const g = await begin();
+  await toFinalRiddle(g);
+  await g.wait(6);
+  g.tale.pause();
+  await g.wait(60);
+  expect(g.tale.view.state.scene).toBe("finalRiddle");
+  g.tale.resume();
+  await g.wait(2);
+  expect(g.ids().at(-1)).toBe("f7"); // he asks again
+  await g.wait(9);
+  expect(g.tale.view.state.scene).toBe("finalRiddle");
+  await g.wait(6);
+  expect(g.tale.view.state.scene).toBe("won");
+});
+test("an attack that arrives while the page is hidden waits for the player", async () => {
+  const g = await toAttack(ATTACK, 10);
+  await g.wait(6);
+  g.tale.pause();
+  await g.wait(30);
+  expect(g.ids().at(-1)).toBe("p1");
+  g.tale.resume();
+  await g.until("defence");
+  expect(g.ids().at(-1)).toBe("his-attack");
+});
+test("an answer judged while the page is hidden still counts", async () => {
+  const g = await begin();
+  await g.until("headsRiddle");
+  const mark = g.tale.answering();
+  g.tale.pause();
+  g.tale.answered(mark, true);
+  g.tale.resume();
+  await g.until("whisper");
 });

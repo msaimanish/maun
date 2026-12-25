@@ -18,8 +18,11 @@ function isEcho(heard: string, line: string): boolean {
   return parts.filter(p => line.includes(p)).length >= 0.6 * parts.length;
 }
 
-export function didSpeak(heard: string, recentLines: string[]): boolean {
+/** Were there words, and whose? "echo" is Betaal's own voice, coming back through the speakers. */
+export function whoSpoke(heard: string, recentLines: string[]): "player" | "echo" | null {
   const all = words(heard);
-  if (!all.some(w => [...w].length >= 2 && !FILLERS.has(w) && !LAUGH.test(w))) return false;
-  return !recentLines.some(line => isEcho(all.join(" "), words(line).join(" ")));
+  if (!all.some(w => [...w].length >= 2 && !FILLERS.has(w) && !LAUGH.test(w))) return null;
+  return recentLines.some(line => isEcho(all.join(" "), words(line).join(" "))) ? "echo" : "player";
 }
+
+export const didSpeak = (heard: string, recentLines: string[]) => whoSpoke(heard, recentLines) === "player";

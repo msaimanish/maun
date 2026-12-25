@@ -5,9 +5,12 @@ import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { ruleFor, type Rule, type Scene } from "../lib/game";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
+import { AnswerBox, TemptingBox } from "./AnswerBox";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
 import { listenFor, Mic, readAnswer } from "./Mic";
+import { Opening, type Mode } from "./Opening";
+import { QuickEnding } from "./Quick";
 import { Theatre } from "./Theatre";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
@@ -22,9 +25,9 @@ const INSTRUCTIONS: Record<Rule, string> = {
 const DEVELOPING = process.env.NODE_ENV === "development";
 
 /** Null means today's plays are used up, or we couldn't ask. The game still runs, but he can't hear. */
-async function startPlay(): Promise<string | null> {
+async function startPlay(mode: Mode): Promise<string | null> {
   try {
-    const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify({ mode: "full" }) });
+    const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify({ mode }) });
     return ((await reply.json()) as { playId?: string }).playId ?? null;
   } catch {
     return null;
@@ -50,9 +53,19 @@ async function findAttack(playId: string, first: Answer | null, second: Answer):
   }
 }
 
-const RIDDLES: Partial<Record<Scene, Riddle>> = { headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence" };
+const RIDDLES: Partial<Record<Scene, Riddle>> = {
+  headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence", quickHeads: "quickHeads", quickSuitors: "quickSuitors",
+};
 
-type Game = { tale: Tale; voice: Voice; mic?: Mic; answer?: AnswerClip };
+type Game = {
+  tale: Tale; voice: Voice; mic?: Mic; answer?: AnswerClip;
+  /** Judges an answer that was typed. */
+  type?: (text: string) => void;
+  /** Asks for the microphone and starts listening. */
+  hear?: () => Promise<void>;
+  /** The player gave up on the microphone question. */
+  skipMic?: () => void;
+};
 
 export function Stage() {
   const [view, setView] = useState<View | null>(null);
@@ -62,15 +75,17 @@ export function Stage() {
   const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
   const [answering, setAnswering] = useState(false); // the player is part-way through an answer
   const [thinking, setThinking] = useState(false); // he's judging the player's answer
+  const [typedScene, setTypedScene] = useState<Scene | null>(null); // where they chose to type, with the microphone on
+  const [echoIn, setEchoIn] = useState<Scene | null>(null); // where he last heard himself through the speakers
+  const [offline, setOffline] = useState(false);
   const [flat, setFlat] = useState(false); // this browser can't draw the 3D world
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const game = useRef<Game | null>(null);
 
-  async function begin() {
+  async function begin(mode: Mode) {
     if (game.current) return;
     const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
-    const play = startPlay();
-    void play.then(id => setFull(id === null));
+    const play = startPlay(mode);
     let saved = 0;
     const tale = new Tale(voice, now => {
       setView(now);
@@ -78,100 +93,170 @@ export function Stage() {
         const choice = now.choices[saved];
         void play.then(id => saveChoice(id, choice));
       }
-    });
+    }, mode === "quick");
     const mine: Game = { tale, voice };
     game.current = mine;
-    setMic("asking");
-    const opened = await Mic.open();
-    if (game.current !== mine) return opened?.close(); // the page closed while the question was up
-    if (opened) mine.mic = opened;
-    setMic(opened ? "on" : "off");
-    void tale.run();
+    const current = () => game.current === mine;
+    void play.then(id => { if (current()) setFull(id === null); });
 
-    // The detector loads during the intro, when nothing the player says can count.
-    let mark: number | null = null;
-    let answerMark: number | null = null;
     let judging = false;
     let first: Answer | null = null; // to compare with their second
-    let overHim = false; // the voice began while he was still asking, so it may be his own echo
-    const answer = (mine.answer = new AnswerClip(async samples => {
-      const from = answerMark;
+    /** Judges an answer. He may still be talking when a voice starts, so "hear" can check it isn't his own echo. */
+    const judge = async (said: Float32Array | string, from: number | null, hear?: (id: string) => Promise<boolean>) => {
       const riddle = RIDDLES[tale.view.state.scene];
-      const mayBeHim = overHim;
-      overHim = false;
-      setAnswering(false);
-      if (from === null || from !== tale.answering() || !riddle) return;
+      if (judging || from === null || from !== tale.answering() || !riddle) return;
       judging = true;
       setThinking(true);
-      const recent = voice.recentLines(6 + samples.length / 16000);
       const id = (await play) ?? "";
-      const his = mayBeHim ? await listenFor(samples, recent, id) : null;
-      const answer = his && !his.spoke && !his.failed ? null : await readAnswer(samples, riddle, id, wordsOf(tale.view)?.en);
+      const answer = !hear || (await hear(id)) ? await readAnswer(said, riddle, id, wordsOf(tale.view)?.en) : null;
       judging = false;
+      if (!current()) return;
       setThinking(false);
-      // With no words in it, keep listening rather than call it a weak answer.
-      if (!answer || (!answer.ok && !answer.english)) return setHearing("no answer in that");
+      // With no words in the sound, keep listening rather than call it a weak answer. Typing "hmm" is an answer, though.
+      if (!answer || (typeof said !== "string" && !answer.ok && !answer.english)) return setHearing("no answer in that");
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
-      if (riddle === "heads") first = answer;
-      if (riddle === "suitors") tale.expect(findAttack(id, first, answer));
+      if (riddle === "heads" || riddle === "quickHeads") first = answer;
+      if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first, answer));
       tale.answered(from, answer.ok);
-    }, 900, () => void opened?.cut()));
-    const check = async (samples: Float32Array) => {
-      const from = mark;
-      // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
-      if (from === null || from !== tale.listening()) return;
-      setHearing("asking Sarvam");
-      const recent = voice.recentLines(6 + samples.length / 16000);
-      const { spoke, text } = await listenFor(samples, recent, (await play) ?? "");
-      setHearing(spoke ? `words: ${text}` : "no words from you");
-      if (!spoke) return;
-      setStirred(false); // the rest of this sentence can't cost another torch
-      tale.heard(from);
     };
-    opened?.listen({
-      onStart: () => {
-        mark = tale.listening();
-        setStirred(mark !== null);
-        setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice");
-        const wanted = judging ? null : tale.answering();
-        if (wanted !== answerMark) {
-          answer.clear(); // left over from an earlier question
-          overHim = false;
-          setAnswering(false);
-        }
-        answerMark = wanted;
-        if (wanted === null) return;
-        overHim ||= !tale.view.waiting;
-        answer.voiceStarted();
-      },
-      onEarly: samples => {
-        if (answerMark !== null) setAnswering(true);
-        void check(samples);
-      },
-      onEnd: samples => {
+    mine.type = text => void judge(text, tale.answering());
+
+    const listen = (opened: Mic) => {
+      let mark: number | null = null;
+      let answerMark: number | null = null;
+      let overHim = false; // the voice began while he was still asking, so it may be his own echo
+      const answer = (mine.answer = new AnswerClip(samples => {
+        const mayBeHim = overHim;
+        overHim = false;
+        setAnswering(false);
+        const recent = voice.recentLines(6 + samples.length / 16000);
+        void judge(samples, answerMark, mayBeHim ? async id => {
+          const { spoke, failed, echo } = await listenFor(samples, recent, id);
+          if (echo && current()) setEchoIn(tale.view.state.scene);
+          return spoke || Boolean(failed);
+        } : undefined);
+      }, 900, () => void opened.cut()));
+      const check = async (samples: Float32Array) => {
+        const from = mark;
+        // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
+        if (from === null || from !== tale.listening()) return;
+        setHearing("asking Sarvam");
+        const recent = voice.recentLines(6 + samples.length / 16000);
+        const { spoke, text, echo } = await listenFor(samples, recent, (await play) ?? "");
+        if (!current()) return;
+        if (echo) setEchoIn(tale.view.state.scene);
+        setHearing(spoke ? `words: ${text}` : "no words from you");
+        if (!spoke) return;
+        setStirred(false); // the rest of this sentence can't cost another torch
+        tale.heard(from);
+      };
+      const lose = () => {
+        if (!current()) return;
+        answer.clear();
+        setAnswering(false);
         setStirred(false);
-        if (answerMark !== null) answer.voiceEnded(samples);
-        else if (samples) void check(samples);
-      },
-    }).then(() => setHearing("ready"), e => {
-      console.error("The speech detector didn't load:", e);
-      setMic("off");
-    });
+        setMic("off");
+      };
+      opened.onLost(lose);
+      opened.listen({
+        onStart: () => {
+          mark = tale.listening();
+          setStirred(mark !== null);
+          setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice");
+          const wanted = judging ? null : tale.answering();
+          if (wanted !== answerMark) {
+            answer.clear(); // left over from an earlier question
+            overHim = false;
+            setAnswering(false);
+          }
+          answerMark = wanted;
+          if (wanted === null) return;
+          overHim ||= !tale.view.waiting;
+          answer.voiceStarted();
+        },
+        onEarly: samples => {
+          if (answerMark !== null) setAnswering(true);
+          void check(samples);
+        },
+        onEnd: samples => {
+          setStirred(false);
+          if (answerMark !== null) answer.voiceEnded(samples);
+          else if (samples) void check(samples);
+        },
+      }).then(() => setHearing("ready"), e => {
+        console.error("The speech detector didn't load:", e);
+        lose();
+      });
+    };
+
+    mine.hear = async () => {
+      setMic("asking");
+      let skipped = false;
+      const skip = new Promise<null>(resolve => {
+        mine.skipMic = () => {
+          skipped = true;
+          resolve(null);
+        };
+      });
+      const asked = Mic.open().then(opened => {
+        if (opened && (skipped || !current())) opened.close(); // they moved on while the question was up
+        return skipped || !current() ? null : opened;
+      });
+      const opened = await Promise.race([asked, skip]);
+      if (!current()) return;
+      setMic(opened ? "on" : "off");
+      if (!opened) return;
+      mine.mic = opened;
+      listen(opened); // the detector loads during the intro, when nothing the player says can count
+    };
+
+    // Quick Play never asks for the microphone. The player can turn it on when he wants an answer.
+    if (mode === "quick") setMic("off");
+    else await mine.hear();
+    if (current()) void tale.run();
   }
 
-  useEffect(() => () => {
-    game.current?.answer?.clear();
-    game.current?.tale.close();
-    game.current?.voice.close();
-    game.current?.mic?.close();
+  function end() {
+    const old = game.current;
     game.current = null;
+    old?.answer?.clear();
+    old?.tale.close();
+    old?.voice.close();
+    old?.mic?.close();
+  }
+
+  /** From Quick Play into the full tale. */
+  function playFull() {
+    end();
+    setView(null);
+    setThinking(false);
+    setAnswering(false);
+    void begin("full");
+  }
+
+  useEffect(() => end, []);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden) game.current?.tale.pause();
+      else game.current?.tale.resume();
+    };
+    const onLine = () => setOffline(!navigator.onLine);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("online", onLine);
+    window.addEventListener("offline", onLine);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("online", onLine);
+      window.removeEventListener("offline", onLine);
+    };
   }, []);
 
   useEffect(() => {
     if (!DEVELOPING) return;
     const onKey = (e: KeyboardEvent) => {
       const tale = game.current?.tale;
-      if (!tale || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!tale || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
       if (key === "s") tale.send({ type: "spoke" });
       if (key === "a") tale.send({ type: "answered", ok: true });
@@ -202,7 +287,7 @@ export function Stage() {
     return (
       <main className="stage" data-torches={3} data-flat={flat}>
         {theatre}
-        <Opening onBegin={begin} asking={mic === "asking"} />
+        <Opening onBegin={begin} asking={mic === "asking"} onSkipMic={() => game.current?.skipMic?.()} />
         {flat && <Torches lit={3} />}
       </main>
     );
@@ -210,25 +295,33 @@ export function Stage() {
 
   const words = wordsOf(view);
   const rule = ruleFor(view.state.scene);
-  // Typed answers come in a later task, so without a microphone the tale can't pass a riddle yet.
-  const stuck = mic === "off" && view.waiting && rule === "speak";
+  const { scene, quick } = view.state;
+  const typing = view.waiting && (mic !== "on" || typedScene === scene);
   const { cards } = view;
   // Showing the whispered word would give the answer away.
   const secret = view.line !== null && view.line === cards?.target && cards.test === "whisper";
 
   const instruction =
-    thinking ? "He is weighing your answer"
-    : view.state.scene === "intro" ? "Listen. The silence begins with his first tale."
-    : rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak"
+    offline ? "You're offline. He'll go on when you're back."
+    : thinking ? "He is weighing your answer"
+    : scene === "intro" ? "Listen. The silence begins with his first tale."
+    : scene === "quickIntro" || view.over ? ""
+    : scene === "finalRiddle" && mic !== "on" ? "Stay silent. He can't hear you, but he sees what you type."
+    : typing && rule === "speak" ? "" // the box says what to do
+    : mic !== "on" && (rule === "speak" || (quick && rule === "silent")) ? "Listen"
+    : rule === "silent" && mic !== "on" ? "Your microphone is off, so you're free to speak"
     : rule === "silent" && full ? "He has heard enough voices today, so you're free to speak"
-    : view.state.scene === "grief" && view.waiting ? "Touch the one whose grief is real. Don't speak."
+    : rule === "silent" && echoIn === scene ? "Stay silent, and put on headphones. He can hear himself."
+    : scene === "grief" && view.waiting ? "Touch the one whose grief is real. Don't speak."
     : INSTRUCTIONS[rule];
 
   return (
     <main className="stage" data-torches={view.state.torches} data-flat={flat}>
       {theatre}
       <div className="words">
-        {view.over && <Ending won={view.state.scene === "won"} choices={view.choices} />}
+        {view.over && (quick
+          ? <QuickEnding words={words} own={view.attack !== null} onFull={playFull} />
+          : <Ending won={scene === "won"} choices={view.choices} />)}
         {words && !secret && !view.over && (
           <>
             <p className="hindi" lang="hi">{words.hi}</p>
@@ -238,6 +331,16 @@ export function Stage() {
         {cards?.test === "whisper" && view.waiting && (
           <Whisper cards={cards} onTouch={id => game.current?.tale.touch(id)} onRepeat={() => game.current?.tale.repeat()} />
         )}
+        {typing && rule === "speak" && (
+          <AnswerBox
+            key={scene} busy={thinking || mic === "asking"} onAnswer={text => game.current?.type?.(text)}
+            onSpeak={mic === "on" ? () => setTypedScene(null) : quick ? () => void game.current?.hear?.() : undefined}
+          />
+        )}
+        {view.waiting && !typing && rule === "speak" && !answering && !thinking && (
+          <button type="button" className="again" onClick={() => setTypedScene(scene)}>Type instead</button>
+        )}
+        {typing && scene === "finalRiddle" && <TemptingBox onTyped={() => game.current?.tale.heard(game.current.tale.listening())} />}
         {answering && rule === "speak" && !view.reacting && (
           <button type="button" className="done" onClick={() => game.current?.answer?.finishNow()}>Done</button>
         )}
@@ -249,28 +352,10 @@ export function Stage() {
         />
       )}
       <p className="rule" role="status">
-        {stuck ? "He needs to hear your answer. Allow the microphone, then reload the page." : view.reacting ? "" : instruction}
+        {view.reacting ? "" : instruction}
       </p>
       <Torches lit={view.state.torches} stirred={stirred && !view.reacting} />
       {DEVELOPING && <p className="debug">Microphone {mic}. Heard: {hearing}</p>}
     </main>
-  );
-}
-
-function Opening({ onBegin, asking }: { onBegin: () => void; asking: boolean }) {
-  return (
-    <div className="words opening">
-      <h1>Maun</h1>
-      <p className="premise">
-        You are King Vikram, and a ghost rides on your back. Stay silent while Betaal tells his tales. Answer only when he asks.
-      </p>
-      <button type="button" onClick={onBegin} disabled={asking}>{asking ? "Allow the microphone" : "Begin"}</button>
-      <ul>
-        <li>Wear headphones. He moves around you.</li>
-        <li>The voices are AI-generated.</li>
-        <li>He listens through your microphone. Only clips with a voice in them leave your computer. Sarvam turns them into words, and this game doesn&apos;t store them.</li>
-        <li>The game saves which words and figures you touch, to measure the voices. It never saves who you are.</li>
-      </ul>
-    </div>
   );
 }

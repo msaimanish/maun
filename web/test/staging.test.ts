@@ -4,8 +4,8 @@ import { CHAINS, isStaged, tableauAt, type Doll } from "../lib/staging";
 
 const SUITORS: Doll[] = ["suitor1", "suitor2", "suitor3"];
 
-test("every line in the full story has something to see", () => {
-  for (const { id, scene } of story) if (scene !== "quick") expect(isStaged(id), id).toBe(true);
+test("every line has something to see", () => {
+  for (const { id } of story) expect(isStaged(id), id).toBe(true);
 });
 test("the whispered word can't be guessed from the picture", () => {
   const looks = [0, 1, 2, 3, 4, 5].map(i => tableauAt(`word_${i}`, 1));
@@ -25,6 +25,11 @@ test("the heads are switched, and stay switched for the riddle", () => {
   expect(tableauAt("h6", 9).heads).toEqual({ suraj: { ground: [-0.55, 1.1] }, chandan: { ground: [0.65, 1.25] } });
   expect(tableauAt("h7", 0).heads.suraj).toHaveProperty("ground");
   expect(tableauAt("h10", 0).heads).toEqual({ suraj: { on: "chandan" }, chandan: { on: "suraj" } });
+});
+test("Quick Play shows the switched heads and the three men too", () => {
+  expect(tableauAt("z1", 9).heads).toEqual({ suraj: { on: "chandan" }, chandan: { on: "suraj" } });
+  expect(Object.keys(tableauAt("z2", 99).cast)).toEqual(expect.arrayContaining(["maya", ...SUITORS]));
+  expect(tableauAt("z2", 0).heads).toEqual({});
 });
 test("starting an act again puts everyone back", () => {
   expect(tableauAt("h1", 0).heads).toEqual({});

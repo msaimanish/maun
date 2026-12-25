@@ -9,6 +9,16 @@ test("a quiet player with good answers reaches the end", () => {
   expect(s.scene).toBe("won");
   expect(s.torches).toBe(3);
 });
+test("Quick Play asks two riddles, attacks and stops", () => {
+  let s = start(true);
+  const seen = [s.scene];
+  for (const type of ["done", "answered", "answered", "done"] as const) {
+    s = next(s, type === "answered" ? { type, ok: true } : { type });
+    seen.push(s.scene);
+  }
+  expect(seen).toEqual(["quickIntro", "quickHeads", "quickSuitors", "attack", "quickEnd"]);
+  expect(next(s, { type: "done" })).toBe(s);
+});
 test("speaking during a tale costs one torch and the tale goes on", () => {
   expect(next(at("heads"), {type:"spoke"})).toMatchObject({ scene: "heads", torches: 2 });
 });

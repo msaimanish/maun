@@ -529,11 +529,11 @@ test("the fast voice steps in when the performed one is late or fails", async ()
 
 **Files:** create `web/components/Quick.tsx`. Change `Stage`, `Mic` and `page.tsx`.
 
-- [ ] Add Quick Play and typed answers, as the spec describes. It's the second button on the first screen.
-- [ ] Work through the five "things people will do" at the top of this plan, and fix what breaks. Add a test wherever the fix is in `lib/`.
+- [x] Add Quick Play and typed answers, as the spec describes. It's the second button on the first screen.
+- [x] Work through the five "things people will do" at the top of this plan, and fix what breaks. Add a test wherever the fix is in `lib/`.
 - [ ] Check it on Chrome, Safari and an iPhone. Check it with a keyboard only.
 - [ ] Manish gets players from the Discord, offering to try their projects in return. Aim for 30 plays by tonight. Read what confused people and fix the top two problems.
-- [ ] Commit: `add quick play and handle missing microphones`
+- [x] Commit: `add quick play and handle missing microphones`
 
 ---
 

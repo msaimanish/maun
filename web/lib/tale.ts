@@ -1,4 +1,4 @@
-import { next, ruleFor, start, type Event, type Scene, type State } from "./game";
+import { isEnd, next, ruleFor, start, type Event, type Scene, type State } from "./game";
 import { dealGrief } from "./grief";
 import type { Kind } from "./attack";
 import { lineById, linesFor, plain } from "./story";
@@ -13,6 +13,9 @@ export type Player = {
   /** Wind and footsteps, while the King is walking. */
   walk(on: boolean): void;
   stop(): void;
+  /** Holds everything where it is, until resume(). */
+  pause(): void;
+  resume(): void;
 };
 
 /** What the player can touch. Everything is a clip ID from the story. */
@@ -46,6 +49,7 @@ type Cue = { id: string; pos?: string };
 
 const LAUGHS = ["r1", "r2", "r3"];
 const SAVED_ATTACKS = ["b1", "b2"];
+const QUICK_LINES: Partial<Record<Scene, string[]>> = { quickIntro: ["i1", "i4"], quickHeads: ["z1"], quickSuitors: ["z2"] };
 const GRIEF_PLACES = ["left", "front", "right"];
 const TAUNTS = [{ at: 4000, line: "f8" }, { at: 8000, line: "f9" }];
 const SILENCE_WINS = 12_000;
@@ -59,7 +63,7 @@ function deal(scene: Scene): Cards | null {
 
 /** Everything he says in a scene before it's the player's turn. */
 function cuesFor(scene: Scene, cards: Cards | null): Cue[] {
-  const lines: Cue[] = linesFor(scene).map(l => ({ id: l.id }));
+  const lines: Cue[] = (QUICK_LINES[scene] ?? linesFor(scene).map(l => l.id)).map(id => ({ id }));
   if (scene === "whisper") return [...lines.slice(0, -1), { id: cards!.target }, ...lines.slice(-1)];
   if (scene === "grief") return cards!.shown.map((id, i) => ({ id, pos: GRIEF_PLACES[i] }));
   // A saved line, in case his own attack never comes.
@@ -75,9 +79,13 @@ export function wordsOf({ line, attack }: Pick<View, "line" | "attack">): { hi: 
   return { hi: plain(lineById(line).text), en: lineById(line).en };
 }
 
+const FRESH = { line: null, waiting: false, reacting: false, musing: false, attack: null, cards: null, choices: [], over: false };
+
 /** Tells the story: plays each scene's lines, stops for events, reacts to them and carries on. */
 export class Tale {
-  view: View = { state: start(), line: null, waiting: false, reacting: false, musing: false, attack: null, cards: null, choices: [], over: false };
+  view: View;
+  private paused = false;
+  private pauses = 0;
   private coming: Promise<Attack | null> = Promise.resolve(null);
   private closed = false;
   private visit = 0; // goes up whenever a scene starts, including when an act starts again
@@ -86,7 +94,9 @@ export class Tale {
   private laughs = 0;
   private wake = () => {};
 
-  constructor(private voice: Player, private onChange: (view: View) => void) {}
+  constructor(private voice: Player, private onChange: (view: View) => void, quick = false) {
+    this.view = { state: start(quick), ...FRESH };
+  }
 
   send(event: Event) {
     const before = this.view.state;
@@ -107,7 +117,7 @@ export class Tale {
   /** Call when a voice starts. Returns a mark for heard(), or null when speaking is allowed. */
   listening(): number | null {
     const rule = ruleFor(this.view.state.scene);
-    return !this.view.reacting && (rule === "silent" || rule === "touch") ? this.turn : null;
+    return !this.paused && !this.view.reacting && (rule === "silent" || rule === "touch") ? this.turn : null;
   }
 
   /** Call when that voice turns out to be the player's. It counts only if nothing has happened since. */
@@ -153,6 +163,21 @@ export class Tale {
     this.voice.stop();
   }
 
+  /** The player left the page. He waits, and nothing they say meanwhile counts. */
+  pause() {
+    if (this.paused || this.closed) return;
+    this.paused = true;
+    this.pauses++;
+    this.voice.pause();
+    if (this.view.state.scene === "finalRiddle") this.wake(); // the twelve seconds must begin again
+  }
+
+  resume() {
+    if (!this.paused || this.closed) return;
+    this.paused = false;
+    this.voice.resume();
+  }
+
   close() {
     this.closed = true;
     this.voice.stop();
@@ -180,7 +205,7 @@ export class Tale {
         else i++;
       }
       if (!here()) continue;
-      if (scene === "won" || scene === "lost") return this.show({ over: true });
+      if (isEnd(scene)) return this.show({ over: true });
 
       const rule = ruleFor(scene);
       if (scene === "finalRiddle") {
@@ -209,9 +234,9 @@ export class Tale {
   /** The last riddle: he taunts twice, and twelve seconds of silence win. */
   private async holdSilence() {
     const asked = performance.now();
-    const turn = this.turn;
+    const { turn, pauses } = this;
     const quietUntil = async (ms: number) => {
-      const quiet = () => !this.closed && this.turn === turn;
+      const quiet = () => !this.closed && this.turn === turn && this.pauses === pauses;
       if (quiet()) await this.rest(asked + ms - performance.now());
       return quiet();
     };

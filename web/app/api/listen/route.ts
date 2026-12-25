@@ -1,6 +1,6 @@
 import { clipWeight, readClip } from "../../../lib/clip";
 import { getDb, getSarvam } from "../../../lib/server";
-import { didSpeak } from "../../../lib/silence";
+import { whoSpoke } from "../../../lib/silence";
 
 /** Did the player speak? If anything goes wrong, they stayed silent. */
 export async function POST(request: Request) {
@@ -13,8 +13,8 @@ export async function POST(request: Request) {
     // Asking for Hindi keeps snippets of Betaal's own voice in his script, so they can be recognised.
     // A player speaking any other language still comes back as words, spelled in Hindi letters.
     const text = await getSarvam().transcribe(audio, "transcribe", "hi-IN");
-    const spoke = didSpeak(text, recent.slice(0, 10).map(String));
-    return Response.json({ spoke, text: spoke ? text : "" });
+    const who = whoSpoke(text, recent.slice(0, 10).map(String));
+    return Response.json({ spoke: who === "player", text: who === "player" ? text : "", ...(who === "echo" && { echo: true }) });
   } catch (e) {
     console.error("listen:", e instanceof Error ? e.message : e);
     return Response.json({ spoke: false, text: "", failed: true });

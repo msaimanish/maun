@@ -6,7 +6,8 @@
 
 <p align="center">
   <a href="https://maun-five.vercel.app/"><b>Play Maun</b></a><br>
-  Wear headphones and allow the microphone. Subtitles are in English.
+  Wear headphones and allow the microphone. Subtitles are in English.<br>
+  Short on time, or no microphone? Quick Play takes 90 seconds, and you can type.
 </p>
 
 You are King Vikram. The ghost Betaal is on your back, and he has one rule: **stay silent while he tells his tales, and answer when he asks.** He will do his best to make you talk.
@@ -104,10 +105,6 @@ The tests never call Sarvam, so they're free to run.
 | [`web/story/story.json`](web/story/story.json) | The script |
 | [`studio/`](studio) | The take engine |
 | [`docs/SPEC.md`](docs/SPEC.md) | The full design, and the reasons behind it |
-
-## Still being built
-
-- **Quick Play and typed answers**, for people without a microphone.
 
 ## License
 

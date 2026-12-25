@@ -6,7 +6,7 @@ function fakeVoice() {
   const played: string[] = [];
   let end = () => {};
   const voice: Player = {
-    prepare() {}, walk() {}, playData: async () => {},
+    prepare() {}, walk() {}, pause() {}, resume() {}, playData: async () => {},
     play(id) { played.push(id); return new Promise<void>(r => { end = r; }); },
     stop() { end(); },
   };
