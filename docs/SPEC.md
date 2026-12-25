@@ -129,7 +129,7 @@ create table choices (id bigserial primary key, play_id uuid not null references
   picked text not null, created_at timestamptz not null default now(), unique (play_id, test));
 ```
 
-**Limits:** 40 plays a day, 60 calls a play (a clip over 10 seconds counts as two, over 20 as three), answers cut at 300 characters. After the daily limit, people can still play with saved lines.
+**Limits:** 40 plays a day, 60 calls a play (a clip over 10 seconds counts as two, over 20 as three, and judging an answer adds two), answers cut at 300 characters. After the daily limit, people can still play with saved lines.
 
 ## Look and sound
 

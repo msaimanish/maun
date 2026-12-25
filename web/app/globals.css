@@ -67,7 +67,7 @@ body {
   font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   line-height: 1.5;
 }
-.opening button {
+:is(.opening button, .done) {
   min-width: 11rem;
   padding: 0.75rem 2rem;
   font-size: 1.5rem;
@@ -81,8 +81,11 @@ body {
   color: var(--flame);
   cursor: default;
 }
-.opening button:enabled:hover {
+:is(.opening button, .done):enabled:hover {
   background: var(--core);
+}
+.done {
+  margin-top: 2rem;
 }
 .opening ul {
   max-width: 36rem;

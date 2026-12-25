@@ -1,4 +1,5 @@
 import type { MicVAD } from "@ricky0123/vad-web";
+import type { Answer, Riddle } from "../lib/beliefs";
 import { EarlyClips } from "../lib/early";
 import { toWav } from "../lib/wav";
 
@@ -43,6 +44,10 @@ export class Mic {
       baseAssetPath: "/vad/",
       onnxWASMBasePath: "/vad/",
       getStream: async () => this.stream,
+      // Pausing hands over an unfinished clip. By default it also turns the microphone off, so keep that on.
+      submitUserSpeechOnPause: true,
+      pauseStream: async () => {},
+      resumeStream: async () => this.stream,
       onFrameProcessed: (_, frame) => {
         const clip = early.add(frame);
         if (clip) onEarly?.(clip);
@@ -54,7 +59,7 @@ export class Mic {
       onSpeechRealStart: () => early.confirm(),
       onSpeechEnd: samples => {
         early.stop();
-        onEnd(samples.slice(0, LONGEST));
+        if (!this.closed) onEnd(samples.slice(0, LONGEST));
       },
       onVADMisfire: () => {
         early.stop();
@@ -63,6 +68,12 @@ export class Mic {
     });
     if (this.closed) await detector.destroy();
     else this.detector = detector;
+  }
+
+  /** Hands over what the player has said so far, without waiting for them to stop. */
+  async cut() {
+    await this.detector?.pause();
+    if (!this.closed) await this.detector?.start();
   }
 
   close() {
@@ -85,4 +96,18 @@ export async function listenFor(
     if (reply.ok) return await reply.json();
   } catch {}
   return { spoke: false, text: "", failed: true };
+}
+
+/** Asks what the player's answer means. Any trouble counts as a good answer, because it isn't their fault. */
+export async function readAnswer(said: Float32Array | string, riddle: Riddle, playId: string): Promise<Answer> {
+  const form = new FormData();
+  if (typeof said === "string") form.set("text", said);
+  else form.set("audio", toWav(said), "speech.wav");
+  form.set("riddle", riddle);
+  form.set("playId", playId);
+  try {
+    const reply = await fetch("/api/answer", { method: "POST", body: form });
+    if (reply.ok) return await reply.json();
+  } catch {}
+  return { ok: true, belief: null, english: "" };
 }

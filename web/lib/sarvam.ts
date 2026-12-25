@@ -40,16 +40,21 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
       return transcript ?? "";
     },
 
-    async askJson<T>(system: string, user: string, schema: object): Promise<T> {
-      const reply = await post<{ choices: { message: { content: string } }[] }>("/v1/chat/completions", {
+    /** Now and then a reply rambles until it's cut off, so a broken one is asked for once more. */
+    async askJson<T>(system: string, user: string, schema: object, maxTokens = 2000): Promise<T> {
+      const ask = () => post<{ choices: { message: { content: string | null } }[] }>("/v1/chat/completions", {
         model: "sarvam-105b",
         temperature: 0.3,
         reasoning_effort: "low",
-        max_tokens: 2000,
+        max_tokens: maxTokens,
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
         response_format: { type: "json_schema", json_schema: { name: "reply", schema, strict: true } },
       }, AbortSignal.timeout(20_000));
-      return JSON.parse(reply.choices[0].message.content) as T;
+      const read = async () => JSON.parse((await ask()).choices[0].message.content ?? "") as T;
+      return read().catch(e => {
+        if (e instanceof SarvamError) throw e;
+        return read();
+      });
     },
 
     /** How likely the answer to one question is yes, from 0 to 1. */

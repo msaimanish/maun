@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
-import { ruleFor, type Rule } from "../lib/game";
+import type { Riddle } from "../lib/beliefs";
+import { ruleFor, type Rule, type Scene } from "../lib/game";
 import { lineById, plain } from "../lib/story";
 import { Tale, type Choice, type View } from "../lib/tale";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
-import { listenFor, Mic } from "./Mic";
+import { listenFor, Mic, readAnswer } from "./Mic";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
@@ -36,6 +37,8 @@ async function saveChoice(playId: string | null, choice: Choice) {
   await fetch("/api/choice", { method: "POST", keepalive: true, body: JSON.stringify({ playId, ...choice }) }).catch(() => {});
 }
 
+const RIDDLES: Partial<Record<Scene, Riddle>> = { headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence" };
+
 type Game = { tale: Tale; voice: Voice; mic?: Mic; answer?: AnswerClip };
 
 export function Stage() {
@@ -44,6 +47,7 @@ export function Stage() {
   const [full, setFull] = useState(false); // no calls left today, so nothing can be heard
   const [hearing, setHearing] = useState("loading the speech detector"); // shown only while developing
   const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
+  const [answering, setAnswering] = useState(false); // the player is part-way through an answer
   const [thinking, setThinking] = useState(false); // he's judging the player's answer
   const game = useRef<Game | null>(null);
 
@@ -72,18 +76,28 @@ export function Stage() {
     // The detector loads during the intro, when nothing the player says can count.
     let mark: number | null = null;
     let answerMark: number | null = null;
+    let judging = false;
+    let overHim = false; // the voice began while he was still asking, so it may be his own echo
     const answer = (mine.answer = new AnswerClip(async samples => {
       const from = answerMark;
-      if (from === null || from !== tale.answering()) return;
+      const riddle = RIDDLES[tale.view.state.scene];
+      const mayBeHim = overHim;
+      overHim = false;
+      setAnswering(false);
+      if (from === null || from !== tale.answering() || !riddle) return;
+      judging = true;
       setThinking(true);
       const recent = voice.recentLines(6 + samples.length / 16000);
-      const { spoke, text, failed } = await listenFor(samples, recent, (await play) ?? "");
+      const id = (await play) ?? "";
+      const his = mayBeHim ? await listenFor(samples, recent, id) : null;
+      const answer = his && !his.spoke && !his.failed ? null : await readAnswer(samples, riddle, id);
+      judging = false;
       setThinking(false);
-      setHearing(failed ? "an answer, but it couldn't be checked" : spoke ? `answer: ${text}` : "no answer in that");
-      // Until he can understand answers, more than five words counts as a good one.
-      // If we couldn't hear it, that's our failure, so he accepts it.
-      if (spoke || failed) tale.answered(from, failed || text.trim().split(/\s+/).length > 5);
-    }));
+      // With no words in it, keep listening rather than call it a weak answer.
+      if (!answer || (!answer.ok && !answer.english)) return setHearing("no answer in that");
+      setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
+      tale.answered(from, answer.ok);
+    }, 900, () => void opened?.cut()));
     const check = async (samples: Float32Array) => {
       const from = mark;
       // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
@@ -101,12 +115,21 @@ export function Stage() {
         mark = tale.listening();
         setStirred(mark !== null);
         setHearing(mark === null ? "a voice, but speaking is allowed right now" : "a voice");
-        const wanted = tale.answering();
-        if (wanted !== answerMark) answer.clear(); // left over from an earlier question
+        const wanted = judging ? null : tale.answering();
+        if (wanted !== answerMark) {
+          answer.clear(); // left over from an earlier question
+          overHim = false;
+          setAnswering(false);
+        }
         answerMark = wanted;
-        if (wanted !== null) answer.voiceStarted();
+        if (wanted === null) return;
+        overHim ||= !tale.view.waiting;
+        answer.voiceStarted();
       },
-      onEarly: check,
+      onEarly: samples => {
+        if (answerMark !== null) setAnswering(true);
+        void check(samples);
+      },
       onEnd: samples => {
         setStirred(false);
         if (answerMark !== null) answer.voiceEnded(samples);
@@ -179,6 +202,9 @@ export function Stage() {
         )}
         {cards?.test === "grief" && (
           <Grief cards={cards} speaking={view.waiting ? null : view.line} ready={view.waiting} onTouch={id => game.current?.tale.touch(id)} />
+        )}
+        {answering && rule === "speak" && !view.reacting && (
+          <button type="button" className="done" onClick={() => game.current?.answer?.finishNow()}>Done</button>
         )}
       </div>
       <p className="rule" role="status">

@@ -38,3 +38,19 @@ test("errors keep their status", async () => {
   await expect(fake({}, 422).sarvam.yes({}, "q")).rejects.toMatchObject({ status: 422 });
   await expect(fake({}, 422).sarvam.yes({}, "q")).rejects.toBeInstanceOf(SarvamError);
 });
+test("a reply that breaks off is asked for once more, and only once", async () => {
+  const say = (content: string | null) => new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+  const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+  const sarvam = makeSarvam({ key: "k", performedModel: "p", fastModel: "f", fetch: fetch as never });
+  fetch.mockResolvedValueOnce(say('{"belief": "A pers')).mockResolvedValueOnce(say('{"belief": "x"}'));
+  expect(await sarvam.askJson("s", "u", {}, 400)).toEqual({ belief: "x" });
+  expect(JSON.parse(fetch.mock.calls[0][1].body as string).max_tokens).toBe(400);
+  fetch.mockReset();
+  fetch.mockImplementation(async () => say(null));
+  await expect(sarvam.askJson("s", "u", {})).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fetch.mockReset();
+  fetch.mockImplementation(async () => new Response("{}", { status: 500 }));
+  await expect(sarvam.askJson("s", "u", {})).rejects.toBeInstanceOf(SarvamError);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
