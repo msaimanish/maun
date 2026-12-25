@@ -54,7 +54,9 @@ button,select{font:inherit;padding:4px 12px}audio{height:36px}
 const main=document.querySelector("main"),make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??"";if(cls)e.className=cls;return e};
 async function show(){
   const rows=await(await fetch("/data")).json();
-  document.querySelector("#count").textContent=rows.filter(r=>r.last?.action==="approve").length+" of "+rows.length+" recorded lines approved. Score how right the feeling is, from 1 to 5, then approve or redo.";
+  const approved=r=>r.last?.action==="approve";
+  rows.sort((a,b)=>approved(a)-approved(b)); // what still needs his ears comes first
+  document.querySelector("#count").textContent=rows.filter(r=>!approved(r)).length+" lines still to approve, "+rows.filter(approved).length+" done. Score how right the feeling is, from 1 to 5, then approve or redo.";
   main.replaceChildren(...rows.map(r=>{
     const s=make("section","",r.last?.action);
     s.append(make("div",r.scene+" / "+r.id+(r.last?"  "+(r.last.action==="approve"?"Approved take ":"Redo asked at take ")+r.last.take:""),"dim"),make("div",r.text,"hi"),make("div",r.en,"dim"));
