@@ -43,6 +43,16 @@ def agreement(pairs):
             "passed but he disliked it": sum(clean and not liked for clean, liked in pairs),
             "failed but he liked it": sum(liked and not clean for clean, liked in pairs)}
 
+def heard_agreement(clips, heard):
+    """For each sound, how often he heard it, how often the checker did, and how often they agreed."""
+    checker = {matrix.key(c): f"missing_{c['tag']}" not in c["problems"] for c in clips}
+    groups = defaultdict(list)
+    for k, answer in {matrix.key(h): h["answer"] for h in heard if h["kind"] == "sound"}.items():
+        if k in checker:
+            groups[k[0]].append((answer == "yes", checker[k]))
+    return {tag: {"clips": len(v), "he heard it": sum(h for h, _ in v), "checker heard it": sum(c for _, c in v),
+                  "agreed": sum(h == c for h, c in v)} for tag, v in groups.items()}
+
 def _table(title, groups):
     lines = [f"\n{title}"]
     for name, (good, total) in sorted(groups.items(), key=lambda g: g[1][0] / g[1][1]):
@@ -56,7 +66,7 @@ def _agreement(title, pairs):
     a = agreement(pairs)
     return [f"\n{title}\n  Agreed on {a['agreed']} of {a['total']}"] + [f"  {k}: {a[k]}" for k in list(a)[2:]]
 
-def report(clips, ratings, takes, reviews):
+def report(clips, ratings, takes, reviews, heard=()):
     clips, takes, lines = usable(clips), usable(takes), []
     if clips:
         good, total = first_takes(clips)
@@ -72,6 +82,8 @@ def report(clips, ratings, takes, reviews):
     rated = {matrix.key(r): r["feeling"] for r in ratings if matrix.key(r) in clean}
     lines += _agreement(f"Automatic checks against his ears (he liked it = {LIKED} or 5), voice test",
                         [(clean[k], feeling >= LIKED) for k, feeling in rated.items()])
+    if heard:
+        lines += ["\nSounds: what he heard, against the checker"] + [f"  {t:8} {v}" for t, v in heard_agreement(clips, heard).items()]
     if takes:
         good, total = first_takes(takes)
         lines += [f"\nThe game's recordings: {len(takes)} takes", f"  First take clean: {good} of {total}"]
@@ -81,4 +93,5 @@ def report(clips, ratings, takes, reviews):
     return "\n".join(lines)
 
 if __name__ == "__main__":
-    print(report(list(matrix.latest().values()), load(OUT / "ratings.jsonl"), load(OUT / "takes.jsonl"), load(OUT / "reviews.jsonl")))
+    print(report(list(matrix.latest().values()), load(OUT / "ratings.jsonl"), load(OUT / "takes.jsonl"), load(OUT / "reviews.jsonl"),
+                 load(OUT / "heard.jsonl")))

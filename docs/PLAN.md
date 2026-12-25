@@ -542,9 +542,10 @@ test("the fast voice steps in when the performed one is late or fails", async ()
 **Files:** create `studio/matrix.py`, `studio/summary.py`. Output stays in `out/`, which isn't committed.
 
 - [x] `matrix.py` performs every line in `web/story/matrix.json` with its four voices, in Hindi and English, three takes each, reusing the checks from Task 3. That's 264 voice calls and 264 transcriptions, about 19 rupees of voice at Bulbul V4 Flash's price plus 5 for checking. The new model's price isn't in the guide, so check the balance after the first 20 calls. Ask before running. It must be able to stop and resume.
-- [ ] Manish rates one take of each combination, 88 in all, from 1 to 5 for "right feeling", without seeing which tag was used.
-- [ ] `summary.py` prints: pass rate by tag and voice, typical and slowest wait, how often the first take was clean, and how often the automatic checks agreed with Manish.
-- [ ] Leave out the `words` failures of `word_0` to `word_5`. The voice said them correctly, but with one word to go on, transcription guessed the wrong language.
+- [x] Manish rates one take of each combination, 88 in all, from 1 to 5 for "right feeling", without seeing which tag was used.
+- [ ] Manish answers `relisten.py`: did he hear the laugh, cry, sigh, cough or whisper (40 clips), and what was wrong with each clip he rated 3 or lower (10). The first rating hid the tags, so it can't settle whether the sound was there.
+- [x] `summary.py` prints: pass rate by tag and voice, typical and slowest wait, how often the first take was clean, and how often the automatic checks agreed with Manish.
+- [x] Leave out the `words` failures of `word_0` to `word_5`. The voice said them correctly, but with one word to go on, transcription guessed the wrong language.
 - [ ] Draft `out/report.md`, at most two pages: what works best, the top five problems, a workaround for each, request IDs for the failing clips, and players' results with ranges. State the number of clips and that one person rated them.
 - [ ] Manish sends it through Sarvam's product feedback form. Ask whether a short version may be public.
 - [ ] Commit the code only: `add voice test tools`. Manish publishes the second social post.
