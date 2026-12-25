@@ -30,6 +30,11 @@ test("Prism returns one probability", async () => {
   expect(await sarvam.yes({ belief_1: "a", belief_2: "b" }, "Do they conflict?")).toBe(0.72);
   expect(sent().url).toBe("https://api.sarvam.ai/v2/systemone");
 });
+test("Prism can answer several questions at once", async () => {
+  const { sarvam, sent } = fake({ answers: { a: { type: "noul", noul: 0.9 }, b: { type: "noul", noul: 0.1 } } });
+  expect(await sarvam.yesEach({ line: "x" }, { a: "Is it true?", b: "Is it Hindi?" })).toEqual({ a: 0.9, b: 0.1 });
+  expect(JSON.parse(sent().body as string).questions).toEqual({ a: { type: "noul", instructions: "Is it true?" }, b: { type: "noul", instructions: "Is it Hindi?" } });
+});
 test("Sarvam 105B replies are parsed", async () => {
   const { sarvam } = fake({ choices: [{ message: { content: '{"belief":"x"}' } }] });
   expect(await sarvam.askJson("s", "u", {})).toEqual({ belief: "x" });

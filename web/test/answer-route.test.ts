@@ -40,6 +40,12 @@ test("over the limit, or with the database down, he accepts the answer and no cr
   expect(await answer({ audio: audio(1) })).toEqual(ACCEPTED);
   expect(transcribe).not.toHaveBeenCalled();
 });
+test("the accusation comes along with a defence, cut to a sensible length", async () => {
+  await answer({ text: "because", riddle: "defence", accusation: "Now ashes?" });
+  expect(yes.mock.calls[0][0].accusation).toBe("Now ashes?");
+  await answer({ text: "because", riddle: "defence", accusation: "a".repeat(900) });
+  expect(yes.mock.calls[1][0].accusation).toHaveLength(300);
+});
 test("odd requests cost nothing", async () => {
   const odd: Record<string, string | Blob>[] = [{}, { text: " " }, { audio: "not a file" }, { audio: new Blob([new Uint8Array(1_100_000)]) }, { text: "x", riddle: "other" }];
   for (const fields of odd) expect((await answer(fields)).status).toBe(400);

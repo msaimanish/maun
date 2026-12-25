@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Riddle } from "../lib/beliefs";
 import { ruleFor, type Rule, type Scene } from "../lib/game";
-import { lineById, plain } from "../lib/story";
-import { Tale, type Choice, type View } from "../lib/tale";
+import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
 import { listenFor, Mic, readAnswer } from "./Mic";
@@ -36,6 +35,18 @@ async function startPlay(): Promise<string | null> {
 async function saveChoice(playId: string | null, choice: Choice) {
   if (!playId) return;
   await fetch("/api/choice", { method: "POST", keepalive: true, body: JSON.stringify({ playId, ...choice }) }).catch(() => {});
+}
+
+/** His attack, made from the player's two beliefs. Null if there's nothing to go on or it takes too long, so he uses a saved line. */
+async function findAttack(playId: string, earlier: string | null, now: string | null): Promise<Attack | null> {
+  if (!earlier || !now) return null;
+  try {
+    const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify({ playId, earlier, now }), signal: AbortSignal.timeout(30_000) });
+    const attack = (await reply.json()) as Partial<Attack>;
+    return reply.ok && attack.audio ? (attack as Attack) : null;
+  } catch {
+    return null;
+  }
 }
 
 const RIDDLES: Partial<Record<Scene, Riddle>> = { headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence" };
@@ -80,6 +91,7 @@ export function Stage() {
     let mark: number | null = null;
     let answerMark: number | null = null;
     let judging = false;
+    let earlier: string | null = null; // the belief behind their first answer
     let overHim = false; // the voice began while he was still asking, so it may be his own echo
     const answer = (mine.answer = new AnswerClip(async samples => {
       const from = answerMark;
@@ -93,12 +105,14 @@ export function Stage() {
       const recent = voice.recentLines(6 + samples.length / 16000);
       const id = (await play) ?? "";
       const his = mayBeHim ? await listenFor(samples, recent, id) : null;
-      const answer = his && !his.spoke && !his.failed ? null : await readAnswer(samples, riddle, id);
+      const answer = his && !his.spoke && !his.failed ? null : await readAnswer(samples, riddle, id, wordsOf(tale.view)?.en);
       judging = false;
       setThinking(false);
       // With no words in it, keep listening rather than call it a weak answer.
       if (!answer || (!answer.ok && !answer.english)) return setHearing("no answer in that");
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
+      if (riddle === "heads") earlier = answer.belief;
+      if (riddle === "suitors") tale.expect(findAttack(id, earlier, answer.belief));
       tale.answered(from, answer.ok);
     }, 900, () => void opened?.cut()));
     const check = async (samples: Float32Array) => {
@@ -172,7 +186,7 @@ export function Stage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const speaking = view !== null && view.line !== null && !view.waiting && !view.over;
+  const speaking = view !== null && view.line !== null && !view.waiting && !view.musing && !view.over;
   const theatre = !flat && (
     <Theatre
       moment={{
@@ -193,7 +207,7 @@ export function Stage() {
     );
   }
 
-  const line = view.line ? lineById(view.line) : null;
+  const words = wordsOf(view);
   const rule = ruleFor(view.state.scene);
   // Typed answers come in a later task, so without a microphone the tale can't pass a riddle yet.
   const stuck = mic === "off" && view.waiting && rule === "speak";
@@ -214,10 +228,10 @@ export function Stage() {
       {theatre}
       <div className="words">
         {view.over && <Ending won={view.state.scene === "won"} choices={view.choices} />}
-        {line && !secret && !view.over && (
+        {words && !secret && !view.over && (
           <>
-            <p className="hindi" lang="hi">{plain(line.text)}</p>
-            <p className="english">{line.en}</p>
+            <p className="hindi" lang="hi">{words.hi}</p>
+            <p className="english">{words.en}</p>
           </>
         )}
         {cards?.test === "whisper" && view.waiting && (

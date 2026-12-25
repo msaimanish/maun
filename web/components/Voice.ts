@@ -1,6 +1,8 @@
 import { place } from "../lib/place";
+import { gainFor } from "../lib/loudness";
 import { lineById, plain } from "../lib/story";
 import type { Player } from "../lib/tale";
+import { walkSound } from "../lib/walkSound";
 
 /** Plays Betaal's voice around the player's head. Create it inside a tap, because phones require one. */
 export class Voice implements Player {
@@ -8,6 +10,7 @@ export class Voice implements Player {
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private spoken: { text: string; ended: number }[] = []; // ended is Infinity while it plays
   private end = () => {};
+  private steps: GainNode | null = null; // wind and footsteps, always running but usually silent
 
   constructor() {
     void this.context.resume();
@@ -25,7 +28,14 @@ export class Voice implements Player {
 
   async playData(base64Mp3: string, pos: string, text = ""): Promise<void> {
     const bytes = Uint8Array.from(atob(base64Mp3), c => c.charCodeAt(0));
-    await this.start(this.context.decodeAudioData(bytes.buffer).catch(() => null), pos, text);
+    // The recorded lines were already matched in the studio.
+    await this.start(this.context.decodeAudioData(bytes.buffer).catch(() => null), pos, text, true);
+  }
+
+  walk(on: boolean) {
+    if (!on && !this.steps) return;
+    this.steps ??= this.walking();
+    this.steps.gain.setTargetAtTime(on ? 1 : 0, this.context.currentTime, 0.4);
   }
 
   stop() {
@@ -33,6 +43,7 @@ export class Voice implements Player {
   }
 
   close() {
+    this.walk(false);
     this.stop();
     void this.context.close();
   }
@@ -41,6 +52,17 @@ export class Voice implements Player {
   recentLines(seconds: number): string[] {
     const since = performance.now() - seconds * 1000;
     return this.spoken.filter(s => s.ended >= since).map(s => s.text);
+  }
+
+  private walking(): GainNode {
+    const samples = walkSound(this.context.sampleRate);
+    const buffer = this.context.createBuffer(1, samples.length, this.context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = new AudioBufferSourceNode(this.context, { buffer, loop: true });
+    const gain = new GainNode(this.context, { gain: 0 });
+    source.connect(gain).connect(this.context.destination);
+    source.start();
+    return gain;
   }
 
   private async load(url: string): Promise<AudioBuffer | null> {
@@ -52,7 +74,7 @@ export class Voice implements Player {
     }
   }
 
-  private start(clip: Promise<AudioBuffer | null>, pos: string, text: string): Promise<void> {
+  private start(clip: Promise<AudioBuffer | null>, pos: string, text: string, level = false): Promise<void> {
     this.stop();
     return new Promise(resolve => {
       const entry = { text, ended: Infinity };
@@ -79,7 +101,8 @@ export class Voice implements Player {
         const [x, y, z] = place(pos);
         const panner = new PannerNode(this.context, { panningModel: "HRTF", positionX: x, positionY: y, positionZ: z });
         source = new AudioBufferSourceNode(this.context, { buffer });
-        source.connect(panner).connect(this.context.destination);
+        const gain = new GainNode(this.context, { gain: level ? gainFor(buffer.getChannelData(0), buffer.sampleRate) : 1 });
+        source.connect(gain).connect(panner).connect(this.context.destination);
         source.onended = end;
         source.start();
       });

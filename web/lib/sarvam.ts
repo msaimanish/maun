@@ -29,6 +29,16 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
     return (await reply.json()) as T;
   }
 
+  /** The same, for several questions about one thing in a single call. */
+  async function yesEach(state: Record<string, string>, questions: Record<string, string>): Promise<Record<string, number>> {
+    const reply = await post<{ answers: Record<string, { noul: number }> }>("/v2/systemone", {
+      model: "sarvam-prism",
+      state,
+      questions: Object.fromEntries(Object.entries(questions).map(([k, instructions]) => [k, { type: "noul", instructions }])),
+    }, AbortSignal.timeout(10_000));
+    return Object.fromEntries(Object.entries(reply.answers).map(([k, a]) => [k, a.noul]));
+  }
+
   return {
     async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | "hi-IN" = "unknown"): Promise<string> {
       const form = new FormData();
@@ -59,13 +69,10 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
 
     /** How likely the answer to one question is yes, from 0 to 1. */
     async yes(state: Record<string, string>, question: string): Promise<number> {
-      const reply = await post<{ answers: { q: { noul: number } } }>("/v2/systemone", {
-        model: "sarvam-prism",
-        state,
-        questions: { q: { type: "noul", instructions: question } },
-      }, AbortSignal.timeout(10_000));
-      return reply.answers.q.noul;
+      return (await yesEach(state, { q: question })).q;
     },
+
+    yesEach,
 
     /** Returns an MP3 in base64. The fast voice would read acting tags aloud, so it gets the plain words. */
     async speak(line: { text: string; plain: string }, speaker: string, voice: "performed" | "fast", signal?: AbortSignal): Promise<string> {

@@ -15,11 +15,13 @@ export async function POST(request: Request) {
   const audio = readClip(form?.get("audio") ?? null);
   const typed = form?.get("text");
   const text = typeof typed === "string" ? typed.trim() : "";
+  const accused = form?.get("accusation");
+  const accusation = typeof accused === "string" ? accused.slice(0, 300) : undefined;
   if (!form || !riddle || (!audio && !text)) return Response.json({ error: "Send a riddle, and audio or text" }, { status: 400 });
   try {
     const weight = READING + (audio ? clipWeight(audio) : 0);
     if (!(await getDb().countCall(String(form.get("playId") ?? ""), weight))) return Response.json(ACCEPTED);
-    return Response.json(await readAnswer(getSarvam(), riddle, audio ? { audio } : { text }));
+    return Response.json(await readAnswer(getSarvam(), riddle, { ...(audio ? { audio } : { text }), accusation }));
   } catch (e) {
     console.error("answer:", e instanceof Error ? e.message : e);
     return Response.json(ACCEPTED);

@@ -40,6 +40,11 @@ test("a defence is judged against the accusation", async () => {
   await readAnswer(sarvam, "defence", { text: SAID });
   expect(yes.mock.calls[0][0]).toEqual({ accusation: "But do you believe it yourself? Prove it, King!", reply: SAID });
 });
+test("a defence against his own attack is judged against that attack, not a saved line", async () => {
+  await readAnswer(sarvam, "defence", { text: SAID, accusation: "First the body was nothing. Now ashes?" });
+  expect(yes.mock.calls[0][0].accusation).toBe("First the body was nothing. Now ashes?");
+  expect(askJson.mock.calls[0][1]).toContain("Now ashes?");
+});
 test("without a reason there's no belief, so he can't attack something they never said", async () => {
   yes.mockResolvedValue(0.1);
   expect(await readAnswer(sarvam, "heads", { audio })).toEqual({ ok: false, belief: null, english: SAID });

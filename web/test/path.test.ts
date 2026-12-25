@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Tale, type Player } from "../lib/tale";
+import { Tale, wordsOf, type Attack, type Player } from "../lib/tale";
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -7,9 +7,13 @@ afterEach(() => { vi.useRealTimers(); });
 async function begin() {
   const played: { id: string; pos?: string }[] = [];
   let end = () => {};
+  const walks: boolean[] = [];
+  const play = (id: string, pos?: string) => { played.push({ id, pos }); return new Promise<void>(r => { end = r; setTimeout(r, 1000); }); };
   const voice: Player = {
     prepare() {},
-    play(id, pos) { played.push({ id, pos }); return new Promise(r => { end = r; setTimeout(r, 1000); }); },
+    walk(on) { walks.push(on); },
+    play,
+    playData: (audio, pos) => play(audio, pos),
     stop() { end(); },
   };
   const tale = new Tale(voice, () => {});
@@ -20,7 +24,7 @@ async function begin() {
     expect(tale.view.state.scene).toBe(scene);
   };
   const ids = () => played.map(p => p.id);
-  return { tale, played, ids, wait, until };
+  return { tale, played, ids, wait, until, walking: () => walks.at(-1) };
 }
 type Game = Awaited<ReturnType<typeof begin>>;
 const answer = ({ tale }: Game, ok = true) => tale.answered(tale.answering(), ok);
@@ -151,5 +155,66 @@ test("he uses a saved attack, and an answer counts only while it's wanted", asyn
   await g.until("grief"); g.tale.touch(g.tale.view.cards!.target);
   await g.until("suitorsRiddle"); answer(g, false);
   await g.until("defence");
-  expect(g.ids().slice(-5)).toEqual(["q1", "k3", "k4", "p1", "b1"]);
+  expect(g.ids().slice(-5, -1)).toEqual(["q1", "k3", "k4", "p1"]);
+  expect(g.ids().at(-1)).toMatch(/^b[12]$/);
+});
+
+const ATTACK: Attack = { hi: "पहले शरीर कुछ नहीं। अब राख?", en: "First the body was nothing. Now ashes?", audio: "his-attack", voice: "performed", kind: "contradiction" };
+/** Up to the second riddle, answered with an attack on its way. */
+async function toAttack(attack: Attack | null, seconds: number) {
+  const g = await begin();
+  await toGrief(g); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("suitorsRiddle");
+  g.tale.expect(new Promise(r => setTimeout(() => r(attack), seconds * 1000)));
+  answer(g);
+  return g;
+}
+
+test("he walks in silence until his attack is ready, then uses the player's own words", async () => {
+  const g = await toAttack(ATTACK, 10);
+  await g.wait(9); // a1, k3 and k4 are over
+  expect(g.ids().at(-1)).toBe("k4");
+  expect(g.tale.view.musing).toBe(true);
+  expect(g.walking()).toBe(true);
+  await g.wait(1.5);
+  expect(g.ids().at(-1)).toBe("p1");
+  expect(g.tale.view.musing).toBe(false);
+  expect(g.walking()).toBe(false);
+  await g.until("defence");
+  expect(g.played.at(-1)).toEqual({ id: "his-attack", pos: "behindLeft" });
+  expect(wordsOf(g.tale.view)).toEqual({ hi: ATTACK.hi, en: ATTACK.en }); // still on screen while they answer
+  answer(g);
+  await g.wait(0.5);
+  expect(wordsOf(g.tale.view)?.en).toContain("I give in");
+});
+test("if nothing comes, he uses a saved line", async () => {
+  const g = await toAttack(null, 10);
+  await g.until("defence");
+  expect(g.ids().at(-1)).toMatch(/^b[12]$/);
+  expect(wordsOf(g.tale.view)?.en).toMatch(/Prove it|one more reason/);
+});
+test("speaking while he thinks costs a torch, and his attack still comes", async () => {
+  const g = await toAttack(ATTACK, 10);
+  await g.wait(6);
+  g.tale.heard(g.tale.listening());
+  await g.wait(0.5);
+  expect(g.ids().at(-1)).toMatch(/^r[123]$/);
+  expect(g.tale.view).toMatchObject({ musing: false, state: { torches: 2 } });
+  await g.until("defence");
+  expect(g.ids().slice(-2)).toEqual(["p1", "his-attack"]);
+});
+test("losing the last torch plays the attack again without asking for a new one", async () => {
+  const g = await toAttack(ATTACK, 5);
+  await g.wait(6.5);
+  for (let i = 0; i < 3; i++) { g.tale.heard(g.tale.listening()); await g.wait(1.2); }
+  expect(g.tale.view.state).toMatchObject({ scene: "attack", torches: 1 });
+  await g.until("defence");
+  expect(g.ids().slice(-4)).toEqual(["k3", "k4", "p1", "his-attack"]);
+});
+test("closing the page while he thinks stops everything", async () => {
+  const g = await toAttack(ATTACK, 10);
+  await g.wait(6);
+  g.tale.close();
+  await g.wait(10);
+  expect(g.ids().at(-1)).toBe("k4");
 });

@@ -1,18 +1,26 @@
 import { next, ruleFor, start, type Event, type Scene, type State } from "./game";
 import { dealGrief } from "./grief";
-import { linesFor } from "./story";
+import type { Kind } from "./attack";
+import { lineById, linesFor, plain } from "./story";
 import { dealWhisper } from "./whisper";
 
 export type Player = {
   prepare(lineId: string): void;
   /** Resolves when the line ends or is stopped. It comes from the line's own place unless told otherwise. */
   play(lineId: string, pos?: string): Promise<void>;
+  /** The same, for a line that was performed just now. */
+  playData(base64Mp3: string, pos: string, words: string): Promise<void>;
+  /** Wind and footsteps, while the King is walking. */
+  walk(on: boolean): void;
   stop(): void;
 };
 
 /** What the player can touch. Everything is a clip ID from the story. */
 export type Cards = { test: "whisper" | "grief"; shown: string[]; target: string; repeated: boolean };
 export type Choice = { test: Cards["test"]; shown: string[]; target: string; picked: string };
+
+/** A line made from the player's own two answers. */
+export type Attack = { hi: string; en: string; audio: string; voice: "performed" | "fast"; kind: Kind };
 
 export type View = {
   state: State;
@@ -22,6 +30,10 @@ export type View = {
   waiting: boolean;
   /** He is reacting to what the player just did, so nothing counts against them. */
   reacting: boolean;
+  /** He's walking and thinking up his attack. */
+  musing: boolean;
+  /** His attack in the player's own words, or null while there isn't one. */
+  attack: Attack | null;
   /** Set during the two touch scenes. */
   cards: Cards | null;
   /** The first choice in each test. These also measure how well the voice performs. */
@@ -33,6 +45,7 @@ export type View = {
 type Cue = { id: string; pos?: string };
 
 const LAUGHS = ["r1", "r2", "r3"];
+const SAVED_ATTACKS = ["b1", "b2"];
 const GRIEF_PLACES = ["left", "front", "right"];
 const TAUNTS = [{ at: 4000, line: "f8" }, { at: 8000, line: "f9" }];
 const SILENCE_WINS = 12_000;
@@ -49,14 +62,23 @@ function cuesFor(scene: Scene, cards: Cards | null): Cue[] {
   const lines: Cue[] = linesFor(scene).map(l => ({ id: l.id }));
   if (scene === "whisper") return [...lines.slice(0, -1), { id: cards!.target }, ...lines.slice(-1)];
   if (scene === "grief") return cards!.shown.map((id, i) => ({ id, pos: GRIEF_PLACES[i] }));
-  if (scene === "attack") return [...lines, { id: "b1" }]; // a saved line, until he can use the player's own words
+  // A saved line, in case his own attack never comes.
+  if (scene === "attack") return [...lines, { id: SAVED_ATTACKS[Math.floor(Math.random() * SAVED_ATTACKS.length)] }];
   if (scene === "finalRiddle") return lines.filter(l => !TAUNTS.some(t => t.line === l.id));
   return lines;
 }
 
+/** What he's saying, or said last. His own attack takes the place of a saved one. */
+export function wordsOf({ line, attack }: Pick<View, "line" | "attack">): { hi: string; en: string } | null {
+  if (!line) return null;
+  if (attack && SAVED_ATTACKS.includes(line)) return { hi: attack.hi, en: attack.en };
+  return { hi: plain(lineById(line).text), en: lineById(line).en };
+}
+
 /** Tells the story: plays each scene's lines, stops for events, reacts to them and carries on. */
 export class Tale {
-  view: View = { state: start(), line: null, waiting: false, reacting: false, cards: null, choices: [], over: false };
+  view: View = { state: start(), line: null, waiting: false, reacting: false, musing: false, attack: null, cards: null, choices: [], over: false };
+  private coming: Promise<Attack | null> = Promise.resolve(null);
   private closed = false;
   private visit = 0; // goes up whenever a scene starts, including when an act starts again
   private turn = 0; // goes up with every event, so replies about an earlier moment can be ignored
@@ -77,7 +99,7 @@ export class Tale {
     const moved = after.scene !== before.scene || restarted;
     if (moved) this.visit++;
     this.reaction = this.reactionTo(event, before, after, restarted);
-    this.show({ state: after, waiting: false, reacting: this.reaction !== null, ...(moved && { cards: null }) });
+    this.show({ state: after, waiting: false, musing: false, reacting: this.reaction !== null, ...(moved && { cards: null }) });
     this.voice.stop();
     this.wake();
   }
@@ -101,6 +123,11 @@ export class Tale {
   /** Call when the answer has been judged. */
   answered(mark: number | null, ok: boolean) {
     if (mark !== null && mark === this.turn) this.send({ type: "answered", ok });
+  }
+
+  /** His attack is on its way. It must settle by itself, with null if it fails. */
+  expect(attack: Promise<Attack | null>) {
+    this.coming = attack;
   }
 
   /** The player touched a word or a figure. */
@@ -143,8 +170,11 @@ export class Tale {
 
       const cues = cuesFor(scene, cards);
       for (let i = 0; i < cues.length && here(); ) {
-        if (cues[i + 1]) this.voice.prepare(cues[i + 1].id);
-        await this.say(cues[i]);
+        if (cues[i].id === "p1") await this.muse(); // "Now it is my turn"
+        if (!this.reaction && here()) {
+          if (cues[i + 1]) this.voice.prepare(cues[i + 1].id);
+          await this.say(cues[i]);
+        }
         // If the player interrupted, he reacts and then says the same line again.
         if (this.reaction) await this.react();
         else i++;
@@ -165,6 +195,15 @@ export class Tale {
         }
       }
     }
+  }
+
+  /** Walks on until his attack is ready, or the player speaks. */
+  private async muse() {
+    const { turn } = this;
+    this.voice.walk(true);
+    this.show({ musing: true });
+    await Promise.race([this.coming.then(attack => attack && this.show({ attack })), this.rest()]);
+    if (this.turn === turn) this.show({ musing: false });
   }
 
   /** The last riddle: he taunts twice, and twelve seconds of silence win. */
@@ -200,8 +239,13 @@ export class Tale {
   }
 
   private async say({ id, pos }: Cue) {
-    this.show({ line: id });
-    await this.voice.play(id, pos);
+    const { attack } = this.view;
+    const own = attack && SAVED_ATTACKS.includes(id);
+    const line = lineById(own ? SAVED_ATTACKS[0] : id);
+    this.voice.walk(line.kind === "walk");
+    this.show({ line: line.id });
+    if (own) await this.voice.playData(attack.audio, line.pos, attack.hi);
+    else await this.voice.play(id, pos);
   }
 
   private reactionTo(event: Event, before: State, after: State, restarted: boolean): string | null {

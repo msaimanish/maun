@@ -41,16 +41,16 @@ const tale = (...scenes: Parameters<typeof linesFor>[0][]) =>
 const ASKED: Record<Riddle, string> = {
   heads: tale("heads", "headsRiddle"),
   suitors: tale("suitorsDeeds", "suitorsRiddle"),
-  defence: lineById("b1").en, // a saved line, until he can use the player's own words
+  defence: lineById("b1").en, // unless he used the player's own words
 };
 
 /** Turns an answer in any language into one belief, and judges whether it gave a reason. */
-export async function readAnswer(sarvam: Sarvam, riddle: Riddle, input: { audio?: Blob; text?: string }): Promise<Answer> {
+export async function readAnswer(sarvam: Sarvam, riddle: Riddle, input: { audio?: Blob; text?: string; accusation?: string }): Promise<Answer> {
   try {
     const said = input.audio ? await sarvam.transcribe(input.audio, "translate") : input.text ?? "";
     const answer = said.trim().slice(0, LONGEST);
     if (!didSpeak(answer, [])) return { ok: false, belief: null, english: "" };
-    const asked = ASKED[riddle];
+    const asked = (riddle === "defence" && input.accusation) || ASKED[riddle];
     const [read, sure] = await Promise.all([
       sarvam.askJson<{ english: string; belief: string }>(READER, `Riddle: ${asked}\n\nThe player's answer: ${answer}`, SCHEMA, 400),
       riddle === "defence"

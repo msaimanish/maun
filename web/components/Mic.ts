@@ -99,11 +99,12 @@ export async function listenFor(
 }
 
 /** Asks what the player's answer means. Any trouble counts as a good answer, because it isn't their fault. */
-export async function readAnswer(said: Float32Array | string, riddle: Riddle, playId: string): Promise<Answer> {
+export async function readAnswer(said: Float32Array | string, riddle: Riddle, playId: string, accusation = ""): Promise<Answer> {
   const form = new FormData();
   if (typeof said === "string") form.set("text", said);
   else form.set("audio", toWav(said), "speech.wav");
   form.set("riddle", riddle);
+  form.set("accusation", accusation);
   form.set("playId", playId);
   try {
     const reply = await fetch("/api/answer", { method: "POST", body: form });
