@@ -69,12 +69,22 @@ body {
   border-radius: 0.25rem;
   cursor: pointer;
 }
-.opening button:hover {
+.opening button:disabled {
+  background: none;
+  color: var(--flame);
+  cursor: default;
+}
+.opening button:enabled:hover {
   background: var(--core);
 }
 .opening ul {
-  margin: 2rem 0;
-  line-height: 1.8;
+  max-width: 36rem;
+  margin: 2rem auto;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.opening li + li {
+  margin-top: 0.5rem;
 }
 :focus-visible {
   outline: 3px solid #fff;
@@ -152,5 +162,5 @@ body {
 @media (max-height: 640px) {
   .opening h1 { font-size: 3.5rem; }
   .premise { margin: 0.75rem auto 1rem; }
-  .opening ul { margin: 1rem 0; line-height: 1.5; }
+  .opening ul { margin: 1rem auto; }
 }

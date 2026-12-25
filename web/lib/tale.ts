@@ -25,6 +25,7 @@ export class Tale {
   view: View = { state: start(), line: null, waiting: false, reacting: false };
   private closed = false;
   private visit = 0; // goes up whenever a scene starts, including when an act starts again
+  private turn = 0; // goes up with every event, so replies about an earlier moment can be ignored
   private reaction: string | null = null;
   private laughs = 0;
   private wake = () => {};
@@ -36,6 +37,7 @@ export class Tale {
     if (this.closed || (event.type === "spoke" && this.view.reacting)) return;
     const after = next(before, event);
     if (after === before) return;
+    this.turn++;
 
     const restarted = event.type === "spoke" && after.restarted;
     if (after.scene !== before.scene || restarted) this.visit++;
@@ -43,6 +45,17 @@ export class Tale {
     this.show({ state: after, waiting: false, reacting: this.reaction !== null });
     this.voice.stop();
     this.wake();
+  }
+
+  /** Call when a voice starts. Returns a mark for heard(), or null when speaking is allowed. */
+  listening(): number | null {
+    const rule = ruleFor(this.view.state.scene);
+    return !this.view.reacting && (rule === "silent" || rule === "touch") ? this.turn : null;
+  }
+
+  /** Call when that voice turns out to be the player's. It counts only if nothing has happened since. */
+  heard(mark: number | null) {
+    if (mark !== null && mark === this.turn) this.send({ type: "spoke" });
   }
 
   /** Ends the line being spoken. Only the developer keys use this. */

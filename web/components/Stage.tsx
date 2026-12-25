@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ruleFor, type Rule } from "../lib/game";
 import { lineById, plain } from "../lib/story";
 import { Tale, type View } from "../lib/tale";
+import { listenFor, Mic } from "./Mic";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
 
@@ -15,21 +16,43 @@ const INSTRUCTIONS: Record<Rule, string> = {
 };
 const DEVELOPING = process.env.NODE_ENV === "development";
 
+type Game = { tale: Tale; voice: Voice; mic?: Mic };
+
 export function Stage() {
   const [view, setView] = useState<View | null>(null);
-  const game = useRef<{ tale: Tale; voice: Voice } | null>(null);
+  const [mic, setMic] = useState<"unasked" | "asking" | "on" | "off">("unasked");
+  const game = useRef<Game | null>(null);
 
-  function begin() {
+  async function begin() {
     if (game.current) return;
-    const voice = new Voice();
+    const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
     const tale = new Tale(voice, setView);
-    game.current = { tale, voice };
+    const mine: Game = { tale, voice };
+    game.current = mine;
+    setMic("asking");
+    const opened = await Mic.open();
+    if (game.current !== mine) return opened?.close(); // the page closed while the question was up
+    if (opened) mine.mic = opened;
+    setMic(opened ? "on" : "off");
     void tale.run();
+
+    // The detector loads during the intro, when nothing the player says can count.
+    let mark: number | null = null;
+    opened?.listen({
+      onStart: () => { mark = tale.listening(); },
+      onEnd: async samples => {
+        const from = mark;
+        if (from === null) return;
+        const { spoke } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+        if (spoke) tale.heard(from);
+      },
+    }).catch(() => setMic("off"));
   }
 
   useEffect(() => () => {
     game.current?.tale.close();
     game.current?.voice.close();
+    game.current?.mic?.close();
     game.current = null;
   }, []);
 
@@ -53,12 +76,14 @@ export function Stage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!view) return <Opening onBegin={begin} />;
+  if (!view) return <Opening onBegin={begin} asking={mic === "asking"} />;
 
   const line = view.line ? lineById(view.line) : null;
   const rule = ruleFor(view.state.scene);
   // Answers arrive in a later task, so the public version stops at the first riddle for now.
   const unfinished = !DEVELOPING && view.waiting;
+
+  const instruction = rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak" : INSTRUCTIONS[rule];
 
   return (
     <main className="stage" data-torches={view.state.torches}>
@@ -71,14 +96,14 @@ export function Stage() {
         )}
       </div>
       <p className="rule" role="status">
-        {unfinished ? "The tale stops here for now. The rest is still being made." : view.reacting ? "" : INSTRUCTIONS[rule]}
+        {unfinished ? "The tale stops here for now. The rest is still being made." : view.reacting ? "" : instruction}
       </p>
       <Torches lit={view.state.torches} />
     </main>
   );
 }
 
-function Opening({ onBegin }: { onBegin: () => void }) {
+function Opening({ onBegin, asking }: { onBegin: () => void; asking: boolean }) {
   return (
     <main className="stage" data-torches={3}>
       <div className="words opening">
@@ -86,11 +111,11 @@ function Opening({ onBegin }: { onBegin: () => void }) {
         <p className="premise">
           You are King Vikram, and a ghost rides on your back. Stay silent while Betaal tells his tales. Answer only when he asks.
         </p>
-        <button type="button" onClick={onBegin}>Begin</button>
+        <button type="button" onClick={onBegin} disabled={asking}>{asking ? "Allow the microphone" : "Begin"}</button>
         <ul>
           <li>Wear headphones. He moves around you.</li>
           <li>The voices are AI-generated.</li>
-          <li>This early version doesn&apos;t use your microphone or store anything about you.</li>
+          <li>He listens through your microphone. Only clips with a voice in them leave your computer. Sarvam turns them into words, and this game doesn&apos;t store them.</li>
         </ul>
       </div>
       <Torches lit={3} />

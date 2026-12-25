@@ -1,0 +1,78 @@
+// Every call to Sarvam goes through here. Only server code may import this file.
+const BASE = "https://api.sarvam.ai";
+
+/** Carries the status only. Sarvam's own message may name the secret model, so it's left out. */
+export class SarvamError extends Error {
+  constructor(public status: number) {
+    super(status ? `Sarvam returned ${status}` : "Sarvam didn't answer");
+  }
+}
+
+type Options = { key: string; performedModel: string; fastModel: string; fetch?: typeof fetch };
+export type Sarvam = ReturnType<typeof makeSarvam>;
+
+export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch }: Options) {
+  async function post<T>(path: string, body: FormData | object, signal: AbortSignal): Promise<T> {
+    const form = body instanceof FormData;
+    let reply: Response;
+    try {
+      reply = await send(BASE + path, {
+        method: "POST",
+        headers: { "api-subscription-key": key, ...(form ? {} : { "content-type": "application/json" }) },
+        body: form ? body : JSON.stringify(body),
+        signal,
+      });
+    } catch {
+      throw new SarvamError(0);
+    }
+    if (!reply.ok) throw new SarvamError(reply.status);
+    return (await reply.json()) as T;
+  }
+
+  return {
+    async transcribe(audio: Blob, mode: "transcribe" | "translate"): Promise<string> {
+      const form = new FormData();
+      form.set("model", "saaras:v4");
+      form.set("mode", mode);
+      form.set("language_code", "unknown");
+      form.set("file", audio, "speech.wav");
+      const { transcript } = await post<{ transcript: string | null }>("/speech-to-text", form, AbortSignal.timeout(10_000));
+      return transcript ?? "";
+    },
+
+    async askJson<T>(system: string, user: string, schema: object): Promise<T> {
+      const reply = await post<{ choices: { message: { content: string } }[] }>("/v1/chat/completions", {
+        model: "sarvam-105b",
+        temperature: 0.3,
+        reasoning_effort: "low",
+        max_tokens: 2000,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name: "reply", schema, strict: true } },
+      }, AbortSignal.timeout(20_000));
+      return JSON.parse(reply.choices[0].message.content) as T;
+    },
+
+    /** How likely the answer to one question is yes, from 0 to 1. */
+    async yes(state: Record<string, string>, question: string): Promise<number> {
+      const reply = await post<{ answers: { q: { noul: number } } }>("/v2/systemone", {
+        model: "sarvam-prism",
+        state,
+        questions: { q: { type: "noul", instructions: question } },
+      }, AbortSignal.timeout(10_000));
+      return reply.answers.q.noul;
+    },
+
+    /** Returns an MP3 in base64. The fast voice would read acting tags aloud, so it gets the plain words. */
+    async speak(line: { text: string; plain: string }, speaker: string, voice: "performed" | "fast", signal?: AbortSignal): Promise<string> {
+      const performed = voice === "performed";
+      const { audios } = await post<{ audios: string[] }>("/text-to-speech", {
+        text: performed ? line.text : line.plain,
+        language_code: "hi-IN",
+        speaker,
+        model: performed ? performedModel : fastModel,
+        output_audio_codec: "mp3",
+      }, signal ?? AbortSignal.timeout(40_000));
+      return audios[0];
+    },
+  };
+}

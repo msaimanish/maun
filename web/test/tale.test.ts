@@ -73,3 +73,32 @@ test("closing the tale stops everything", async () => {
   await settle();
   expect(played).toEqual(["i1"]);
 });
+
+test("only speech that begins while he tells a tale can count", async () => {
+  const { tale, finish, settle } = await begin();
+  expect(tale.listening()).toBeNull(); // the intro has no rule yet
+  await finish(INTRO);
+  const during = tale.listening();
+  expect(during).not.toBeNull();
+  tale.heard(during);
+  await settle();
+  expect(tale.view.state.torches).toBe(2);
+  expect(tale.listening()).toBeNull(); // he's laughing
+});
+test("a late reply about an earlier moment is ignored", async () => {
+  const { tale, finish, settle } = await begin();
+  await finish(INTRO);
+  const first = tale.listening(), second = tale.listening();
+  tale.heard(first);
+  await settle();
+  await finish(); // he stops laughing
+  tale.heard(second); // began before the laugh
+  tale.heard(null);
+  expect(tale.view.state.torches).toBe(2);
+  const last = tale.listening();
+  await finish(HEADS);
+  expect(tale.view.state.scene).toBe("headsRiddle");
+  tale.heard(last);
+  expect(tale.view.state).toMatchObject({ scene: "headsRiddle", torches: 2 });
+  expect(tale.listening()).toBeNull(); // now he may speak
+});
