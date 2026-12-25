@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Betaal hanging upside down in front of the moon -->
+  <defs>
+    <radialGradient id="moon" cx=".42" cy=".36" r=".7"><stop offset="0" stop-color="#fff1c1"/><stop offset="1" stop-color="#f0b24a"/></radialGradient>
+    <clipPath id="disc"><circle cx="32" cy="32" r="31"/></clipPath>
+  </defs>
+  <circle cx="32" cy="32" r="31" fill="url(#moon)"/>
+  <g clip-path="url(#disc)" fill="#1a0f0d">
+    <path d="M25 0h14v14H25z"/>
+    <path d="M32 9c10 0 17 7 17 16 0 6-2 10-5 13l-3 13-4-7-5 16-5-16-4 7-3-13c-3-3-5-7-5-13C15 16 22 9 32 9z"/>
+    <path d="M17 22 6 31l12 2zM47 22l11 9-12 2z"/>
+  </g>
+  <path d="M24 19c4-4 12-4 16 0" fill="none" stroke="#f0b24a" stroke-width="2.6" stroke-linecap="round"/>
+  <g fill="#ff8a1f"><circle cx="25" cy="29" r="5"/><circle cx="39" cy="29" r="5"/></g>
+  <g fill="#1a0f0d"><circle cx="25.6" cy="28.4" r="1.9"/><circle cx="38.4" cy="28.4" r="1.9"/></g>
+</svg>
