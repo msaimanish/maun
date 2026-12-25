@@ -12,6 +12,7 @@
     "prebuild": "node scripts/copy-vad.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@ricky0123/vad-web": "^0.0.31",
     "next": "16.5.3",
     "react": "19.3.1",
@@ -19,6 +20,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19",

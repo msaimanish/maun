@@ -72,15 +72,17 @@ export class Mic {
   }
 }
 
-/** Asks whether a clip has the player's words in it. Any trouble counts as silence. */
-export async function listenFor(samples: Float32Array, recentLines: string[]): Promise<{ spoke: boolean; text: string }> {
+/** Asks whether a clip has the player's words in it. Any trouble counts as silence, and says it failed. */
+export async function listenFor(
+  samples: Float32Array, recentLines: string[], playId: string,
+): Promise<{ spoke: boolean; text: string; failed?: boolean }> {
   const form = new FormData();
   form.set("audio", toWav(samples), "speech.wav");
-  form.set("playId", ""); // real play IDs come with the limits
+  form.set("playId", playId);
   form.set("recent", JSON.stringify(recentLines));
   try {
     const reply = await fetch("/api/listen", { method: "POST", body: form });
     if (reply.ok) return await reply.json();
   } catch {}
-  return { spoke: false, text: "" };
+  return { spoke: false, text: "", failed: true };
 }

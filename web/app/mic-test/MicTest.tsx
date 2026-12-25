@@ -18,7 +18,7 @@ export function MicTest() {
       onEnd: async samples => {
         setStatus("Listening");
         if (!samples) return;
-        const heard = await listenFor(samples, []);
+        const heard = await listenFor(samples, [], "");
         setClips(c => [...c, { ...heard, seconds: samples.length / 16000 }]);
       },
     });

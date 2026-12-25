@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import { ruleFor, type Rule } from "../lib/game";
 import { lineById, plain } from "../lib/story";
-import { Tale, type View } from "../lib/tale";
+import { Tale, type Choice, type View } from "../lib/tale";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
 import { listenFor, Mic } from "./Mic";
@@ -20,11 +20,28 @@ const INSTRUCTIONS: Record<Rule, string> = {
 };
 const DEVELOPING = process.env.NODE_ENV === "development";
 
+/** Null means today's plays are used up, or we couldn't ask. The game still runs, but he can't hear. */
+async function startPlay(): Promise<string | null> {
+  try {
+    const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify({ mode: "full" }) });
+    return ((await reply.json()) as { playId?: string }).playId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Tells us which clip the player touched. If it's lost, the game doesn't mind. */
+async function saveChoice(playId: string | null, choice: Choice) {
+  if (!playId) return;
+  await fetch("/api/choice", { method: "POST", keepalive: true, body: JSON.stringify({ playId, ...choice }) }).catch(() => {});
+}
+
 type Game = { tale: Tale; voice: Voice; mic?: Mic; answer?: AnswerClip };
 
 export function Stage() {
   const [view, setView] = useState<View | null>(null);
   const [mic, setMic] = useState<"unasked" | "asking" | "on" | "off">("unasked");
+  const [full, setFull] = useState(false); // no calls left today, so nothing can be heard
   const [hearing, setHearing] = useState("loading the speech detector"); // shown only while developing
   const [stirred, setStirred] = useState(false); // a voice has started, and the torches feel it
   const [thinking, setThinking] = useState(false); // he's judging the player's answer
@@ -33,7 +50,16 @@ export function Stage() {
   async function begin() {
     if (game.current) return;
     const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
-    const tale = new Tale(voice, setView);
+    const play = startPlay();
+    void play.then(id => setFull(id === null));
+    let saved = 0;
+    const tale = new Tale(voice, now => {
+      setView(now);
+      for (; saved < now.choices.length; saved++) {
+        const choice = now.choices[saved];
+        void play.then(id => saveChoice(id, choice));
+      }
+    });
     const mine: Game = { tale, voice };
     game.current = mine;
     setMic("asking");
@@ -50,18 +76,21 @@ export function Stage() {
       const from = answerMark;
       if (from === null || from !== tale.answering()) return;
       setThinking(true);
-      const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+      const recent = voice.recentLines(6 + samples.length / 16000);
+      const { spoke, text, failed } = await listenFor(samples, recent, (await play) ?? "");
       setThinking(false);
-      setHearing(spoke ? `answer: ${text}` : "no answer in that");
+      setHearing(failed ? "an answer, but it couldn't be checked" : spoke ? `answer: ${text}` : "no answer in that");
       // Until he can understand answers, more than five words counts as a good one.
-      if (spoke) tale.answered(from, text.trim().split(/\s+/).length > 5);
+      // If we couldn't hear it, that's our failure, so he accepts it.
+      if (spoke || failed) tale.answered(from, failed || text.trim().split(/\s+/).length > 5);
     }));
     const check = async (samples: Float32Array) => {
       const from = mark;
       // Once he has reacted, or the scene has moved on, the rest of the sentence doesn't matter.
       if (from === null || from !== tale.listening()) return;
       setHearing("asking Sarvam");
-      const { spoke, text } = await listenFor(samples, voice.recentLines(6 + samples.length / 16000));
+      const recent = voice.recentLines(6 + samples.length / 16000);
+      const { spoke, text } = await listenFor(samples, recent, (await play) ?? "");
       setHearing(spoke ? `words: ${text}` : "no words from you");
       if (!spoke) return;
       setStirred(false); // the rest of this sentence can't cost another torch
@@ -121,8 +150,8 @@ export function Stage() {
 
   const line = view.line ? lineById(view.line) : null;
   const rule = ruleFor(view.state.scene);
-  // The public version stops at the first riddle until answers are understood.
-  const unfinished = !DEVELOPING && view.waiting && rule === "speak";
+  // Typed answers come in a later task, so without a microphone the tale can't pass a riddle yet.
+  const stuck = mic === "off" && view.waiting && rule === "speak";
   const { cards } = view;
   // Showing the whispered word would give the answer away.
   const secret = view.line !== null && view.line === cards?.target && cards.test === "whisper";
@@ -131,6 +160,7 @@ export function Stage() {
     thinking ? "He is weighing your answer"
     : view.state.scene === "intro" ? "Listen. The silence begins with his first tale."
     : rule === "silent" && mic === "off" ? "Your microphone is off, so you're free to speak"
+    : rule === "silent" && full ? "He has heard enough voices today, so you're free to speak"
     : view.state.scene === "grief" && view.waiting ? "Touch the one whose grief is real. Don't speak."
     : INSTRUCTIONS[rule];
 
@@ -152,7 +182,7 @@ export function Stage() {
         )}
       </div>
       <p className="rule" role="status">
-        {unfinished ? "The tale stops here for now. The rest is still being made." : view.reacting ? "" : instruction}
+        {stuck ? "He needs to hear your answer. Allow the microphone, then reload the page." : view.reacting ? "" : instruction}
       </p>
       <Torches lit={view.state.torches} stirred={stirred && !view.reacting} />
       {DEVELOPING && <p className="debug">Microphone {mic}. Heard: {hearing}</p>}
@@ -173,6 +203,7 @@ function Opening({ onBegin, asking }: { onBegin: () => void; asking: boolean }) 
           <li>Wear headphones. He moves around you.</li>
           <li>The voices are AI-generated.</li>
           <li>He listens through your microphone. Only clips with a voice in them leave your computer. Sarvam turns them into words, and this game doesn&apos;t store them.</li>
+          <li>The game saves which words and figures you touch, to measure the voices. It never saves who you are.</li>
         </ul>
       </div>
       <Torches lit={3} />

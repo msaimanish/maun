@@ -102,11 +102,11 @@ One Next.js site on Vercel's free plan. No other server.
 | Route | Takes | Returns |
 |---|---|---|
 | `POST /api/play` | nothing | `{playId}` or `{full: true}` |
-| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}` |
+| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}`, plus `failed` when it couldn't check |
 | `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors` or `defence`) | `{ok, belief, english}` |
 | `POST /api/attack` | JSON: `playId`, `earlier`, `now` | `{en, audio, voice, kind}` or `{saved: true}` |
 | `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
-| `GET /api/report?key=` | private key | rows for both tests |
+| `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for both tests |
 
 **Sarvam's web API.** Base `https://api.sarvam.ai`, header `api-subscription-key`.
 
@@ -129,7 +129,7 @@ create table choices (id bigserial primary key, play_id uuid not null references
   picked text not null, created_at timestamptz not null default now(), unique (play_id, test));
 ```
 
-**Limits:** 40 plays a day, 60 calls a play, answers cut at 300 characters. After the daily limit, people can still play with saved lines.
+**Limits:** 40 plays a day, 60 calls a play (a clip over 10 seconds counts as two, over 20 as three), answers cut at 300 characters. After the daily limit, people can still play with saved lines.
 
 ## Look and sound
 
