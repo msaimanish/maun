@@ -38,7 +38,7 @@ def speak(text, speaker, model, language="hi-IN"):
 
 def ask_json(system, user, schema, effort="low"):
     data, secs = post("/v1/chat/completions", {
-        "model": "sarvam-105b", "temperature": 0.3, "reasoning_effort": effort,
+        "model": "sarvam-105b", "temperature": 0.3, "reasoning_effort": effort, "max_tokens": 2000,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "response_format": {"type": "json_schema",
                             "json_schema": {"name": "reply", "schema": schema, "strict": True}}})

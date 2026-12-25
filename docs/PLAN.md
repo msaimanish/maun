@@ -502,7 +502,7 @@ test("the fast voice steps in when the performed one is late or fails", async ()
 ```
 
 - [ ] Write `attack.ts`. `cleanAttack` accepts only the seven emotions, Devanagari with no Latin letters or brackets, 10 to 220 characters, and English of 1 to 300. Expect 5 passing.
-- [ ] Build the route: Prism score, `attackKind`, write the line, `cleanAttack` (try writing once more if it returns null), then `firstReady` with 20 seconds. Reuse the prompt and question from `scripts/contradiction_test.py`. For `challenge`, replace its second sentence with: `Question the weaker of the King's two reasons. Do not say or suggest that he contradicted himself.`
+- [ ] Build the route: Prism score, `attackKind`, write the line, `cleanAttack` (try writing once more if it returns null), then `firstReady` with 20 seconds. Reuse the question from `scripts/contradiction_test.py`, and the prompt, checks and picking from `scripts/attack_writer.py`. Two faults it still lets through, to fix here: subtitles that drop the closing question, and small changes such as "the one who" becoming "the woman who". For `challenge`, replace its second sentence with: `Question the weaker of the King's two reasons. Do not say or suggest that he contradicted himself.`
 - [ ] If either belief is null, or anything fails, return `{ saved: true }`, and the client plays `b1` or `b2`.
 - [ ] Start the request as soon as the second answer is understood. Meanwhile, play `k3`, `k4` and wind. Play `p1`, then the attack. If nothing has arrived after 30 seconds, use the saved line.
 - [ ] Set `TTS_MODEL` to a wrong value locally and play it through. **Pass:** the fast voice speaks, with no tags read aloud and no model name in any browser response.
