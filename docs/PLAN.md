@@ -278,6 +278,18 @@ Manish asked for it. If it isn't finished by the night of 27 December, leave it 
 - [x] Offer the second night to anyone who wins.
 - [ ] Manish plays both nights with sound.
 
+## Added on 26 December: the big upgrade
+
+Manish asked for a premium game and approved this list. Each piece is pushed when it passes every check. If time runs short, drop 7 first, then 6. No new features after the night of 28 December.
+
+- [x] 1. Realistic people, from MakeHuman's free models, in the same clothes.
+- [ ] 2. Lips that move with the real sound, live attacks included.
+- [ ] 3. One Betaal: record his eight loudest lines again, nearer his usual pitch, and give every story line the same tone and echo. The whisper, rhyme and grief clips stay untouched, so the results stay fair. Manish approves each new take first.
+- [ ] 4. Low, quiet music made in code, with its own volume. It fades when he asks a riddle and is silent during the listening tests.
+- [ ] 5. About 150 harder test clips: numbers, names, mixed languages, long lines, odd tags and repeats. Some have no laugh or cry at all, to check the listener too. Then a better report.
+- [ ] 6. The whole game in English.
+- [ ] 7. Replay any chapter, and an ending card to share.
+
 ---
 
 ## Task 5: Hearing whether you spoke

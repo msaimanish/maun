@@ -24,9 +24,10 @@ export function Theatre({ moment, onFail }: Props) {
     let gone = false;
     const lost = () => fail.current();
     here.addEventListener("webglcontextlost", lost);
-    import("./world/World").then(({ World }) => {
+    Promise.all([import("./world/World"), import("./world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
       if (gone) return;
       world.current = new World(here, {
+        people,
         picture: picture.current,
         // The grief buttons sit over the three men, wherever the camera puts them.
         onMen: places => places.forEach((x, i) => here.parentElement?.style.setProperty(`--man-${i}`, x.toFixed(4))),

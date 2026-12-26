@@ -29,7 +29,7 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
 | ![Betaal glares at the player over the King's shoulder](docs/images/caught.jpg) | ![The sun rises behind the King in the clearing](docs/images/dawn.jpg) |
 | **You spoke.** Fewer torches means a darker forest. Lose the last one and that part of the night starts again. | **Morning.** The final riddle has no answer. Only silence wins. |
 
-Everything you see is drawn by code in the browser. There are no 3D model files. Even the bark, cloth and skin are made in code. The characters are based on Kondapalli dolls, the painted wooden toys of Andhra Pradesh, and the floor is a muggu, drawn in rice flour.
+Everything you see is drawn by code in the browser. The bark, soil, clothes and jewellery are made in code. The people start from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models, and the floor is a muggu, drawn in rice flour.
 
 ## How it hears you
 
@@ -101,13 +101,13 @@ The tests never call Sarvam, so they're free to run.
 |---|---|
 | [`web/lib/game.ts`](web/lib/game.ts) | The rules, with no screen or sound |
 | [`web/lib/staging.ts`](web/lib/staging.ts) | Who stands where, line by line |
-| [`web/components/world/`](web/components/world) | The forest, dolls, fire and camera |
+| [`web/components/world/`](web/components/world) | The forest, people, fire and camera |
 | [`web/story/story.json`](web/story/story.json) | The script |
 | [`studio/`](studio) | The take engine |
 | [`docs/SPEC.md`](docs/SPEC.md) | The full design, and the reasons behind it |
 
 ## License
 
-The code is free to use under the [MIT License](LICENSE). The recorded voices in `web/public/audio/` were made with Sarvam's models, so Sarvam's own terms also apply to them.
+The code is free to use under the [MIT License](LICENSE). The recorded voices in `web/public/audio/` were made with Sarvam's models, so Sarvam's own terms also apply to them. The human models in `web/public/people/` come from MakeHuman and are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Maun means silence. It was made for the Sarvam Year-End Hackathon, Beta Testers track.

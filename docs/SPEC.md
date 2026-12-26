@@ -155,7 +155,7 @@ create table choices (id bigserial primary key, play_id uuid not null references
 ## Look and sound
 
 - A 3D night forest from start to end, where the characters act out each line as he says it. Manish asked for this on 25 December, in place of the first plan's black page.
-- The characters began as Kondapalli dolls. On 26 December Manish asked for a more realistic look, so they now have sculpted faces, eyes that blink, woven cloth and hair, and the forest has bark, leaves and soil. Everything, textures included, is still made in code with three.js, so there are no files to license.
+- The characters began as Kondapalli dolls. On 26 December Manish asked for a more realistic look, so they now have sculpted faces, eyes that blink, woven cloth and hair, and the forest has bark, leaves and soil. Later that day Manish found the doll faces offputting and asked for realistic people. Their bodies, faces and skin now come from MakeHuman, whose models are CC0, so anyone may use them freely. `scripts/build_people.py` shapes them into nine bodies. Clothes, hair, jewellery, props and the forest are still made in code with three.js.
 - `lib/staging.ts` says who stands where for every line. It has no 3D code in it, so it can be tested.
 - **The picture must never give away a test.** The three grieving men are identical, and every whispered word gets the same scene.
 - Losing a torch makes the whole forest darker. Winning brings the morning.
@@ -170,4 +170,4 @@ create table choices (id bigserial primary key, play_id uuid not null references
 
 ## Not in scope
 
-User accounts, multiplayer, more tales after the second night, voice cloning, a language switch, adaptive difficulty, and an app store version.
+User accounts, multiplayer, more tales after the second night, voice cloning, languages other than Hindi and English, adaptive difficulty, and an app store version.

@@ -69,7 +69,7 @@ const RECIPES = {
 type Name = keyof typeof RECIPES;
 export type Surfaces = Record<Name, { map: Texture; normalMap: Texture }> & { dispose(): void };
 
-/** Draws every rough surface once, on the graphics card, when the game opens. So there are no picture files to download or license. */
+/** Draws every rough surface once, on the graphics card, when the game opens. So only the skin needs picture files. */
 export function bake(renderer: WebGLRenderer): Surfaces {
   const scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), square = new Mesh(new PlaneGeometry(2, 2));
   const textures: Texture[] = [], made = {} as Surfaces, sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());

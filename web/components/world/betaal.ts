@@ -1,10 +1,11 @@
-import {
-  Color, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, SplineCurve, TorusGeometry, Vector2, Vector3,
-} from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { damp, GOLD, locks, mesh } from "./dolls";
+import { BufferAttribute, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import type { Mouth } from "./dolls";
+import { belt, hem, skirt } from "./cloth";
 import { paint } from "./paint";
-import { limb, points, sculpt, wrap, type Path } from "./shape";
+import { skinColour, type Move, type People } from "./people";
+import { damp, Person, type Reach } from "./person";
+import { dice, limb, mesh, v, type Path } from "./shape";
+import { GOLD, group, joined, locks } from "./stuff";
 import { bumps, fabric, type Surfaces } from "./surfaces";
 
 /** A dead man's eye, lit from inside. The pupil is a slit. */
@@ -25,155 +26,179 @@ const eyeball = () => paint(256, 128, pen => {
   pen.fill();
 });
 
-const RIBCAGE = new SplineCurve([[0.02, 0.68], [0.1, 0.7], [0.112, 0.77], [0.078, 0.87], [0.1, 0.96], [0.142, 1.05], [0.152, 1.15], [0.14, 1.23], [0.07, 1.3], [0.048, 1.36], [0.046, 1.46]].map(([r, y]) => new Vector2(r, y)));
-
-/** Skin over bones: ribs in front, a spine behind, and nothing in between. */
-const torso = () => wrap(84, 96, (across, up) => {
-  const a = (across - 0.5) * Math.PI * 2, away = Math.abs(a), { x: r, y } = RIBCAGE.getPoint(up);
-  const chest = Math.min(1, Math.max(0, (y - 0.94) / 0.05)) * Math.min(1, Math.max(0, (1.26 - y) / 0.05));
-  const rib = Math.max(0, Math.sin((y + Math.cos(away * 0.9) * 0.045) * 118)) ** 0.7 * Math.min(1, away / 0.3) * (away > 2.7 ? 0.2 : 1);
-  const spine = Math.exp(-(((away - Math.PI) / 0.16) ** 2)) * (0.012 + 0.01 * Math.sin(y * 95)), breast = Math.exp(-((a / 0.13) ** 2)) * 0.006;
-  const out = r + chest * (0.0145 * rib - 0.006) + spine + breast * chest;
-  return [Math.sin(a) * out * 1.12, y, Math.cos(a) * out * 0.8, across * 2, y * 1.6];
-});
+const SHAPE = "ghost", MOVES: Move[] = ["open", "part", "round", "wide", "smile", "sad", "blink", "frown", "worry"];
+export type Mode = "hang" | "ride" | "fly" | "stand";
+const reach = (at: Path[number], elbow: Path[number], fingers: Path[number], palm: Path[number], middle?: number): Reach => ({ at: v(...at), elbow: v(...elbow), fingers: v(...fingers), palm: v(...palm), middle });
+const ARMS: Record<Mode, Reach> = {
+  hang: reach([0.3, 0.86, 0.22], [1, 0, -0.5], [0.1, 1, 0.25], [-0.3, 0, 1]),
+  ride: reach([0, -0.3, 0.74], [1, -0.5, 0.1], [-0.35, -0.75, 0.6], [-0.5, -0.1, -1], 0.13),
+  fly: reach([0.55, 0.7, 0.35], [1, 0, -0.4], [0.3, 1, 0.3], [-0.2, -0.3, 1]),
+  stand: reach([0.24, -0.42, 0.66], [1, -0.4, -0.3], [-0.1, 0.45, 1], [-0.35, -0.6, 0.6]),
+};
+/** Thigh, shin and foot, in radians, and how far apart the legs are. */
+const LEGS: Record<Mode, [number, number, number, number]> = { hang: [0.02, 0.05, 0.5, 0.02], ride: [-1.2, 1.45, 0.4, 0.5], fly: [0.35, 0.6, 0.7, 0.08], stand: [-0.22, 0.42, -0.2, 0.06] };
 
 /** Thin, ash-grey and always amused. His origin is at his feet, so he can hang from them. */
 export class BetaalDoll {
   readonly root = new Group();
-  readonly head = new Group();
+  readonly head: Group;
+  private person: Person;
   private hair: { lock: Group; seed: number; axis: Vector3 }[] = [];
   private lift = 0;
-  private arms: [Group, Group];
-  private legs: [Group, Group];
-  private jaw: Mesh;
-  private lip: Mesh;
+  private rag: SkinnedMesh;
   readonly eyes: MeshBasicMaterial;
-  private open = 0;
+  private balls: Mesh[] = [];
+  private mouth: Mouth = { open: 0, round: 0, wide: 0 };
+  /** Set from the sound while he speaks. */
+  readonly speech: Mouth = { open: 0, round: 0, wide: 0 };
+  private arms: { L: Reach; R: Reach };
+  private legs = [...LEGS.hang];
 
-  constructor(s: Surfaces) {
-    const flesh = (across: number, up = across) => {
-      const map = s.corpse.map.clone(), normalMap = bumps(s.corpse, across, up);
-      map.repeat.set(across, up);
-      return new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(0.9, 0.9), roughness: 0.62, emissive: "#071512" });
-    };
-    const skin = flesh(1), bony = (long: number, thick: number) => (t: number) => thick * (0.74 + 0.42 * Math.exp(-(((t - 0.5) / 0.09) ** 2)) + 0.3 * Math.exp(-((t / 0.09) ** 2)) + 0.22 * Math.exp(-(((t - 1) / 0.1) ** 2)) + 0.16 * Math.sin(t * 6.28 * 2 - 0.6)) * long;
-    this.root.add(mesh(torso(), skin));
+  constructor(s: Surfaces, people: People) {
+    const person = (this.person = new Person(people, SHAPE)), { eye, ball, marks, tips, joints } = people.person(SHAPE), at = people.at(SHAPE);
+    this.head = person.head;
+    this.root.add(person.body);
+    person.neck.add(this.head);
+    this.arms = { L: person.fit(ARMS.hang), R: person.fit(ARMS.hang) };
+
+    const ash = (map: MeshStandardMaterial["map"], tile: number) => new MeshStandardMaterial({
+      map, color: skinColour("#87908a"), roughness: 0.52, normalMap: bumps(s.corpse, tile), normalScale: new Vector2(0.28, 0.28), emissive: "#050f0d",
+    });
+    // Skin over bones: ribs in front, a spine behind, and very little in between.
+    const chest = joints.upperL[1], body = people.cut(SHAPE, [...people.index("torso"), ...people.index("arms"), ...people.index("legs")], {
+      push: (i, p, n) => {
+        const up = p.y - chest, away = Math.abs(Math.atan2(p.x, p.z)), trunk = Math.max(0, 1 - 1.6 * people.weightOn(i, "upperL", "upperR", "lowerL", "lowerR", "neck"));
+        const cage = Math.min(1, Math.max(0, (up + 0.36) / 0.05)) * Math.min(1, Math.max(0, (-0.03 - up) / 0.05)) * trunk;
+        const rib = Math.sin((p.y + Math.cos(away * 0.9) * 0.05) * 122) * (away > 2.6 ? 0.2 : Math.min(1, away / 0.25)), belly = Math.exp(-(((up + 0.42) / 0.07) ** 2)) * Math.max(0, Math.cos(away)) * trunk;
+        return p.addScaledVector(n, cage * (0.0055 * rib - 0.002) - belly * 0.03);
+      },
+    });
+    // Points were split along the seams of the skin's picture, so average them again.
+    body.computeVertexNormals();
+    const same = new Map<string, number[]>(), pos = body.attributes.position, normal = body.attributes.normal, sum = v(0, 0, 0), one = v(0, 0, 0);
+    for (let i = 0; i < pos.count; i++) {
+      const key = `${pos.getX(i).toFixed(4)} ${pos.getY(i).toFixed(4)} ${pos.getZ(i).toFixed(4)}`;
+      same.set(key, [...(same.get(key) ?? []), i]);
+    }
+    for (const twins of same.values()) {
+      sum.set(0, 0, 0);
+      for (const i of twins) sum.add(one.fromBufferAttribute(normal, i));
+      sum.normalize();
+      for (const i of twins) normal.setXYZ(i, sum.x, sum.y, sum.z);
+    }
+    person.wear(body, ash(s.corpse.map, 6));
 
     // What is left of a red burial cloth.
-    const rag = mesh(wrap(70, 14, (across, up) => {
-      const a = across * Math.PI * 2, torn = 0.1 * Math.abs(Math.sin(a * 5.3 + 1) * Math.sin(a * 2.1)) + 0.05 * Math.abs(Math.sin(a * 13));
-      const y = 0.83 - up * (0.33 - torn), r = 0.105 + up * 0.075 + Math.sin(a * 9 + up * 2) * 0.014 * up;
-      return [Math.sin(a) * r * 1.08, y, Math.cos(a) * r * 0.86, across, up * 0.4];
-    }), fabric(s, "#6a1512", { side: DoubleSide, roughness: 0.95 }));
-    this.root.add(rag, mesh(limb(points([[0.1, 0.82, 0.03], [0, 0.815, 0.1], [-0.1, 0.82, 0.03], [-0.06, 0.825, -0.08], [0.06, 0.825, -0.08], [0.1, 0.82, 0.03]]), () => 0.014, { sides: 8, rings: 30, gnarl: 0.2 }), fabric(s, "#3d0c0a")));
+    const waist = joints.thighL[1] + 0.07, rag = skirt(people, SHAPE, { kind: "dhoti", top: waist, hem: 0.6 }).clone(), torn = rag.attributes.position;
+    rag.setAttribute("edge", new BufferAttribute(Float32Array.from({ length: torn.count }, (_, i) => {
+      const a = Math.atan2(torn.getX(i), torn.getZ(i));
+      return torn.getY(i) - 0.615 - 0.13 * Math.abs(Math.sin(a * 2.6 + 1) * Math.sin(a * 1.1)) - 0.06 * Math.abs(Math.sin(a * 13)) - 0.02 * Math.sin(a * 41);
+    }), 1));
+    // Upside down it falls towards his chest, as cloth would.
+    rag.morphTargetsRelative = true;
+    rag.morphAttributes.position = [new BufferAttribute(Float32Array.from({ length: torn.count * 3 }, (_, k) => {
+      const i = Math.floor(k / 3), drop = waist - torn.getY(i);
+      return k % 3 === 1 ? drop * 1.9 : k % 3 === 2 ? drop * 0.1 : 0;
+    }), 3)];
+    // Under it, a cloth wound tight.
+    const loin = (i: number) => Math.min(at[i * 3 + 1] - joints.thighL[1] + 0.1 - 0.75 * Math.max(0, Math.abs(at[i * 3]) - 0.03), waist - at[i * 3 + 1]);
+    person.wear(people.cut(SHAPE, people.keep([...people.index("torso"), ...people.index("legs")], i => loin(i) > -0.03), { extra: { edge: loin }, push: (_, p, n) => p.addScaledVector(n, 0.005) }), hem(fabric(s, "#3d0c0a", { side: 2, normalMap: bumps(s.weave, 40), normalScale: new Vector2(0.12, 0.12) })));
+    this.rag = person.wear(rag, hem(fabric(s, "#5c120f", { side: 2, roughness: 0.95, normalMap: bumps(s.weave, 14) })));
+    person.attach("hips", mesh(belt(people, SHAPE, waist - 0.01, 0.011), fabric(s, "#3d0c0a")));
 
-    const foot = mergeGeometries([
-      new SphereGeometry(1, 18, 12).scale(0.04, 0.028, 0.085).translate(0, 0, 0.03),
-      ...[-2, -1, 0, 1, 2].map(i => limb(points([[i * 0.015, 0, 0.09], [i * 0.02, 0.012, 0.125], [i * 0.022, -0.012, 0.155]]), t => 0.0115 - t * 0.006, { sides: 6, rings: 6 })),
-    ].map(g => { g.deleteAttribute("uv"); return g; }));
-    const plain = new MeshStandardMaterial({ color: "#8d9484", roughness: 0.62, emissive: "#071512" });
-    this.legs = [1, -1].map(side => {
-      const leg = new Group();
-      leg.position.set(side * 0.078, 0.74, 0);
-      leg.add(mesh(limb(points([[0, 0.02, 0], [side * 0.03, -0.18, 0.02], [side * 0.05, -0.34, 0.045], [side * 0.035, -0.52, 0.015], [side * 0.02, -0.69, 0]]), bony(1, 0.042), { sides: 16, rings: 34, tile: 0.35 }), skin), mesh(foot, plain, side * 0.02, -0.705, 0.02));
-      this.root.add(leg);
-      return leg;
-    }) as [Group, Group];
+    const nail = new MeshPhysicalMaterial({ color: "#3a3226", roughness: 0.3, clearcoat: 0.6 });
+    for (const side of ["L", "R"] as const) {
+      const way = side === "L" ? 1 : -1, claws = tips.map(([x, y, z, dx, dy, dz]) => {
+        const m = group(), to = v(dx * way, dy, dz).normalize();
+        m.quaternion.setFromUnitVectors(v(0, 1, 0), to);
+        m.position.set(x * way, y, z).addScaledVector(to, 0.01);
+        m.updateMatrix();
+        return new ConeGeometry(0.0052, 0.036, 7).applyMatrix4(m.matrix);
+      });
+      person.attach(`hand${side}`, mesh(joined(claws), nail));
+    }
 
-    const hand = mergeGeometries([
-      new SphereGeometry(1, 16, 12).scale(0.032, 0.042, 0.016),
-      ...[-1.5, -0.5, 0.5, 1.5].map(i => limb(points([[i * 0.014, -0.03, 0], [i * 0.022, -0.09, 0.016], [i * 0.025, -0.145, 0.004], [i * 0.024, -0.185 + Math.abs(i) * 0.012, -0.026]]), t => (0.0098 - 0.0035 * t + 0.002 * Math.sin(t * 19)) * (t > 0.8 ? 1 - (t - 0.8) * 4.4 : 1), { sides: 7, rings: 16 })),
-      limb(points([[0.024, -0.005, 0], [0.056, -0.04, 0.02], [0.066, -0.095, 0.012]]), t => 0.0105 - 0.0075 * t, { sides: 7, rings: 9 }),
-    ].map(g => { g.deleteAttribute("uv"); return g; }));
-    this.arms = [1, -1].map(side => {
-      const arm = new Group();
-      arm.position.set(side * 0.155, 1.235, 0);
-      arm.add(mesh(limb(points([[-side * 0.03, 0.01, 0], [side * 0.07, -0.14, 0.005], [side * 0.11, -0.29, 0.02], [side * 0.09, -0.45, 0.08], [side * 0.05, -0.61, 0.14]]), bony(1, 0.031), { sides: 14, rings: 34, tile: 0.35 }), skin));
-      const claw = mesh(hand, plain, side * 0.047, -0.645, 0.155);
-      claw.scale.x = -side;
-      claw.rotation.set(-0.3, side * 0.5, 0);
-      arm.add(claw);
-      this.root.add(arm);
-      return arm;
-    }) as [Group, Group];
-
-    this.head.position.set(0, 1.5, 0.02);
-    const skull = mesh(sculpt(0.215, [0.92, 1.16, 0.98], [
-      [0.36, 0.06, 0.19, 0.16, -0.25], [0.32, 0.29, 0.22, 0.075, 0.1], [0, 0.22, 0.1, 0.07, 0.05], // deep sockets under a heavy brow
-      [0, -0.03, 0.055, 0.16, 0.13], [0, -0.2, 0.06, 0.07, 0.25], [0, -0.29, 0.05, 0.05, 0.16], [0.09, -0.24, 0.045, 0.045, 0.09], // a hooked nose
-      [0.52, -0.14, 0.18, 0.09, 0.1], [0.5, -0.47, 0.17, 0.2, -0.17], // cheekbones, and hollows below them
-      [0, -0.5, 0.27, 0.07, 0.02], [0, -0.9, 0.12, 0.12, 0.17], [0.24, -0.44, 0.03, 0.14, -0.035],
-      [0, 0.42, 0.5, 0.02, 0.012], [0, 0.5, 0.45, 0.02, 0.012], [0, 0.58, 0.4, 0.02, 0.01], // a wrinkled forehead
-    ], 0.36, 0.004), flesh(3, 2));
-    this.head.add(skull);
+    const whole = people.index("head"), face = (part: "head" | "teeth" | "tongue") => people.cut(SHAPE, people.index(part), { moves: MOVES, face: true, push: part === "teeth" ? (_, p) => p.add(v(0, 0, -0.0015)) : undefined });
+    person.crown(new Mesh(face("head"), ash(people.skins.old, 3.4)), true, true);
+    const ivory = new MeshPhysicalMaterial({ color: "#a8925f", roughness: 0.35, clearcoat: 0.5 });
+    person.crown(new Mesh(face("teeth"), ivory), true);
+    person.crown(new Mesh(face("tongue"), new MeshStandardMaterial({ color: "#3a1014", roughness: 0.4 })), true);
+    const [, my, mz] = marks.mouth;
+    person.crown(mesh(joined([1, -1].map(side => new ConeGeometry(0.0032, 0.017, 8).rotateX(Math.PI).translate(side * 0.0125, my + 0.001, mz - 0.0125))), ivory));
 
     this.eyes = new MeshBasicMaterial({ color: new Color(1.9, 0.95, 0.2), map: eyeball() });
-    const shade = new MeshStandardMaterial({ color: "#2c302a", roughness: 0.7, side: DoubleSide }), black = new MeshStandardMaterial({ color: "#0b0809", roughness: 0.55, map: s.hair.map, normalMap: s.hair.normalMap });
     for (const side of [1, -1]) {
-      const socket = new Group();
-      socket.position.set(side * 0.078, 0.016, 0.142);
-      const lid = new SphereGeometry(0.048, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), upper = mesh(lid, shade), lower = mesh(lid, shade);
-      upper.rotation.set(-0.36, 0, side * 0.26); // always frowning
-      lower.scale.y = -1;
-      lower.rotation.x = 0.5;
-      socket.add(new Mesh(new SphereGeometry(0.0445, 28, 20), this.eyes), upper, lower);
-      this.head.add(socket);
-      const brow: Path[] = [0, 1, 2].map(i => [[side * 0.022, 0.05 + i * 0.006, 0.232], [side * 0.075, 0.083 + i * 0.006, 0.212], [side * 0.14, 0.112 + i * 0.008, 0.16]]);
-      this.head.add(mesh(locks(brow, 0.0055, 5, 0.009, side + 3), black));
-      const ear = mesh(sculpt(0.06, [0.35, 1.35, 0.7], [], 0, 0.02), plain, side * 0.2, 0.012, -0.02);
-      ear.rotation.set(-0.2, side * -0.3, side * -0.32);
-      this.head.add(ear, mesh(new ConeGeometry(0.024, 0.09, 10), plain, side * 0.226, 0.09, -0.034), mesh(new TorusGeometry(0.03, 0.005, 8, 22), GOLD, side * 0.212, -0.088, -0.01));
+      const pupil = new Mesh(new SphereGeometry(ball * 0.985, 28, 20), this.eyes), socket = group(pupil);
+      socket.position.set(eye[0] * side, eye[1], eye[2]);
+      person.crown(socket);
+      this.balls.push(pupil);
+      const ring = mesh(new TorusGeometry(0.0125, 0.0018, 8, 22), GOLD, side * marks.lobe[0], marks.lobe[1] - 0.012, marks.lobe[2]);
+      ring.rotation.y = 0.5;
+      person.crown(ring);
     }
 
-    // A mouth that opens on dark, with old teeth.
-    this.jaw = mesh(new SphereGeometry(0.075, 28, 18).scale(1, 0.44, 0.42), new MeshPhysicalMaterial({ color: "#1c0304", roughness: 0.35, clearcoat: 0.7 }), 0, -0.122, 0.172);
-    const ivory = new MeshPhysicalMaterial({ color: "#b9a67a", roughness: 0.35, clearcoat: 0.5 });
-    for (let i = -4; i <= 4; i++) {
-      const long = Math.abs(i) === 2 ? 0.04 : 0.021 + ((i * 7 + 40) % 5) * 0.0015, a = i * 0.24;
-      if (i !== 1) this.jaw.add(mesh(new ConeGeometry(0.0082, long, 7).rotateX(Math.PI), ivory, Math.sin(a) * 0.068, 0.021 - long * 0.35, Math.cos(a) * 0.032));
-      if (i % 2) this.jaw.add(mesh(new ConeGeometry(0.0075, 0.019, 7), ivory, Math.sin(a) * 0.06, -0.022, Math.cos(a) * 0.028));
-    }
-    this.lip = mesh(limb(points([[-0.082, 0.012, 0.142], [-0.045, -0.006, 0.187], [0, -0.012, 0.202], [0.045, -0.006, 0.187], [0.082, 0.012, 0.142]]), t => 0.0095 * Math.sin(Math.PI * (0.12 + t * 0.76)), { sides: 9, rings: 18 }), new MeshStandardMaterial({ color: "#4a3b38", roughness: 0.6 }), 0, -0.137, 0);
-    this.head.add(this.jaw, this.lip);
-
-    for (let i = 0; i < 38; i++) {
-      const a = Math.PI * (0.25 + (i / 37) * 1.5), r = 0.18, long = 0.5 + ((i * 37) % 11) / 18, out = 0.1 + ((i * 13) % 7) / 55, bend = Math.sin(i * 2.4) * 0.05;
-      const lock = new Group(), sin = Math.sin(a), cos = Math.cos(a);
-      lock.position.set(sin * r * 0.78, 0.13, cos * r * 0.78);
-      const path: Path = [[0, 0, 0], [sin * out, -0.1, cos * out], [sin * out * 1.15 + cos * bend, -long * 0.5, cos * out * 1.15 - sin * bend], [sin * out * 0.8 - cos * bend, -long, cos * out * 0.85 + sin * bend]];
-      lock.add(mesh(locks([path], 0.0072, 9, 0.022, i + 1), black));
-      this.head.add(lock);
+    // Thin hair stuck to the skull, and long wild locks.
+    const black = new MeshStandardMaterial({ color: "#17120f", roughness: 0.6, map: s.hair.map, normalMap: s.hair.normalMap, side: 2 }), grown = people.hair(false);
+    const cap = people.cut(SHAPE, people.keep(whole, i => grown[i] > 0), {
+      face: true, extra: { edge: i => (grown[i] / 255) * Math.min(1, Math.max(0, (0.075 - at[i * 3 + 2]) / 0.05)) }, push: (i, p, n) => p.addScaledVector(n, 0.0008 + (grown[i] / 255) * 0.005),
+    });
+    person.crown(new Mesh(cap, hem(black.clone(), "", "", "if (vEdge < .15 + .8 * fract(sin(floor(vMapUv.x * 900.) * 12.99) * 43758.5)) discard;")));
+    const roll = dice(11), middle = v(0, eye[1] + 0.045, 0.012);
+    for (let i = 0; i < 46; i++) {
+      const a = Math.PI * (0.32 + (i / 45) * 1.36), sin = Math.sin(a), cos = Math.cos(a), hit = people.touch(SHAPE, ["head"], v(0, middle.y + (roll() - 0.4) * 0.06, middle.z), v(sin, 0.1, cos));
+      if (!hit) continue;
+      const long = 0.2 + roll() * 0.27, out = 0.02 + roll() * 0.055, bend = (roll() - 0.5) * 0.06, lock = new Group();
+      lock.position.copy(hit.at);
+      const path: Path = [[0, 0, 0], [sin * out, -0.035, cos * out], [sin * out * 1.25 + cos * bend, -long * 0.5, cos * out * 1.25 - sin * bend], [sin * out * 0.9 - cos * bend, -long, cos * out * 0.9 + sin * bend]];
+      lock.add(mesh(locks([path], 0.0021, 9, 0.0085, i + 1), black));
+      person.crown(lock);
       this.hair.push({ lock, seed: i * 1.7, axis: new Vector3(-cos, 0, sin) });
     }
-    this.head.add(mesh(new SphereGeometry(0.217, 40, 22, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(0.95, 1.13, 1).rotateX(-0.42), black, 0, 0.018, -0.014));
-    this.root.add(this.head);
+    // Wiry brows and a few long hairs on the chin.
+    const wires = [1, -1].flatMap(side => Array.from({ length: 26 }, (_, i) => {
+      const t = i / 25, hit = people.touch(SHAPE, ["head"], v(side * (0.012 + t * 0.036), eye[1] + 0.0125 + Math.sin(t * 2.6) * 0.006, 0), v(0, 0, 1));
+      const p = hit?.at ?? middle, up = 0.007 + 0.014 * t;
+      return limb([p, p.clone().add(v(side * 0.006, up * 0.5, 0.006)), p.clone().add(v(side * (0.014 + t * 0.012), up, 0.003 - t * 0.008))], u => 0.0008 * (1 - u * 0.8), { sides: 4, rings: 6 });
+    }));
+    person.crown(mesh(joined(wires), black));
   }
 
   /** Where the player is pointing, from -1 to 1. He watches it. */
   readonly gaze = new Vector2();
 
-  update(dt: number, time: number, mode: "hang" | "ride" | "fly" | "stand", talking: boolean) {
-    const word = talking ? Math.max(0, Math.sin(time * 13) * 0.6 + Math.sin(time * 7.3) * 0.5 + 0.15) : 0;
-    this.open = damp(this.open, word, 18, dt);
-    this.jaw.scale.set(1 + this.open * 0.06, 0.5 + this.open * 1.3, 1);
-    this.lip.position.y = -0.137 - this.open * 0.04;
-    this.head.rotation.set(
-      (mode === "ride" ? 0.02 : mode === "hang" ? -0.2 : 0) + Math.sin(time * 1.1) * 0.05 + this.open * 0.06 + this.gaze.y * 0.3,
-      Math.sin(time * 0.7) * 0.12 - this.gaze.x * 0.55, Math.sin(time * 0.9 + 1) * 0.12,
-    );
+  update(dt: number, time: number, mode: Mode) {
+    const { person, mouth, speech, gaze } = this, { bones } = person;
+    for (const key of ["open", "round", "wide"] as const) mouth[key] = damp(mouth[key], speech[key], 28, dt);
+    // The jaw opens a little too far for a living man.
+    person.face("open", mouth.open * 1.15);
+    person.face("part", Math.min(1, 0.12 + mouth.open * 0.7));
+    person.face("round", mouth.round);
+    person.face("wide", mouth.wide * 0.8);
+    person.face("smile", 0.5 * (1 - mouth.round));
+    person.face("frown", 0.75 + mouth.open * 0.25);
+    person.face("blink", Math.sin(time * 0.55) > 0.993 ? 1 : 0.06);
+
+    const nod = (mode === "ride" ? 0.02 : mode === "hang" ? -0.2 : 0) + Math.sin(time * 1.1) * 0.05 + mouth.open * 0.05 + gaze.y * 0.3, look = Math.sin(time * 0.7) * 0.12 - gaze.x * 0.55, tilt = Math.sin(time * 0.9 + 1) * 0.12;
+    bones.neck.rotation.set(nod, look, tilt);
+    for (const ball of this.balls) ball.rotation.set(gaze.y * 0.25, -gaze.x * 0.3 + Math.sin(Math.floor(time * 0.6) * 9.7) * 0.1, 0);
     // Upside down, his hair falls the other way.
     this.lift = damp(this.lift, mode === "hang" ? 2.85 : mode === "fly" ? 1.2 : 0, 4, dt);
+    this.rag.morphTargetInfluences![0] = Math.min(1, this.lift / 2.85);
     for (const { lock, seed, axis } of this.hair) lock.quaternion.setFromAxisAngle(axis, this.lift + Math.sin(time * 1.6 + seed) * 0.07);
-    const arms = { hang: [2.75, 0.25], ride: [0.72, 0.2], fly: [2.6, 0.7], stand: [1.2, -0.3] }[mode];
-    this.arms.forEach((arm, i) => {
-      const side = i ? -1 : 1;
-      arm.rotation.x = damp(arm.rotation.x, -arms[0] + Math.sin(time * 1.4 + i) * 0.05, 5, dt);
-      arm.rotation.z = damp(arm.rotation.z, side * arms[1], 5, dt);
-    });
-    this.legs.forEach((leg, i) => {
-      const side = i ? -1 : 1;
-      leg.rotation.x = damp(leg.rotation.x, mode === "ride" ? -0.8 - i * 0.12 : mode === "fly" ? 0.4 + i * 0.3 : 0, 6, dt);
-      leg.rotation.z = damp(leg.rotation.z, mode === "ride" ? 0.12 + side * 0.3 : 0, 6, dt);
-    });
+
+    const breath = Math.sin(time * 1.3);
+    bones.spine.rotation.x = damp(bones.spine.rotation.x, mode === "stand" ? 0.2 : mode === "ride" ? 0.12 : 0, 5, dt);
+    bones.chest.rotation.x = damp(bones.chest.rotation.x, (mode === "stand" ? 0.22 : mode === "ride" ? 0.1 : -0.05) + breath * 0.012, 5, dt);
+    LEGS[mode].forEach((to, i) => { this.legs[i] = damp(this.legs[i], to, 6, dt); });
+    const [thigh, shin, foot, out] = this.legs, t = 1 - Math.exp(-5 * dt);
+    for (const side of ["L", "R"] as const) {
+      const way = side === "L" ? 1 : -1, sway = Math.sin(time * 1.4 + way) * (mode === "ride" ? 0.01 : 0.035), want = person.fit(ARMS[mode]), have = this.arms[side];
+      person.leg(side, thigh + (mode === "fly" ? way * 0.2 : 0) + sway, shin, foot, out);
+      for (const key of ["at", "elbow", "fingers", "palm"] as const) have[key].lerp(want[key], t);
+      person.reach(side, { ...have, at: this.to.copy(have.at).add(this.shake.set(sway, sway * 0.5, Math.sin(time * 1.1 + way * 2) * 0.03)) });
+    }
+    person.body.position.y = mode === "stand" ? -person.sink(thigh, shin) : 0;
   }
+  private to = v(0, 0, 0);
+  private shake = v(0, 0, 0);
 }

@@ -3,9 +3,9 @@ import {
   Color, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3,
 } from "three";
 import type { Prop } from "../../lib/staging";
-import { GOLD, lacquer, mesh, tube } from "./dolls";
+import { GOLD, lacquer, tube } from "./stuff";
 import { paint } from "./paint";
-import { limb, points, sculpt } from "./shape";
+import { mesh, limb, points, sculpt } from "./shape";
 import type { Surfaces } from "./surfaces";
 
 export type Thing = { root: Group; update?: (time: number, dt: number) => void };

@@ -1,0 +1,92 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Vector3, type Texture } from "three";
+import { describe, expect, it } from "vitest";
+import { inside, sash, skirt } from "../components/world/cloth";
+import { LOOKS } from "../components/world/looks";
+import { open, type Shape } from "../components/world/people";
+import { Person } from "../components/world/person";
+
+const at = join(__dirname, "../public/people"), bytes = readFileSync(join(at, "people.bin"));
+const none = {} as Texture;
+const people = open(JSON.parse(readFileSync(join(at, "people.json"), "utf8")), bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer, { man: none, woman: none, old: none, body: none });
+const SHAPES: Shape[] = ["man", "strong", "heavy", "elder", "gaunt", "woman", "crone", "child", "ghost"];
+
+describe("the human models", () => {
+  it("are the size of real people, standing on the ground", () => {
+    for (const shape of SHAPES) {
+      const { tall, eye } = people.person(shape), ys = people.at(shape).filter((_, i) => i % 3 === 1);
+      expect(Math.min(...ys)).toBeCloseTo(0, 2);
+      expect(tall).toBeGreaterThan(shape === "child" ? 1.2 : 1.5);
+      expect(tall).toBeLessThan(1.85);
+      expect(eye[1]).toBeLessThan(tall);
+    }
+  });
+
+  it("have a closed mouth that opens downwards", () => {
+    const [x, y, z] = people.person("man").marks.mouth, head = people.cut("man", people.index("head"), { face: true, moves: ["open"] });
+    const p = head.attributes.position, move = head.morphAttributes.position![0];
+    let lowest = 0;
+    for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z) < 0.03) lowest = Math.min(lowest, move.getY(i));
+    expect(lowest).toBeLessThan(-0.008);
+  });
+
+  it("give every point bones that add up to one", () => {
+    for (const part of ["torso", "arms", "legs"] as const) {
+      const wrong = [...new Set(people.index(part))].filter(i => people.bonesOf(i).reduce((sum, [, w]) => sum + w, 0) !== 255);
+      expect(wrong).toEqual([]);
+    }
+  });
+});
+
+describe("a body", () => {
+  it("puts its hand where it is told, whatever the elbow does", () => {
+    const person = new Person(people, "woman"), long = person.joint("upperL").distanceTo(person.joint("lowerL")) + person.joint("lowerL").distanceTo(person.joint("handL"));
+    for (const to of [[0.1, -0.9, 0.1], [0, 0.2, 0.6], [0.4, 0.8, 0.2]]) for (const side of ["L", "R"] as const) {
+      person.reach(side, { at: new Vector3(...to), elbow: new Vector3(1, -0.5, 0), fingers: new Vector3(0, 1, 0.1), palm: new Vector3(-1, 0, 0) });
+      person.body.updateMatrixWorld(true);
+      const hand = new Vector3().setFromMatrixPosition(person.bones[`hand${side}`].matrixWorld).sub(person.joint(`upper${side}`));
+      const way = side === "L" ? 1 : -1;
+      expect(hand.distanceTo(new Vector3(to[0] * way, to[1], to[2]).multiplyScalar(long))).toBeLessThan(0.002);
+    }
+  });
+
+  it("keeps its feet on the ground when the knees bend", () => {
+    const person = new Person(people, "man");
+    expect(person.sink(0, 0)).toBeCloseTo(0, 3);
+    expect(person.sink(-0.4, 0.8)).toBeGreaterThan(0.03);
+    expect(person.sink(-0.12, 1.68)).toBeGreaterThan(0.35); // kneeling
+  });
+});
+
+describe("clothes", () => {
+  it("lie outside the body", () => {
+    const g = skirt(people, "woman", { kind: "sari", top: 0.92, hem: 0.03 }).attributes.position;
+    const index = people.index("legs"), body = people.at("woman");
+    const widest = (list: number[]) => Math.max(...list);
+    const cloth: number[] = [], skin: number[] = [];
+    for (let i = 0; i < g.count; i++) if (Math.abs(g.getY(i) - 0.6) < 0.03) cloth.push(g.getX(i));
+    for (const i of index) if (Math.abs(body[i * 3 + 1] - 0.6) < 0.03) skin.push(body[i * 3]);
+    expect(widest(cloth)).toBeGreaterThan(widest(skin));
+  });
+  it("cross from the left shoulder to the right hip", () => {
+    const g = sash(people, "man", { wide: 0.1, off: 0.01 }).attributes.position;
+    let high = 0, low = 0;
+    for (let i = 0; i < g.count; i++) {
+      if (g.getY(i) > g.getY(high)) high = i;
+      if (g.getY(i) < g.getY(low)) low = i;
+    }
+    expect(g.getX(high)).toBeGreaterThan(0.03);
+    expect(g.getX(low)).toBeLessThan(-0.03);
+  });
+  it("leave the face and hands bare", () => {
+    const edge = inside(people, "man", { bottom: 0.9, sleeve: 0.98, neck: 0.088, dip: 0, thick: 0.01 }), hands = [...people.index("arms")].filter(i => people.weightOn(i, "handL", "handR") > 0.9);
+    expect(hands.length).toBeGreaterThan(100);
+    expect(hands.every(i => edge(i) < 0)).toBe(true);
+  });
+});
+
+it("dresses the three suitors exactly alike, so only their voices differ", () => {
+  expect(LOOKS.suitor1).toBe(LOOKS.suitor2);
+  expect(LOOKS.suitor2).toBe(LOOKS.suitor3);
+});

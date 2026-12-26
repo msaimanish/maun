@@ -1,15 +1,17 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeEach, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import { CALLS_PER_PLAY, makeDb, PLAYS_PER_DAY } from "../lib/db";
 
 let pg: PGlite;
 let db: ReturnType<typeof makeDb>;
-beforeEach(async () => {
+// Starting a database takes seconds on a busy computer, so all the tests share one and empty it between them.
+beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
   db = makeDb(async (text, params) => (await pg.query(text, params)).rows as Record<string, unknown>[]);
-});
+}, 60_000);
+beforeEach(async () => { await pg.exec("truncate plays, choices restart identity cascade"); });
 const whisper = { test: "whisper" as const, shown: ["word_0", "word_1"], target: "word_0", picked: "word_1" };
 const NOBODY = "00000000-0000-4000-8000-000000000000";
 

@@ -15,6 +15,7 @@ import { Embers, Flames } from "./fire";
 import { BRANCH, forest, sky, type Forest } from "./forest";
 import { Lens } from "./lens";
 import { mugguTexture, softTexture } from "./paint";
+import type { People } from "./people";
 import { PROPS, pyre, type Thing } from "./props";
 import { limb, points } from "./shape";
 import { bake, fabric, type Surfaces } from "./surfaces";
@@ -30,7 +31,7 @@ export type Moment = {
   lit: number | null;
 };
 export type Picture = { graphics: "auto" | "best" | "fast"; brightness: number; calm: boolean };
-type Options = { picture: Picture; onMen(places: number[]): void };
+type Options = { people: People; picture: Picture; onMen(places: number[]): void };
 
 const SUITORS: Name[] = ["suitor1", "suitor2", "suitor3"];
 const EVERYONE: Name[] = [
@@ -73,7 +74,7 @@ export class World {
   private torches: { root: Group; light: PointLight; power: number }[] = [];
   private key = new SpotLight("#ffc182", 0, 40, 0.62, 0.85, 1.4);
   private moon = new DirectionalLight("#86b4cc", 1.5);
-  private hemi = new HemisphereLight("#3e6878", "#20130c", 0.55);
+  private hemi = new HemisphereLight("#3e6878", "#6a3a1c", 0.7);
   private flash = new PointLight("#ffcf6a", 0, 16, 1.6);
   private muggu: Mesh<PlaneGeometry, ShaderMaterial>;
   private puffs: { sprite: Sprite; age: number }[] = [];
@@ -107,7 +108,7 @@ export class World {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.picture = options.picture;
     this.surfaces = bake(this.renderer);
-    this.betaal = new BetaalDoll(this.surfaces);
+    this.betaal = new BetaalDoll(this.surfaces, options.people);
     this.forest = forest(this.surfaces);
     this.lens = new Lens(this.camera);
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -146,7 +147,7 @@ export class World {
     this.moon.shadow.bias = -0.0006;
     this.moon.shadow.normalBias = 0.03;
     this.moon.shadow.radius = 3;
-    this.key.shadow.mapSize.set(1024, 1024);
+    this.key.shadow.mapSize.set(2048, 2048);
     Object.assign(this.key.shadow.camera, { near: 1, far: 20 });
     this.key.shadow.bias = -0.0025;
     this.key.shadow.normalBias = 0.05;
@@ -285,7 +286,7 @@ export class World {
   private doll(name: Name): Doll {
     let doll = this.dolls.get(name);
     if (!doll) {
-      doll = new Doll(name, this.surfaces);
+      doll = new Doll(name, this.surfaces, this.options.people);
       this.dolls.set(name, doll);
       this.scene.add(doll.root, doll.head);
     }
@@ -382,13 +383,13 @@ export class World {
     let size = 0.9;
     if (how.mode === "ride") {
       king.body.updateWorldMatrix(true, false);
-      anchor.set(0.3, 0.74, -0.24);
+      anchor.set(-0.05, 0.3, -0.19);
       king.body.localToWorld(anchor);
       king.body.getWorldQuaternion(facing).multiply(new Quaternion().setFromEuler(new Euler(0.14, 0.1, -0.16)));
     } else if (how.mode === "hang") {
       const swing = Math.sin(this.time * 1.1) * 0.07;
       anchor.copy(BRANCH);
-      size = 1.12;
+      size = 1.26;
       facing.setFromEuler(new Euler(Math.PI + swing * 0.5, Math.PI - 0.2 + Math.sin(this.time * 0.4) * 0.25, swing, "YXZ"));
     } else {
       anchor.set(...how.at);
@@ -405,8 +406,10 @@ export class World {
     const watching = this.moment.line === null && !this.picture.calm;
     betaal.gaze.set(damp(betaal.gaze.x, watching ? this.pointer.x : 0, 3, dt), damp(betaal.gaze.y, watching ? this.pointer.y : 0, 3, dt));
     const talks = this.moment.speaking && cueOf(this.moment.line ?? "") !== "grief";
-    betaal.update(dt, this.time, how.mode, talks);
-    betaal.eyes.color.setRGB(1.9, 0.95, 0.2).multiplyScalar(0.85 + 0.15 * Math.sin(this.time * 3) + (this.moment.stirred ? 1 : 0));
+    const word = talks ? Math.max(0, Math.sin(this.time * 13) * 0.6 + Math.sin(this.time * 7.3) * 0.5 + 0.15) : 0;
+    Object.assign(betaal.speech, { open: word, round: 0, wide: 0 });
+    betaal.update(dt, this.time, how.mode);
+    betaal.eyes.color.setRGB(3.4, 1.6, 0.3).multiplyScalar(0.85 + 0.15 * Math.sin(this.time * 3) + (this.moment.stirred ? 1 : 0));
   }
 
   private to = new Vector3();
@@ -423,7 +426,7 @@ export class World {
         holder.neck.getWorldPosition(to);
         holder.neck.getWorldQuaternion(toTurn);
       } else if ("ground" in spot) {
-        to.set(spot.ground[0], 0.225 * doll.size, spot.ground[1]);
+        to.set(spot.ground[0], 0.05 * doll.size, spot.ground[1]);
         toTurn.setFromEuler(new Euler(0.1, name === "suraj" ? 0.5 : -0.5, name === "suraj" ? 0.35 : -0.3));
       }
       const key = JSON.stringify(spot);
@@ -508,7 +511,7 @@ export class World {
     this.burstAge += dt;
     const burst = Math.exp(-this.burstAge * 1.7);
     this.flash.position.set(0, 2.7, scene.cast.goddess ? 0.4 : 1.2);
-    this.flash.intensity = burst * 42 + (scene.cast.goddess ? 7 + Math.sin(time * 4) : 0);
+    this.flash.intensity = burst * 42 + (scene.cast.goddess ? 3 + Math.sin(time * 4) * 0.5 : 0);
     this.burstSparks.points.position.set(0, 0, scene.cast.goddess ? -1.4 : 0.2);
     this.burstSparks.update(time * 3, Math.min(1, burst * 1.6 + (scene.cast.goddess ? 0.4 : 0)));
 
@@ -522,7 +525,7 @@ export class World {
     this.moon.color.set("#86b4cc").lerp(new Color("#ffb070"), this.dawn);
     this.backlight = damp(this.backlight, moment.line === null ? 5 : 1.7, cut ? 999 : 2, dt);
     this.moon.intensity = this.backlight + this.dawn * 3;
-    this.hemi.intensity = 0.55 + this.dawn * 1.3;
+    this.hemi.intensity = 0.7 + this.dawn * 1.3;
     this.hemi.color.set("#3e6878").lerp(new Color("#ffc59a"), this.dawn);
     this.sky.position.set(this.eye.x, 0, this.eye.z);
     if (cut) {

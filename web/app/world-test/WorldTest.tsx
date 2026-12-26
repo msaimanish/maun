@@ -16,8 +16,8 @@ export function WorldTest() {
 
   useEffect(() => {
     let gone = false;
-    void import("../../components/world/World").then(({ World }) => {
-      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { picture: { graphics: "auto", brightness: 1, calm: false }, onMen() {} });
+    void Promise.all([import("../../components/world/World"), import("../../components/world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
+      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, onMen() {} });
     }).catch(e => setProblem(String(e)));
     return () => {
       gone = true;
