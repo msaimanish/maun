@@ -18,10 +18,19 @@ export function once(key: string, make: () => BufferGeometry): BufferGeometry {
   return made.get(key)!;
 }
 
+const points = new WeakMap<People, Map<Part, number[]>>();
+/** Every point of one part, once each. */
+function pointsOf(people: People, part: Part): number[] {
+  const known = points.get(people) ?? new Map<Part, number[]>();
+  points.set(people, known);
+  if (!known.has(part)) known.set(part, [...new Set(people.index(part))]);
+  return known.get(part)!;
+}
+
 /** How far the body reaches in every direction at one height. Cloth pulled round it would lie here. */
 export function girdle(people: People, shape: Shape, y: number, parts: Part[] = ["torso", "legs"], band = 0.017): number[] {
   const at = people.at(shape), reach = new Array<number>(ANGLES).fill(0.03);
-  for (const part of parts) for (const i of new Set(people.index(part))) {
+  for (const part of parts) for (const i of pointsOf(people, part)) {
     if (Math.abs(at[i * 3 + 1] - y) > band) continue;
     for (let k = 0; k < ANGLES; k++) {
       const a = (k / ANGLES) * Math.PI * 2;

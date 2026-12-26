@@ -1,5 +1,5 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
+  BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry,
   Quaternion, ShaderChunk, ShaderMaterial, SphereGeometry, Vector2, Vector3, type Material,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -9,10 +9,12 @@ import { dice, limb, taper, v } from "./shape";
 import { strips } from "./strips";
 import type { Surfaces } from "./surfaces";
 
+// Nothing out here shines, so all of it uses the plainest lighting. It covers most of the screen, and this draws much faster.
+const LIFT = new Color(1.18, 1.18, 1.18); // makes up for the sky's reflection, which this lighting leaves out
 const UP = v(0, 1, 0);
 
 /** Leaves and grass: they move in the wind, and both sides of each one catch the light. */
-function windy(material: MeshStandardMaterial, time: { value: number }, sway: string): MeshStandardMaterial {
+function windy(material: MeshLambertMaterial, time: { value: number }, sway: string): MeshLambertMaterial {
   material.onBeforeCompile = shader => {
     shader.uniforms.wind = time;
     shader.vertexShader = "uniform float wind;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -99,8 +101,8 @@ export type Forest = { root: Group; update(time: number): void; /** Less grass a
 
 export function forest(surfaces: Surfaces): Forest {
   const g = new Group(), roll = dice(11), time = { value: 0 };
-  const bark = new MeshStandardMaterial({ map: surfaces.bark.map, normalMap: surfaces.bark.normalMap, normalScale: new Vector2(1.3, 1.3), roughness: 0.96 });
-  const leafy = windy(new MeshStandardMaterial({ map: leafTexture(), color: "#b9beb4", alphaTest: 0.4, roughness: 0.75, side: DoubleSide }), time, "transformed += vec3(gust*.05, gust*.03, gust*.04);");
+  const bark = new MeshLambertMaterial({ map: surfaces.bark.map, normalMap: surfaces.bark.normalMap, normalScale: new Vector2(1.3, 1.3), color: LIFT });
+  const leafy = windy(new MeshLambertMaterial({ map: leafTexture(), color: "#cbd1c5", alphaTest: 0.4, side: DoubleSide }), time, "transformed += vec3(gust*.05, gust*.03, gust*.04);");
   type Placed = { at: Vector3; turn: Quaternion; size: Vector3 };
   /** Many copies of one thing, in strips along the path so that only those in view are drawn. */
   const scatter = (geometry: BufferGeometry, material: Material, count: number, place: (i: number) => Placed, wide = 5, colour?: (i: number) => Color) => {
@@ -170,7 +172,7 @@ export function forest(surfaces: Surfaces): Forest {
   }
   land.setAttribute("color", new BufferAttribute(colours, 3));
   land.computeVertexNormals();
-  const ground = new Mesh(land, new MeshStandardMaterial({ map: surfaces.soil.map, normalMap: surfaces.soil.normalMap, normalScale: new Vector2(1.2, 1.2), vertexColors: true, roughness: 0.93 }));
+  const ground = new Mesh(land, new MeshLambertMaterial({ map: surfaces.soil.map, normalMap: surfaces.soil.normalMap, normalScale: new Vector2(1.2, 1.2), vertexColors: true, color: LIFT }));
   ground.receiveShadow = true;
   g.add(ground);
 
@@ -203,7 +205,7 @@ export function forest(surfaces: Surfaces): Forest {
   blades.setAttribute("normal", new BufferAttribute(new Float32Array(bladeNormal), 3));
   blades.setAttribute("color", new BufferAttribute(new Float32Array(bladeColour), 3));
   blades.setIndex(bladeIndex);
-  const grassy = windy(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }), time, "transformed.xz += vec2(gust, gust*.5)*position.y*.16;");
+  const grassy = windy(new MeshLambertMaterial({ vertexColors: true, color: LIFT, side: DoubleSide }), time, "transformed.xz += vec2(gust, gust*.5)*position.y*.16;");
   const TUFTS = 5200, LITTER = 2600;
   // Grass grows in patches, not evenly.
   const grass = scatter(blades, grassy, TUFTS, () => {
@@ -217,7 +219,7 @@ export function forest(surfaces: Surfaces): Forest {
   const curled = new PlaneGeometry(0.1, 0.15, 2, 2).rotateX(-Math.PI / 2), curl = curled.attributes.position;
   for (let i = 0; i < curl.count; i++) curl.setY(i, Math.abs(curl.getX(i)) * 0.45 + curl.getZ(i) ** 2 * 1.6);
   curled.computeVertexNormals();
-  const litter = scatter(curled, new MeshStandardMaterial({ map: deadLeafTexture(), alphaTest: 0.4, roughness: 0.8, side: DoubleSide }), LITTER, () => {
+  const litter = scatter(curled, new MeshLambertMaterial({ map: deadLeafTexture(), alphaTest: 0.4, side: DoubleSide }), LITTER, () => {
     const [x, z] = wild(4.9), s = 0.6 + roll() * 0.8;
     return { at: v(x, height(x, z).y + 0.012, z), turn: spin(roll() * 6.28).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), roll() * 0.7 - 0.35)), size: v(s, s, s) };
   }, 5, () => c.setHSL(0.06 + roll() * 0.05, 0.35 + roll() * 0.3, 0.42 + roll() * 0.32));
@@ -229,7 +231,7 @@ export function forest(surfaces: Surfaces): Forest {
     rockAt.setXYZ(i, p.x * r, p.y * r * 0.62, p.z * r);
   }
   rock.computeVertexNormals();
-  const rocks = scatter(rock, new MeshStandardMaterial({ map: surfaces.stone.map, normalMap: surfaces.stone.normalMap, color: "#8d8880", roughness: 0.92 }), 240, i => {
+  const rocks = scatter(rock, new MeshLambertMaterial({ map: surfaces.stone.map, normalMap: surfaces.stone.normalMap, color: "#8d8880" }), 240, i => {
     const [x, z] = wild(5.6), s = i % 9 ? 0.03 + roll() * 0.08 : 0.15 + roll() * 0.24;
     return { at: v(x, height(x, z).y + s * 0.12, z), turn: spin(roll() * 6.28), size: v(s, s, s * (0.7 + roll() * 0.5)) };
   });

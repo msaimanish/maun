@@ -259,33 +259,60 @@ export function open(book: Book, bytes: ArrayBuffer, skins: Record<"man" | "woma
     return out;
   };
 
-  /** Finds the skin along a straight line, so beads, marks and cloth can rest on it. Returns the outermost hit. */
+  /** One part of a body as plain numbers: each triangle's corner and two sides, and the ball round every sixteen of them. */
+  type Mesh = { tri: ArrayLike<number>; sides: Float64Array; balls: Float64Array };
+  const meshes = new Map<string, Mesh>(), TOGETHER = 16;
+  const meshOf = (shape: Shape, part: Part): Mesh => {
+    const key = shape + part, known = meshes.get(key);
+    if (known) return known;
+    const p = at(shape), tri = index(part), many = tri.length / 3, sides = new Float64Array(many * 9), balls = new Float64Array(Math.ceil(many / TOGETHER) * 4);
+    for (let i = 0; i < many; i++) for (let c = 0; c < 3; c++) {
+      const from = p[tri[i * 3] * 3 + c];
+      sides[i * 9 + c] = from;
+      sides[i * 9 + 3 + c] = p[tri[i * 3 + 1] * 3 + c] - from;
+      sides[i * 9 + 6 + c] = p[tri[i * 3 + 2] * 3 + c] - from;
+    }
+    for (let ball = 0; ball * 4 < balls.length; ball++) {
+      const first = ball * TOGETHER * 3, last = Math.min(tri.length, first + TOGETHER * 3), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+      for (let k = first; k < last; k++) for (let c = 0; c < 3; c++) {
+        low[c] = Math.min(low[c], p[tri[k] * 3 + c]);
+        high[c] = Math.max(high[c], p[tri[k] * 3 + c]);
+      }
+      balls.set([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) / 2 + 1e-6], ball * 4);
+    }
+    const made = { tri, sides, balls };
+    meshes.set(key, made);
+    return made;
+  };
+
+  /** Finds the skin along a straight line, so beads, marks and cloth can rest on it. Returns the outermost hit.
+   *  Dressing everybody asks this thousands of times, so it skips every ball of triangles that the line misses. */
   const touch = (shape: Shape, parts: Part[], from: Vector3, way: Vector3, only?: (i: number) => boolean): Touch | null => {
-    const p = at(shape), n = normals(shape), a = new Vector3(), e1 = new Vector3(), e2 = new Vector3(), h = new Vector3(), s = new Vector3();
-    let best = -Infinity, found: Touch | null = null;
+    const { x: ox, y: oy, z: oz } = from, { x: dx, y: dy, z: dz } = way, long = dx * dx + dy * dy + dz * dz, n = normals(shape);
+    let best = -Infinity, hit: { tri: ArrayLike<number>; i: number; u: number; w: number } | null = null;
     for (const part of parts) {
-      const tri = index(part);
-      for (let i = 0; i < tri.length; i += 3) {
-        a.fromArray(p, tri[i] * 3);
-        e1.fromArray(p, tri[i + 1] * 3).sub(a);
-        e2.fromArray(p, tri[i + 2] * 3).sub(a);
-        h.crossVectors(way, e2);
-        const d = e1.dot(h);
-        if (Math.abs(d) < 1e-12) continue;
-        s.copy(from).sub(a);
-        const u = s.dot(h) / d;
-        if (u < 0 || u > 1) continue;
-        s.cross(e1);
-        const w = way.dot(s) / d;
-        if (w < 0 || u + w > 1) continue;
-        const t = e2.dot(s) / d;
-        if (t <= best || (only && !only(tri[i]))) continue;
-        best = t;
-        const normal = new Vector3().fromArray(n, tri[i] * 3).multiplyScalar(1 - u - w).addScaledVector(h.fromArray(n, tri[i + 1] * 3), u).addScaledVector(h.fromArray(n, tri[i + 2] * 3), w).normalize();
-        found = { at: from.clone().addScaledVector(way, t), normal, far: t, near: tri[i] };
+      const { tri, sides, balls } = meshOf(shape, part), many = tri.length / 3;
+      for (let ball = 0; ball * 4 < balls.length; ball++) {
+        const cx = balls[ball * 4] - ox, cy = balls[ball * 4 + 1] - oy, cz = balls[ball * 4 + 2] - oz, size = balls[ball * 4 + 3], along = cx * dx + cy * dy + cz * dz;
+        if ((cx * cx + cy * cy + cz * cz) * long - along * along > size * size * long) continue;
+        for (let i = ball * TOGETHER, end = Math.min(many, i + TOGETHER); i < end; i++) {
+          const k = i * 9, ax = sides[k + 3], ay = sides[k + 4], az = sides[k + 5], bx = sides[k + 6], by = sides[k + 7], bz = sides[k + 8];
+          const hx = dy * bz - dz * by, hy = dz * bx - dx * bz, hz = dx * by - dy * bx, d = ax * hx + ay * hy + az * hz;
+          if (Math.abs(d) < 1e-12) continue;
+          const sx = ox - sides[k], sy = oy - sides[k + 1], sz = oz - sides[k + 2], u = (sx * hx + sy * hy + sz * hz) / d;
+          if (u < 0 || u > 1) continue;
+          const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax, w = (dx * qx + dy * qy + dz * qz) / d;
+          if (w < 0 || u + w > 1) continue;
+          const t = (bx * qx + by * qy + bz * qz) / d;
+          if (t <= best || (only && !only(tri[i * 3]))) continue;
+          best = t;
+          hit = { tri, i: i * 3, u, w };
+        }
       }
     }
-    return found;
+    if (!hit) return null;
+    const { tri, i, u, w } = hit, h = new Vector3(), normal = new Vector3().fromArray(n, tri[i] * 3).multiplyScalar(1 - u - w).addScaledVector(h.fromArray(n, tri[i + 1] * 3), u).addScaledVector(h.fromArray(n, tri[i + 2] * 3), w).normalize();
+    return { at: from.clone().addScaledVector(way, best), normal, far: best, near: tri[i] };
   };
 
   const grown = new Map<boolean, Float32Array>();

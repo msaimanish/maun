@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Euler, Quaternion, Vector3, type Texture } from "three";
+import { Euler, Quaternion, Ray, Vector3, type Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { inside, KNEEL, sash, skirt, upended } from "../components/world/cloth";
 import { LOOKS } from "../components/world/looks";
@@ -36,6 +36,33 @@ describe("the human models", () => {
       const wrong = [...new Set(people.index(part))].filter(i => people.bonesOf(i).reduce((sum, [, w]) => sum + w, 0) !== 255);
       expect(wrong).toEqual([]);
     }
+  });
+});
+
+describe("finding the skin along a line", () => {
+  /** The plain way: try every triangle. */
+  function slow(shape: Shape, parts: ("head" | "torso" | "arms")[], from: Vector3, way: Vector3) {
+    const p = people.at(shape), line = new Ray(from, way.clone().normalize()), a = new Vector3(), b = new Vector3(), c = new Vector3(), at = new Vector3();
+    let far = -Infinity;
+    for (const part of parts) for (let tri = people.index(part), i = 0; i < tri.length; i += 3) {
+      a.fromArray(p, tri[i] * 3);
+      b.fromArray(p, tri[i + 1] * 3);
+      c.fromArray(p, tri[i + 2] * 3);
+      if (line.intersectTriangle(a, b, c, false, at)) far = Math.max(far, at.sub(from).dot(line.direction));
+    }
+    return far;
+  }
+  it("gives the same answer as trying every triangle", () => {
+    let hits = 0;
+    for (const shape of ["man", "ghost", "woman"] as const) for (let i = 0; i < 40; i++) {
+      const parts = i % 2 ? (["head"] as const) : (["torso", "arms"] as const), y = people.person(shape).joints[i % 2 ? "neck" : "spine"][1] + 0.05 + (i % 8) * 0.012;
+      const from = new Vector3(Math.sin(i) * 0.02, y, 0), way = new Vector3(Math.sin(i * 0.7), Math.sin(i * 1.3) * 0.2, Math.cos(i * 0.7)).normalize();
+      const quick = people.touch(shape, [...parts], from, way), far = slow(shape, [...parts], from, way);
+      if (far <= 0) continue;
+      hits++;
+      expect(quick!.far).toBeCloseTo(far, 5);
+    }
+    expect(hits).toBeGreaterThan(80);
   });
 });
 

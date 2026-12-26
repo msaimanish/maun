@@ -1,16 +1,15 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, CylinderGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, ShaderMaterial,
+  MeshStandardMaterial, CylinderGeometry, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, ShaderMaterial,
   SphereGeometry, Sprite, SpriteMaterial, SpotLight, Vector2, Vector3, WebGLRenderer, Euler,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Mouth } from "../../lib/lips";
 import { cueOf, HOME, isReaction, leadAt, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
 import type { HomeView } from "../../lib/home";
-import { Sharpness } from "../../lib/speed";
+import { fitting, Sharpness } from "../../lib/speed";
 import { BetaalDoll, HOLD, type Acting } from "./betaal";
 import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
 import { Embers, Flames } from "./fire";
@@ -45,7 +44,7 @@ type Options = {
   /** The shape of Betaal's mouth right now, read from the sound. */
   mouth(): Mouth;
   onMen(places: number[]): void;
-  /** How many of the people are made, from 0 to 1. Called until they all are. */
+  /** How much is made and ready to draw, from 0 to 1. Called until it all is. */
   onPeople(share: number): void;
 };
 
@@ -54,6 +53,7 @@ const EVERYONE: Name[] = [
   "king", "suraj", "chandan", "meera", "goddess", "bandit1", "bandit2", "bandit3", ...SUITORS, "maya", "father", "son", "mother", "daughter", "child1", "child2",
   "tara", "husband", "friend", "yogi",
 ];
+const THINGS = Object.keys(PROPS) as Prop[];
 const TORCHES: Record<Place, [x: number, z: number][]> = {
   clearing: [[-2.7, -2.3], [0, -3.1], [2.7, -2.3]],
   tree: [[TREE[0] - 3.1, -1.5], [TREE[0] + 3, -1.6], [TREE[0] + 4.1, 0.3]],
@@ -121,6 +121,9 @@ export class World {
   private last = 0;
   private frame = 0;
   private sharpness = new Sharpness(1);
+  private ready = false;
+  private turn = 0;
+  private jumped = true; // the scene has changed since the last picture
   private picture: Picture;
   private size = new Vector2(1, 1);
   private watcher: ResizeObserver;
@@ -147,14 +150,17 @@ export class World {
       uniforms: { tDiffuse: { value: null }, time: { value: 0 }, brightness: { value: 1 }, fade: { value: 1 }, dawn: { value: 0 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
       fragmentShader: `uniform sampler2D tDiffuse; uniform float time, fade, dawn, brightness; varying vec2 vUv;
-        void main(){ vec3 c = pow(texture2D(tDiffuse, vUv).rgb, vec3(1./brightness)); vec2 q = vUv-.5;
+        void main(){ gl_FragColor = texture2D(tDiffuse, vUv);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          vec3 c = pow(gl_FragColor.rgb, vec3(1./brightness)); vec2 q = vUv-.5;
           float grey = dot(c, vec3(.3,.59,.11));
           c = mix(c, c*vec3(.86,1.04,1.1), (1.-smoothstep(0.,.35,grey))*(1.-dawn)*.8);
           c *= mix(1., smoothstep(.98,.28,length(q*vec2(1.,.92))), .8);
           c += (fract(sin(dot(vUv*vec2(913.7,517.3)+fract(time)*7., vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
           gl_FragColor = vec4(c*(1.-fade), 1.); }`,
     });
-    for (const pass of [this.lens, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(pass);
+    for (const pass of [this.lens, this.bloom, this.grade]) this.composer.addPass(pass);
 
     this.scene.fog = new FogExp2(NIGHT.clone(), 0.043);
     this.scene.environment = this.reflections();
@@ -163,7 +169,9 @@ export class World {
     this.embers[0].points.position.set(0, 0.2, -1);
     this.scene.add(this.burstSparks.points, ...this.embers.map(e => e.points));
 
+    this.sky.renderOrder = 1; // last, so it is only worked out where it shows
     this.moon.castShadow = true;
+    this.moon.shadow.autoUpdate = this.key.shadow.autoUpdate = false;
     this.moon.shadow.mapSize.set(2048, 2048);
     Object.assign(this.moon.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 34 });
     this.moon.shadow.bias = -0.0006;
@@ -247,7 +255,68 @@ export class World {
     this.homeSet.thin(fast);
     this.forest.thin(fast || (graphics === "auto" && touch));
     this.grade.uniforms.brightness.value = picture.brightness;
+    if (this.ready) this.pace();
+    else this.resize();
+  }
+
+  /** Times one picture and starts with a sharpness that this computer can keep up. */
+  private pace() {
+    const { full } = this.sharpness, at = Math.min(1, full), gl = this.renderer.getContext(), seen = new Uint8Array(4);
+    this.sharpness.ratio = at;
     this.resize();
+    const once = () => {
+      const began = performance.now();
+      this.draw(true);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, seen); // waits until it has really been drawn
+      return performance.now() - began;
+    };
+    once();
+    if (this.picture.graphics === "auto") this.sharpness.ratio = fitting(Math.min(once(), once(), once(), once()), at, full);
+    else this.sharpness.ratio = full;
+    this.resize();
+  }
+
+  /** Builds one person or thing in each frame, so the loading screen keeps moving. */
+  private build() {
+    const all = EVERYONE.length + THINGS.length + 2, name = EVERYONE.find(n => !this.dolls.has(n)), thing = THINGS.find(n => !this.things.has(n));
+    if (name) this.doll(name);
+    else if (thing) this.thing(thing);
+    else if (!this.preparing) {
+      this.preparing = true;
+      void this.lens.prepare(this.renderer).catch(() => {}).then(() => { this.prepared = true; });
+    } else if (this.prepared) {
+      this.step(0.001); // puts everything in its place
+      this.unveil();
+      this.pace();
+      this.ready = true;
+      this.last = 0;
+    }
+    this.options.onPeople(this.ready ? 1 : (this.dolls.size + this.things.size + Number(this.prepared)) / all);
+  }
+  private preparing = false;
+  private prepared = false;
+
+  /** Draws everything once behind the loading screen, hidden things too. Otherwise the picture would freeze when each first appears. */
+  private unveil() {
+    const hidden: Object3D[] = [], culled: Object3D[] = [];
+    this.scene.traverse(o => {
+      if (!o.visible) hidden.push(o);
+      if (o.frustumCulled) culled.push(o);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    this.draw(true);
+    hidden.forEach(o => { o.visible = false; });
+    culled.forEach(o => { o.frustumCulled = true; });
+  }
+
+  /** The two shadows take turns, because nobody can see that each is one frame old. */
+  private draw(both = this.jumped) {
+    this.turn++;
+    if (both || this.turn % 2) this.moon.shadow.needsUpdate = true;
+    if (both || this.turn % 2 === 0) this.key.shadow.needsUpdate = true;
+    this.jumped = false;
+    this.composer.render();
   }
 
   show(moment: Moment) {
@@ -327,6 +396,16 @@ export class World {
     return doll;
   }
 
+  private thing(name: Prop) {
+    let thing = this.things.get(name);
+    if (!thing) {
+      this.things.set(name, (thing = { ...PROPS[name](this.surfaces), size: 0 }));
+      thing.root.visible = false;
+      this.scene.add(thing.root);
+    }
+    return thing;
+  }
+
   private puff(x: number, z: number, size: number) {
     for (let i = 0; i < 4; i++) {
       const spare = this.puffs.reduce((a, b) => (b.age > a.age ? b : a));
@@ -338,16 +417,17 @@ export class World {
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick);
     const passed = this.last ? now - this.last : 16;
-    this.watchSpeed(passed);
     this.last = now;
+    if (!this.ready) return this.build();
+    this.watchSpeed(passed);
     // Small steps, so the story keeps up with the voices even when drawing is slow.
     for (let left = Math.min(0.6, passed / 1000); left > 0.001; left -= 0.05) this.step(Math.min(0.05, left));
-    this.composer.render();
+    this.draw();
   };
 
   /** If the screen isn't smooth, draw fewer pixels, and more again once it is. If that isn't enough, drop the camera effects and then the glow. */
   private watchSpeed(ms: number) {
-    if (ms > 250 || this.picture.graphics === "best" || this.dolls.size < EVERYONE.length) return; // in the background, asked for the best, or still loading
+    if (ms > 250 || this.picture.graphics === "best") return; // in the background, or asked for the best
     const change = this.sharpness.frame(ms);
     if (change === "size") this.resize();
     else if (change && this.lens.fine) this.lens.fine = false;
@@ -359,6 +439,7 @@ export class World {
     const { time, moment } = this, home = moment.home ?? null, scene = home ? HOME : tableauAt(moment.line, time - this.lineBegan, this.interrupted);
     const cut = scene.place !== this.place || Boolean(home) !== this.atHome;
     if (cut) {
+      this.jumped = true;
       this.fade = this.place ? 1 : this.fade;
       this.held = this.atHome && !home ? 1.5 : 0;
       this.atHome = Boolean(home);
@@ -368,13 +449,6 @@ export class World {
     this.held = moment.line ? 0 : this.held - dt;
     this.fade = damp(this.fade, 0, cut || this.held > 0 ? 0 : 2.6, dt);
     if (home) this.goHome(home, dt, cut);
-
-    // One doll is made each frame until everybody is ready, so nothing stutters later.
-    const missing = EVERYONE.find(name => !this.dolls.has(name));
-    if (missing) {
-      this.doll(missing);
-      this.options.onPeople(this.dolls.size / EVERYONE.length);
-    }
 
     this.cast(scene, dt, cut);
     this.moveBetaal(scene, dt, cut);
@@ -571,14 +645,8 @@ export class World {
   }
 
   private dress(scene: Tableau, dt: number, cut: boolean) {
-    for (const name of Object.keys(PROPS) as Prop[]) {
+    for (const [name, thing] of this.things) {
       const at = scene.props[name];
-      let thing = this.things.get(name);
-      if (!thing) {
-        if (!at) continue;
-        this.things.set(name, (thing = { ...PROPS[name](this.surfaces), size: 0 }));
-        this.scene.add(thing.root);
-      }
       if (at) {
         if (thing.size < 0.02) thing.root.position.set(at[0], 0, at[1]);
         thing.root.position.x = damp(thing.root.position.x, at[0], 3, dt);

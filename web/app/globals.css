@@ -725,8 +725,53 @@ body {
   color: #c9c1b4;
   animation: appear 1.6s ease-out 0.3s backwards;
 }
+/* Both take the same room, so nothing jumps when it's ready. */
+.progress, .invite {
+  min-height: 7.5rem;
+}
+.progress {
+  width: min(24rem, 80vw);
+  padding-top: 0.75rem;
+  font-size: 1.25rem;
+}
+.progress p {
+  display: flex;
+  justify-content: space-between;
+}
+.progress output {
+  color: var(--flame);
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  position: relative;
+  height: 0.5rem;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: #3a2a1e;
+}
+.bar i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--ember), var(--flame));
+  transform-origin: 0 50%;
+  transition: transform 0.4s ease-out;
+}
+/* Only its position changes, so the browser can move it while the page itself is busy. */
+.bar b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(255 241 193 / 0.75), transparent);
+  will-change: transform;
+  animation: sweep 1.5s linear infinite;
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
 .invite {
-  min-height: 5.5rem;
+  padding-top: 0.25rem;
   font-size: 1.125rem;
   line-height: 1.4;
   text-wrap: balance;
@@ -734,14 +779,20 @@ body {
 .invite button {
   display: block;
   margin: 0 auto;
-  padding: 0.25rem 1rem;
-  font-size: 1.75rem;
-  color: var(--flame);
+  padding: 0.7rem 2rem;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  color: #000;
+  background: var(--flame);
+  border-radius: 0.25rem;
   cursor: pointer;
   animation: arrive 0.8s ease-out backwards;
 }
+.loading:hover .invite button {
+  background: var(--core);
+}
 .invite button + p {
-  margin-top: 0.35rem;
+  margin-top: 1rem;
   animation: arrive 0.8s ease-out 0.25s backwards;
 }
 .stage .loading .torches {
@@ -817,19 +868,34 @@ body {
 }
 .menu header p {
   max-width: 19.5em;
-  margin-top: 0.6rem;
+  margin-top: 1em;
   font-size: 1.125em;
-  line-height: 1.45;
+  line-height: 1.6;
   text-wrap: balance;
 }
 .menu nav {
-  margin: clamp(0.75rem, 3.5dvh, 2.25rem) 0 clamp(0.6rem, 2.5dvh, 1.5rem);
+  margin: clamp(1.25rem, 5.5dvh, 3.5rem) 0 clamp(1.25rem, 5dvh, 3rem);
+}
+/* The nights are a list, and the help is one row under it, so there is air round every line. */
+.entries {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2.75rem; /* room for the flame */
+}
+.entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) {
+  flex-basis: 100%;
+}
+.entries :is([data-item="chapters"], [data-item="settings"], [data-item="about"]) {
+  margin-top: clamp(0.4rem, 2dvh, 1.25rem);
+}
+.entries :is([data-item="chapters"], [data-item="settings"], [data-item="about"]) small {
+  display: none;
 }
 .entries button {
   position: relative;
   display: flex;
   align-items: baseline;
-  padding: 0.3rem 0;
+  padding: clamp(0.3rem, 1.1dvh, 0.7rem) 0;
   text-align: left;
   line-height: 1.25;
   cursor: pointer;
@@ -935,9 +1001,9 @@ body {
 .fine {
   --n: 8;
   max-width: 27em;
-  margin-top: 0.35rem;
+  margin-top: 1.1rem;
   font-size: 0.9375em;
-  line-height: 1.4;
+  line-height: 1.65;
   color: #ddd5c8;
   text-wrap: pretty;
 }
@@ -952,7 +1018,7 @@ body {
   padding: 0.35em 0;
 }
 .menu .signature {
-  margin-top: 0.25rem;
+  margin-top: 0.75rem;
 }
 .ending .signature {
   margin-bottom: 1rem;
@@ -1051,9 +1117,9 @@ body {
     padding-block: 0.75rem;
   }
   .menu header h1 { font-size: 2rem; }
-  .menu header p { margin-top: 0.25rem; font-size: 0.9375em; line-height: 1.35; }
-  .menu nav { margin: 0.4rem 0 0.25rem; }
-  .fine { margin-top: 0; font-size: 0.8125em; }
+  .menu header p { max-width: none; margin-top: 0.35rem; font-size: 0.9375em; line-height: 1.4; }
+  .menu nav { margin: 2.5dvh 0 2dvh; }
+  .fine { max-width: none; margin-top: 0.25rem; font-size: 0.8125em; line-height: 1.45; }
   .signature { font-size: 0.8125em; }
   .menu .signature { margin-top: 0; }
   .signature a { padding: 0.1em 0; }
@@ -1063,21 +1129,11 @@ body {
   .asking button { margin-top: 0.5rem; font-size: 1.25rem; }
 }
 @media (max-height: 600px), (max-aspect-ratio: 11/10) {
-  .entries {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 2.4rem; /* room for the flame */
-  }
-  .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) {
-    flex-basis: 100%;
-  }
+  .entries { column-gap: 2.4rem; }
   .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) span {
     font-size: 1.625em;
   }
   .entries span { font-size: 1.25em; }
-  .entries :is([data-item="chapters"], [data-item="settings"], [data-item="about"]) small {
-    display: none;
-  }
 }
 
 /* A phone held upright: he has the top of the screen, and the menu the bottom. */
@@ -1095,8 +1151,8 @@ body {
   }
   .stage[data-large="true"] :is(.menu, .asking) { font-size: 1.15rem; }
   .menu header h1 { font-size: 2em; }
-  .menu header p { max-width: none; margin-top: 0.2rem; font-size: 1em; line-height: 1.35; }
-  .menu nav { margin: 0.35rem 0 0; }
+  .menu header p { max-width: none; margin-top: 0.5rem; font-size: 1em; line-height: 1.5; }
+  .menu nav { margin: 0.75rem 0 0.5rem; }
   .stage[data-home] .settings {
     width: min(100%, 34rem);
     max-height: 82dvh;
@@ -1126,17 +1182,22 @@ body {
   .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) span { font-size: 1.4em; }
   .menu fieldset { font-size: 1em; }
   .menu .picks span { padding: 0.45rem 0; }
-  .fine, .menu .signature { margin-top: 0; font-size: 0.8125em; }
+  .fine, .menu .signature { margin-top: 0.4rem; font-size: 0.8125em; }
+  .fine { line-height: 1.5; }
 }
 
 @keyframes arrive {
   from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes throb {
+  from { opacity: 0; }
 }
 @keyframes appear {
   from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .menu > *, .entries li, .asking, .invite button, .invite button + p { animation-name: appear; }
+  .bar b { width: 100%; background: rgb(255 241 193 / 0.45); animation: throb 1.6s ease-in-out infinite alternate; }
   .entries :is(span, small), [data-marked="true"] small, .mark, [data-marked="true"] .mark { transition: opacity 0.2s; }
   .entries [data-marked="true"] span, .entries small { transform: none; }
 }

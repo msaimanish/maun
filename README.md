@@ -19,6 +19,22 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
   <br><sub>In the dark, she joins each head to the wrong body. Now, King: which one is her husband?</sub>
 </p>
 
+## What you can play
+
+<p align="center">
+  <img src="docs/images/home.jpg" width="800" alt="The home screen. Betaal hangs from a banyan in front of the word Maun carved in stone, beside a menu with Begin, Quick Play, The second night, Chapters, Settings and About.">
+</p>
+
+| Choice | What it is |
+|---|---|
+| **Begin** | The whole first night, in about five minutes, with your voice |
+| **Quick Play** | 90 seconds, with no microphone needed |
+| **The second night** | A harder three minutes, for anyone who wins the first |
+| **Chapters** | Go back to any part you've reached |
+| **Settings** | Volumes, subtitles, larger words, brightness, graphics and a calmer camera |
+
+Betaal speaks Hindi, English or Telugu. His lips follow the sound of his voice, and quiet, uneasy music plays underneath.
+
 ## The story
 
 | ![King Vikram walks through the forest with Betaal on his shoulder](docs/images/walk.jpg) | ![A goddess with four arms appears before a weeping woman](docs/images/goddess.jpg) |
@@ -29,7 +45,7 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
 | ![Betaal glares at the player over the King's shoulder](docs/images/caught.jpg) | ![The sun rises behind the King in the clearing](docs/images/dawn.jpg) |
 | **You spoke.** Fewer torches means a darker forest. Lose the last one and that part of the night starts again. | **Morning.** The final riddle has no answer. Only silence wins. |
 
-Everything you see is drawn by code in the browser. The bark, soil, clothes and jewellery are made in code. The people start from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models, and the floor is a muggu, drawn in rice flour.
+Everything you see is drawn by code in the browser. The bark, soil, clothes and jewellery are made in code. The people start from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models, and the floor is a muggu, drawn in rice flour. While it loads, the game times a few frames on your computer and picks a sharpness it can draw smoothly.
 
 ## How it hears you
 

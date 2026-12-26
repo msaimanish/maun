@@ -29,17 +29,17 @@ export class Lens extends Pass {
           float s = soft(z)*blur;
           if (s > .04) {
             vec3 sum = c; float all = 1.;
-            for (int i = 1; i < 19; i++) {
-              float r = sqrt(float(i)/18.), a = float(i)*2.39996 + grain*.12; vec2 q = vUv + vec2(cos(a),sin(a))*r*s*pixel*scale*.0052;
+            for (int i = 1; i < 13; i++) {
+              float r = sqrt(float(i)/12.), a = float(i)*2.39996 + grain*.12; vec2 q = vUv + vec2(cos(a),sin(a))*r*s*pixel*scale*.0052;
               float w = smoothstep(.0,.25, soft(-at(q).z)); vec3 t = texture2D(picture, q).rgb; sum += min(t, vec3(6.))*w; all += w; }
             c = sum/all;
           }
-          if (z < 26.) {
+          if (z < 26. && s < .7) {
             vec3 n = normalize(cross(dFdx(p), dFdy(p))); float dark = 0., wide = .3;
-            for (int i = 0; i < 12; i++) {
-              float r = (float(i)+.6)/12., a = float(i)*2.39996 + grain; vec3 d = at(vUv + vec2(cos(a)*pixel.x, sin(a)*pixel.y)*r*wide*scale*1.7/z) - p; float l = length(d)+1e-4;
+            for (int i = 0; i < 8; i++) {
+              float r = (float(i)+.6)/8., a = float(i)*2.39996 + grain; vec3 d = at(vUv + vec2(cos(a)*pixel.x, sin(a)*pixel.y)*r*wide*scale*1.7/z) - p; float l = length(d)+1e-4;
               dark += max(0., dot(d/l, n) - .14) * smoothstep(wide*1.8, wide*.3, l); }
-            c *= 1. - clamp(dark/12.*1.9, 0., .78) * smoothstep(26., 12., z);
+            c *= 1. - clamp(dark/8.*1.9, 0., .78) * smoothstep(26., 12., z) * smoothstep(.7, .4, s);
           }
           gl_FragColor = vec4(c, 1.); }`,
     }));
@@ -61,6 +61,14 @@ export class Lens extends Pass {
     uniforms.back.value.copy(camera.projectionMatrixInverse);
     renderer.setRenderTarget(this.renderToScreen ? null : write);
     this.quad.render(renderer);
+  }
+
+  /** Has the browser prepare every material before it is needed, without freezing the page meanwhile. */
+  async prepare(renderer: WebGLRenderer) {
+    renderer.setRenderTarget(this.shot); // a material is prepared for where it will be drawn
+    const done = renderer.compileAsync(this.scene, this.camera);
+    renderer.setRenderTarget(null);
+    await done;
   }
 
   /** Off for slow computers, which then only get the picture. */
