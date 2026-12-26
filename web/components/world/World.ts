@@ -10,7 +10,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Mouth } from "../../lib/lips";
 import { cueOf, isReaction, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
-import { BetaalDoll } from "./betaal";
+import { BetaalDoll, HOLD } from "./betaal";
 import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
 import { Embers, Flames } from "./fire";
 import { BRANCH, forest, sky, type Forest } from "./forest";
@@ -63,7 +63,7 @@ type Travelling = { from: Vector3; turn: Quaternion; progress: number; key: stri
 export class World {
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
+  private camera = new PerspectiveCamera(FOV, 1, 0.6, 200); // nothing closer is drawn, so a hanging root never fills the screen
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
@@ -372,6 +372,7 @@ export class World {
       }
       if (cut) doll.place();
       else if (was !== doll.target.here) this.puff(doll.root.position.x, doll.root.position.z, doll.size);
+      if (name === "king") doll.carries = scene.betaal.mode === "ride";
       doll.update(dt, this.time, Boolean(spot?.walks));
       const man = SUITORS.indexOf(name);
       if (man >= 0) {
@@ -390,9 +391,9 @@ export class World {
     let size = 0.9;
     if (how.mode === "ride") {
       king.body.updateWorldMatrix(true, false);
-      anchor.set(-0.05, 0.3, -0.19);
+      anchor.fromArray(HOLD.at);
       king.body.localToWorld(anchor);
-      king.body.getWorldQuaternion(facing).multiply(new Quaternion().setFromEuler(new Euler(0.14, 0.1, -0.16)));
+      king.body.getWorldQuaternion(facing).multiply(new Quaternion().setFromEuler(new Euler(HOLD.turn[0], HOLD.turn[1], HOLD.turn[2])));
     } else if (how.mode === "hang") {
       const swing = Math.sin(this.time * 1.1) * 0.07;
       anchor.copy(BRANCH);
@@ -561,7 +562,8 @@ export class World {
     if (shot.follow === "king") look.add(this.anchor.set(king.root.position.x, 0, king.root.position.z));
     if (shot.follow === "face") look.add(this.betaal.head.getWorldPosition(this.anchor));
     // In the clearing, his face is seen from the side away from the dolls, so none of them block it.
-    const side = this.place === "clearing" ? -1 : 1;
+    // Only a little, because the King's crown is on that side.
+    const side = this.place === "clearing" ? -0.4 : 1;
     const around = (shot.follow === "face" ? king.target.face + side * rad(shot.from ?? 0) : rad(shot.from ?? 0)) + (this.picture.calm ? 0 : Math.sin(this.time * 0.13) * 0.035 + this.betaal.gaze.x * 0.07);
     const up = rad(shot.up ?? 0), half = Math.tan(rad(FOV / 2)), aspect = size.x / size.y;
     // The words cover the bottom of the screen, so everything has to fit above them.

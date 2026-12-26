@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import { BufferAttribute, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import type { Mouth } from "../../lib/lips";
 import { belt, hem, skirt } from "./cloth";
 import { paint } from "./paint";
@@ -27,16 +27,24 @@ const eyeball = () => paint(256, 128, pen => {
 });
 
 const SHAPE = "ghost", MOVES: Move[] = ["open", "part", "round", "wide", "smile", "sad", "blink", "frown", "worry"];
+const ACROSS = v(1, 0, 0);
 export type Mode = "hang" | "ride" | "fly" | "stand";
 const reach = (at: Path[number], elbow: Path[number], fingers: Path[number], palm: Path[number], middle?: number): Reach => ({ at: v(...at), elbow: v(...elbow), fingers: v(...fingers), palm: v(...palm), middle });
 const ARMS: Record<Mode, Reach> = {
   hang: reach([0.3, 0.86, 0.22], [1, 0, -0.5], [0.1, 1, 0.25], [-0.3, 0, 1]),
-  ride: reach([0, -0.3, 0.74], [1, -0.5, 0.1], [-0.35, -0.75, 0.6], [-0.5, -0.1, -1], 0.13),
+  ride: reach([0, 0, 0.7], [0.5, 1, 0], [-0.4, -0.8, 0.3], [0, -0.2, -1]), // replaced by HOLD
   fly: reach([0.55, 0.7, 0.35], [1, 0, -0.4], [0.3, 1, 0.3], [-0.2, -0.3, 1]),
   stand: reach([0.24, -0.42, 0.66], [1, -0.4, -0.3], [-0.1, 0.45, 1], [-0.35, -0.6, 0.6]),
 };
 /** Thigh, shin and foot, in radians, and how far apart the legs are. */
 const LEGS: Record<Mode, [number, number, number, number]> = { hang: [0.02, 0.05, 0.5, 0.02], ride: [-1.2, 1.45, 0.4, 0.5], fly: [0.35, 0.6, 0.7, 0.08], stand: [-0.22, 0.42, -0.2, 0.06] };
+
+/** How he holds on to the King. Found by measuring where the two bodies touch, so that neither goes through the other. */
+export const HOLD = {
+  at: [0.051, 0.47, -0.235], turn: [0.036, 0, -0.05], spine: 0.457, chest: 0.252, neck: [-0.595, 0.22, -0.549],
+  L: { hand: [-0.241, -0.108, 0.816], elbow: [0.691, 0.707, 0.546], fingers: [0.4, -0.4, 0.22], palm: [0, -0.1, -1], leg: [-0.903, 1.345, 0.3, 0.151] },
+  R: { hand: [0.019, -0.062, 0.93], elbow: [1.303, 0.335, 0.551], fingers: [-0.052, -0.575, 0.475], palm: [0, -0.1, -1], leg: [-0.908, 1.286, 0.3, 0.66] },
+};
 
 /** Thin, ash-grey and always amused. His origin is at his feet, so he can hang from them. */
 export class BetaalDoll {
@@ -52,7 +60,8 @@ export class BetaalDoll {
   /** Set from the sound while he speaks. */
   readonly speech: Mouth = { open: 0, round: 0, wide: 0 };
   private arms: { L: Reach; R: Reach };
-  private legs = [...LEGS.hang];
+  private legs = { L: [...LEGS.hang], R: [...LEGS.hang] };
+  private lean = [0, 0, 0];
 
   constructor(s: Surfaces, people: People) {
     const person = (this.person = new Person(people, SHAPE)), { eye, ball, marks, tips, joints } = people.person(SHAPE), at = people.at(SHAPE);
@@ -139,7 +148,7 @@ export class BetaalDoll {
 
     // Thin hair stuck to the skull, and long wild locks.
     const black = new MeshStandardMaterial({ color: "#17120f", roughness: 0.6, map: s.hair.map, normalMap: s.hair.normalMap, side: 2 }), grown = people.hair(false);
-    const cap = people.cut(SHAPE, people.keep(whole, i => grown[i] > 0), {
+    const cap = people.cut(SHAPE, people.keep(whole, i => grown[i] > 0, true), {
       face: true, extra: { edge: i => (grown[i] / 255) * Math.min(1, Math.max(0, (0.075 - at[i * 3 + 2]) / 0.05)) }, push: (i, p, n) => p.addScaledVector(n, 0.0008 + (grown[i] / 255) * 0.005),
     });
     person.crown(new Mesh(cap, hem(black.clone(), "", "", "if (vEdge < .15 + .8 * fract(sin(floor(vMapUv.x * 900.) * 12.99) * 43758.5)) discard;")));
@@ -179,26 +188,39 @@ export class BetaalDoll {
     person.face("blink", Math.sin(time * 0.55) > 0.993 ? 1 : 0.06);
 
     const nod = (mode === "ride" ? 0.02 : mode === "hang" ? -0.2 : 0) + Math.sin(time * 1.1) * 0.05 + mouth.open * 0.05 + gaze.y * 0.3, look = Math.sin(time * 0.7) * 0.12 - gaze.x * 0.55, tilt = Math.sin(time * 0.9 + 1) * 0.12;
-    bones.neck.rotation.set(nod, look, tilt);
+    const riding = mode === "ride";
+    HOLD.neck.forEach((to, i) => { this.lean[i] = damp(this.lean[i], riding ? to : 0, 5, dt); });
+    // On the King's back he keeps his head beside the King's, not through it.
+    bones.neck.rotation.set(nod + this.lean[0], look * (riding ? 0.35 : 1) + this.lean[1], tilt * (riding ? 0.25 : 1) + this.lean[2]);
     for (const ball of this.balls) ball.rotation.set(gaze.y * 0.25, -gaze.x * 0.3 + Math.sin(Math.floor(time * 0.6) * 9.7) * 0.1, 0);
     // Upside down, his hair falls the other way.
     this.lift = damp(this.lift, mode === "hang" ? 2.85 : mode === "fly" ? 1.2 : 0, 4, dt);
     this.rag.morphTargetInfluences![0] = Math.min(1, this.lift / 2.85);
-    for (const { lock, seed, axis } of this.hair) lock.quaternion.setFromAxisAngle(axis, this.lift + Math.sin(time * 1.6 + seed) * 0.07);
+    for (const { lock, seed, axis } of this.hair) lock.quaternion.setFromAxisAngle(axis, this.lift + Math.sin(time * 1.6 + seed) * 0.07).premultiply(this.back);
+
+    this.sweep = damp(this.sweep, riding ? 0.12 : 0, 4, dt);
+    this.back.setFromAxisAngle(ACROSS, this.sweep);
 
     const breath = Math.sin(time * 1.3);
-    bones.spine.rotation.x = damp(bones.spine.rotation.x, mode === "stand" ? 0.2 : mode === "ride" ? 0.12 : 0, 5, dt);
-    bones.chest.rotation.x = damp(bones.chest.rotation.x, (mode === "stand" ? 0.22 : mode === "ride" ? 0.1 : -0.05) + breath * 0.012, 5, dt);
-    LEGS[mode].forEach((to, i) => { this.legs[i] = damp(this.legs[i], to, 6, dt); });
-    const [thigh, shin, foot, out] = this.legs, t = 1 - Math.exp(-5 * dt);
+    bones.spine.rotation.x = damp(bones.spine.rotation.x, mode === "stand" ? 0.2 : riding ? HOLD.spine : 0, 5, dt);
+    bones.chest.rotation.x = damp(bones.chest.rotation.x, (mode === "stand" ? 0.22 : riding ? HOLD.chest : -0.05) + breath * 0.012, 5, dt);
+    const t = 1 - Math.exp(-5 * dt);
     for (const side of ["L", "R"] as const) {
-      const way = side === "L" ? 1 : -1, sway = Math.sin(time * 1.4 + way) * (mode === "ride" ? 0.01 : 0.035), want = person.fit(ARMS[mode]), have = this.arms[side];
+      const way = side === "L" ? 1 : -1, sway = Math.sin(time * 1.4 + way) * (riding ? 0.004 : 0.035), have = this.arms[side], legs = this.legs[side], hold = HOLD[side];
+      const want = riding ? this.grasp(hold) : person.fit(ARMS[mode]);
+      (riding ? hold.leg : LEGS[mode]).forEach((to, i) => { legs[i] = damp(legs[i], to, 6, dt); });
+      const [thigh, shin, foot, out] = legs;
       person.leg(side, thigh + (mode === "fly" ? way * 0.2 : 0) + sway, shin, foot, out);
       for (const key of ["at", "elbow", "fingers", "palm"] as const) have[key].lerp(want[key], t);
-      person.reach(side, { ...have, at: this.to.copy(have.at).add(this.shake.set(sway, sway * 0.5, Math.sin(time * 1.1 + way * 2) * 0.03)) });
+      person.reach(side, { ...have, at: this.to.copy(have.at).add(this.shake.set(sway, sway * 0.5, riding ? 0 : Math.sin(time * 1.1 + way * 2) * 0.03)) });
     }
-    person.body.position.y = mode === "stand" ? -person.sink(thigh, shin) : 0;
+    person.body.position.y = mode === "stand" ? -person.sink(this.legs.L[0], this.legs.L[1]) : 0;
   }
+  private grasp({ hand, elbow, fingers, palm }: (typeof HOLD)["L"]): Reach {
+    return { at: v(hand[0], hand[1], hand[2]), elbow: v(elbow[0], elbow[1], elbow[2]), fingers: v(fingers[0], fingers[1], fingers[2]), palm: v(palm[0], palm[1], palm[2]) };
+  }
+  private sweep = 0;
+  private back = new Quaternion();
   private to = v(0, 0, 0);
   private shake = v(0, 0, 0);
 }

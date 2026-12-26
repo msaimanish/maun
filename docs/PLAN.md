@@ -293,6 +293,12 @@ Manish asked for a premium game and approved this list. Each piece is pushed whe
 - [x] 7. Replay any chapter, and an ending card to share.
 - [x] Retake the README's pictures with the new people.
 
+## Added on 26 December: graphics faults
+
+- [x] Crowns and turbans are measured from each head, so they never sink into it.
+- [x] Betaal rides the King piggyback. A search moved each limb until neither body went through the other.
+- [x] Fix hands, hairlines, collars, sashes, kneeling clothes and props, and check every line's picture.
+
 ## Added on 26 December: Telugu
 
 Manish asked for it. It works the way English does, and stays hidden until its clips are approved.

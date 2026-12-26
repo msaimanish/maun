@@ -1,8 +1,9 @@
 import {
-  ConeGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3, type BufferGeometry, type Texture,
+  BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, SphereGeometry, type SkinnedMesh, TorusGeometry, Vector2, Vector3, type BufferGeometry, type Texture,
 } from "three";
 import type { Doll as Name, Held, Pose } from "../../lib/staging";
-import { belt, hem, inside, once, sash, skirt, top, woven, type Top } from "./cloth";
+import { belt, beneath, folding, hem, inside, KNEEL, once, sash, skirt, top, woven, type Top } from "./cloth";
+import { crown, turban } from "./hats";
 import { LOOKS, SUITOR, type Look } from "./looks";
 import { clothTexture, eyeTexture, sheenTexture, type Cloth } from "./paint";
 import { skinColour, type Move, type People, type Shape } from "./people";
@@ -37,38 +38,8 @@ function roundHead(people: People, shape: Shape) {
   };
 }
 
-function crown(): Group {
-  const g = new Group(), ruby = new MeshPhysicalMaterial({ color: "#8f0a1c", roughness: 0.08, clearcoat: 1, emissive: "#2a0206" }), pearl = new MeshPhysicalMaterial({ color: "#efe6d4", roughness: 0.25, clearcoat: 0.8 });
-  const gold: BufferGeometry[] = [new CylinderGeometry(0.235, 0.225, 0.07, 40, 1, true).translate(0, 0.16, 0), turned([[0.2, 0], [0.215, 0.07], [0.165, 0.17], [0.09, 0.24], [0.075, 0.27], [0.05, 0.31], [0.001, 0.4]]).translate(0, 0.17, 0)];
-  for (const y of [0.128, 0.193]) gold.push(new TorusGeometry(0.234, 0.011, 8, 48).rotateX(Math.PI / 2).translate(0, y, 0));
-  const red: BufferGeometry[] = [], white: BufferGeometry[] = [];
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    (i % 3 ? white : red).push(new SphereGeometry(i % 3 ? 0.012 : 0.02, 12, 8).translate(Math.sin(a) * 0.237, 0.16, Math.cos(a) * 0.237));
-  }
-  for (let i = -4; i <= 4; i++) {
-    const a = i * 0.33, tall = 1 - Math.abs(i) * 0.11;
-    gold.push(new SphereGeometry(0.06, 14, 10).scale(0.7, 1.7 * tall, 0.16).rotateY(a).translate(Math.sin(a) * 0.222, 0.2 + 0.075 * tall, Math.cos(a) * 0.222));
-    if (!(i % 2)) red.push(new SphereGeometry(0.016, 12, 8).translate(Math.sin(a) * 0.235, 0.27, Math.cos(a) * 0.235));
-  }
-  g.add(mesh(joined(gold), GOLD), mesh(joined(red), ruby), mesh(joined(white), pearl));
-  return g;
-}
-
-/** One long cloth, wound round and round. */
-function turban(colour: string, s: Surfaces): Group {
-  const cloth = fabric(s, colour, { normalMap: bumps(s.weave, 18, 3) }), roll = dice(4);
-  const winds = Array.from({ length: 11 }, (_, i) => {
-    const t = i / 10, r = 0.222 * Math.cos(t * 1.15), y = 0.085 + t * 0.19, tilt = (i % 2 ? 0.2 : -0.17) + roll() * 0.08;
-    // A little more than once round, so the ends overlap.
-    const path = Array.from({ length: 28 }, (_, k) => {
-      const a = (k / 25) * Math.PI * 2 + i, sag = Math.sin(a * 3 + i) * 0.006;
-      return v(Math.sin(a) * (r + sag), y + Math.sin(a + i * 2) * tilt * 0.13, Math.cos(a) * (r + sag));
-    });
-    return limb(path, u => 0.036 + 0.007 * Math.sin(u * 25 + i), { sides: 8, rings: 34, gnarl: 0.12, tile: 0.2 });
-  });
-  return group(mesh(joined([...winds, new SphereGeometry(0.2, 24, 16).scale(1, 0.75, 1).translate(0, 0.13, 0)]), cloth));
-}
+/** How steeply a cloth crosses the chest, in radians. */
+const SLOPE = 1.12;
 
 type HandName = keyof typeof HANDS;
 type Angles = {
@@ -78,17 +49,24 @@ type Angles = {
 const hand = (at: Path[number], elbow: Path[number], fingers: Path[number], palm: Path[number], middle?: number): Reach => ({ at: v(...at), elbow: v(...elbow), fingers: v(...fingers), palm: v(...palm), middle });
 const HANDS = {
   down: hand([0.14, -0.95, 0.12], [0.35, 0, -1], [-0.06, -1, 0.16], [-1, 0, 0.15]),
-  palms: hand([0, -0.34, 0.55], [1, -0.55, 0], [-0.12, 1, 0.42], [-1, 0, 0], 0.034),
-  face: hand([0, 0.2, 0.5], [0.55, -1, 0.1], [-0.3, 1, -0.12], [-0.25, 0.05, -1], 0.062),
+  palms: hand([0, -0.32, 0.5], [1, -0.75, 0], [0, 1, 0.3], [-1, 0, 0]),
+  face: hand([0, 0.2, 0.5], [0.55, -1, 0.1], [0, 1, 0], [0, 0, -1]),
   high: hand([0.42, 0.82, 0.3], [1, 0, -0.35], [0.12, 1, 0.1], [-0.1, -0.1, 1]),
   give: hand([0, -0.4, 0.74], [0.3, -1, -0.2], [-0.12, 0.12, 1], [-0.25, 1, 0.1], 0.15),
   out: hand([-0.05, 0.02, 0.98], [0.3, -1, 0], [-0.1, 0.02, 1], [-0.3, -1, 0]),
   laid: hand([0.4, -0.9, 0.02], [1, 0, -0.4], [0.2, -1, 0.05], [-0.3, 0, 1]),
-  guard: hand([0.16, -0.78, 0.42], [0.5, -0.2, -1], [-0.1, -0.45, 1], [-1, -0.15, -0.1]),
-  over: hand([0.12, 0.62, 0.45], [1, 0.1, -0.2], [0.05, 0.75, -0.6], [-0.9, 0, 0.3]),
+  guard: hand([0.3, -0.74, 0.42], [0.5, -0.2, -1], [-0.1, -0.45, 1], [-1, -0.15, -0.1]),
+  over: hand([0.3, 0.62, 0.42], [1, 0.1, -0.2], [0.05, 0.75, -0.6], [-0.9, 0, 0.3]),
   chop: hand([-0.2, 0, 0.95], [0.8, -0.6, 0], [-0.1, 0.1, 1], [-1, 0, 0]),
+  // A club comes out of the fist beside the thumb: back over the shoulder, then down on a head.
+  lift: hand([0.34, 0.6, 0.3], [1, 0.1, -0.2], [0.05, 0.75, 0.6], [-1, 0, 0]),
+  blow: hand([-0.1, 0.4, 0.5], [0.9, -0.6, 0], [-0.1, -0.5, 0.85], [-1, 0, 0]),
+  hook: hand([0.36, -0.88, 0.17], [1, 0, -0.8], [-1, -0.12, 0.12], [-0.1, 0, -1]),
+  hip: hand([0.3, -0.72, 0.42], [1, -0.2, -0.8], [-0.1, -0.35, 1], [-1, -0.15, -0.1]),
   under: hand([0, -0.5, 0.52], [0.6, -1, -0.3], [-0.8, 0.05, 0.8], [-0.1, 1, 0.1], 0.1),
 };
+/** How straight and close together the fingers are. Hands that hold something keep their own shape. */
+const FLAT: Partial<Record<HandName, number>> = { palms: 1, face: 1, down: 0.45, give: 0.6, out: 0.6, high: 0.45, laid: 0.45 };
 const CALM = { lean: 0, sink: 0, kneel: 0, nod: 0, flat: 0, sad: 0, frown: 0, worry: 0, shut: 0, mouth: 0 };
 const POSES: Record<Pose, Angles> = {
   stand: { ...CALM, left: "down", right: "down" },
@@ -102,6 +80,8 @@ const POSES: Record<Pose, Angles> = {
   offer: { ...CALM, lean: 0.03, nod: 0.04, left: "give", right: "give", worry: 0.5 },
   kneel: { ...CALM, lean: 0.1, kneel: 1, nod: 0.26, left: "palms", right: "palms", sad: 0.6, worry: 0.8, shut: 0.35 },
 };
+/** Those who kneel or fall in the tales. Their skirts are folded before the story starts, so that it never stops to do it. */
+const FOLDS = new Set<Name>(["suraj", "chandan", "maya", "suitor1", "suitor2", "suitor3"]);
 const NUMBERS = Object.keys(CALM) as (keyof typeof CALM)[];
 const copyOf = (r: Reach): Reach => ({ at: r.at.clone(), elbow: r.elbow.clone(), fingers: r.fingers.clone(), palm: r.palm.clone() });
 
@@ -126,6 +106,10 @@ export class Doll {
   private eyes: Object3D[] = [];
   private spare: ReturnType<Person["spare"]> | null = null;
   private now = { ...CALM };
+  private skins: SkinnedMesh[] = [];
+  /** Shapes the skirt for kneeling and for lying down, each from 0 to 1. */
+  private fold!: (kneel: number, lie: number) => void;
+  private flat = { L: 0, R: 0 };
   private hands!: Record<HandName, Reach>;
   private have = { L: copyOf(HANDS.down), R: copyOf(HANDS.down) };
   private step = 0;
@@ -133,6 +117,8 @@ export class Doll {
   /** 0 is under the ground, 1 is standing on it. */
   presence = 0;
   target: { x: number; z: number; face: number; pose: Pose; here: boolean; holds?: Held } = { x: 0, z: 0, face: 0, pose: "stand", here: false };
+  /** Someone is on his back. */
+  carries = false;
   private seed = Math.random() * 10;
 
   constructor(readonly name: Name, private surfaces: Surfaces, private people: People) {
@@ -142,7 +128,7 @@ export class Doll {
     this.body = this.person.body;
     this.head = this.person.head;
     this.neck = this.person.neck;
-    this.hands = Object.fromEntries(Object.entries(HANDS).map(([key, reach]) => [key, this.person.fit(reach)])) as Record<HandName, Reach>;
+    this.hands = Object.fromEntries(Object.entries({ ...HANDS, ...this.pressed() }).map(([key, reach]) => [key, this.person.fit(reach)])) as Record<HandName, Reach>;
     this.dress(look);
     this.adorn(look);
     this.makeHead(look);
@@ -151,6 +137,21 @@ export class Doll {
     this.body.scale.setScalar(this.size);
     this.root.add(this.body);
     this.root.visible = this.head.visible = false;
+  }
+
+  /** Two hands that just touch: palm to palm, or over the face. How far apart the wrists are depends on the hand. */
+  private pressed(): Record<"palms" | "face", Reach> {
+    const { person, people } = this, { shape } = person, { deep, wide } = people.flat(shape, "L"), { marks } = people.person(shape), shoulder = person.joint("upperL"), neck = person.joint("neck");
+    const arm = shoulder.distanceTo(person.joint("lowerL")) + person.joint("lowerL").distanceTo(person.joint("handL"));
+    // The little fingers meet in front of the nose, and each hand slants back round a cheek and in over the brow, as the head bends.
+    const slant = 0.5, back = 0.1, lean = 0.22, across = v(1, 0, 0), nod = POSES.weep.nod, y = marks.nose[1] - 0.015, long = 0.06 * (arm / 0.475);
+    const palm = v(-Math.sin(slant), 0, -Math.cos(slant)), out = v(Math.cos(slant), 0, -Math.sin(slant)), fingers = v(0, 1, -back).addScaledVector(out, -lean).normalize(), thumb = out.clone().addScaledVector(fingers, -out.dot(fingers)).normalize();
+    const wrist = v(0.001, y, marks.nose[2] + 0.006).addScaledVector(palm, -deep).addScaledVector(thumb, wide - 0.007).addScaledVector(fingers, -long);
+    wrist.sub(neck).applyAxisAngle(across, nod).add(neck);
+    return {
+      palms: { ...HANDS.palms, middle: deep - 0.003 },
+      face: { at: wrist.sub(shoulder).divideScalar(arm), elbow: HANDS.face.elbow, fingers: fingers.applyAxisAngle(across, nod), palm: palm.applyAxisAngle(across, nod) },
+    };
   }
 
   private mine<M extends MeshStandardMaterial>(material: M): M {
@@ -162,32 +163,47 @@ export class Doll {
   private dress(look: Look) {
     const { person, people, surfaces: s } = this, { shape, cloth } = look, { joints } = people.person(shape), woman = FEMALE.includes(shape);
     const waist = joints.thighL[1] + (woman ? 0.115 : 0.1) * (shape === "child" ? 0.7 : 1), low = woman ? 0.03 : joints.shinL[1] * (shape === "child" ? 0.72 : 0.5);
-    const cut = look.top === "bare" ? null : { ...TOPS[look.top], bottom: look.top === "shirt" ? waist - 0.04 : waist + (joints.neck[1] - waist) * 0.43 };
+    const cut = look.top === "bare" ? null : { ...TOPS[look.top], bottom: look.top === "shirt" ? waist - 0.04 : waist + (joints.neck[1] - waist) * 0.36 } as Top;
     if (cut && shape === "child") Object.assign(cut, { neck: 0.075 });
-    const covered = cut && inside(people, shape, cut), at = people.at(shape);
+    if (cut && woman) cut.under = { wide: 0.15, slope: SLOPE };
+    const covered = cut && inside(people, shape, cut), at = people.at(shape), wide = woman ? 0.15 : look.sash ? 0.1 : 0;
+    // Skin under the cloth over the shoulder would poke through it as the arm moves.
+    const seen = (i: number) => !wide || at[i * 3] < 0 || at[i * 3 + 1] < joints.upperL[1] - 0.1 || beneath(at[i * 3], at[i * 3 + 1], joints.upperL[1], { wide, slope: SLOPE }) > -0.02;
 
     const skin = this.mine(new MeshStandardMaterial({ color: skinColour(look.skin), map: people.skins.body, roughness: 0.5, normalMap: bumps(s.skin, 9), normalScale: new Vector2(0.16, 0.16) }));
-    const bare = once(`skin ${shape} ${look.top}`, () => people.cut(shape, [
-      ...people.keep(people.index("torso"), i => at[i * 3 + 1] > waist - 0.05 && (!covered || covered(i) < 0.03)),
-      ...people.keep(people.index("arms"), i => !covered || covered(i) < 0.03),
+    const bare = once(`skin ${shape} ${look.top} ${wide}`, () => people.cut(shape, [
+      ...people.keep(people.keep(people.index("torso"), i => at[i * 3 + 1] > waist - 0.05 && (!covered || covered(i) < 0.03)), seen, true),
+      ...people.keep(people.keep(people.index("arms"), i => !covered || covered(i) < 0.03), seen, true),
       ...people.keep(people.index("legs"), i => at[i * 3 + 1] < low + 0.14),
-    ], { moves: ["gripL", "gripR"] }));
-    person.wear(bare, skin);
+    ], { still: true, moves: ["gripL", "gripR", "flatL", "flatR"] }));
+    this.skins.push(person.wear(bare, skin));
     if (look.many) {
       this.spare = person.spare(["collarL", "upperL", "lowerL", "handL", "collarR", "upperR", "lowerR", "handR"]);
-      person.wear(once(`arms ${shape}`, () => people.cut(shape, people.index("arms"), { moves: ["gripL", "gripR"] })), skin, this.spare.skeleton);
+      this.skins.push(person.wear(once(`arms ${shape}`, () => people.cut(shape, people.keep(people.index("arms"), i => !covered || covered(i) < 0.03), { still: true, moves: ["gripL", "gripR", "flatL", "flatR"] })), skin, this.spare.skeleton));
+      if (cut) person.wear(top(people, shape, cut, true), this.mine(woven(s, cloth.top, cloth.trim, { band: 0.014 })), this.spare.skeleton);
     }
 
     const { map, sheen } = dyed(cloth);
     const dye = this.mine(new MeshStandardMaterial({ map, roughnessMap: sheen, metalnessMap: sheen, roughness: 1, metalness: 1, normalMap: bumps(s.weave, 30), normalScale: new Vector2(0.25, 0.25), side: 2 }));
-    person.wear(skirt(people, shape, { kind: woman ? "sari" : "dhoti", top: waist, hem: low }), dye);
+    // The inside of the cloth is in its own shade.
+    dye.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(.4, .34, .32);"); };
+    const cutSkirt = { kind: woman ? "sari" : "dhoti", top: waist, hem: low } as const, worn = person.wear(skirt(people, shape, cutSkirt), dye);
+    this.fold = (...amounts) => {
+      if (!worn.geometry.morphAttributes.position) {
+        if (!amounts.some(Boolean)) return;
+        worn.geometry = folding(people, shape, cutSkirt);
+        worn.updateMorphTargets();
+      }
+      amounts.forEach((amount, i) => (worn.morphTargetInfluences![i] = amount));
+    };
+    if (FOLDS.has(this.name)) this.fold(1e-4, 0);
     person.attach("hips", mesh(belt(people, shape, waist - 0.015, woman || cloth.necklace ? 0.0065 : 0.009), woman || cloth.necklace ? GOLD : fabric(s, cloth.trim)));
     if (cut) person.wear(top(people, shape, cut), this.mine(woven(s, cloth.top, cloth.trim, { band: woman ? 0.014 : 0.02 })));
 
-    const over = woman ? { wide: 0.17, off: 0.012, folds: 0.004, slope: 0.95 } : { wide: 0.1, off: cut ? 0.02 : 0.009, folds: 0.004, slope: 0.98 };
+    const over = woman ? { wide: 0.15, off: 0.015, folds: 0.004, slope: SLOPE, low: waist - 0.012 } : { wide: 0.1, off: cut ? 0.02 : 0.014, folds: 0.004, slope: SLOPE, low: waist - 0.012 };
     const drape = woman ? cloth.drape : look.sash;
-    if (drape) person.wear(sash(people, shape, over), this.mine(woven(s, drape, cloth.trim, { band: 0.02, across: 8, metal: woman ? 0.7 : 0.25, over: 0.025 })));
-    if (cloth.thread) person.wear(sash(people, shape, { wide: 0.012, off: 0.004, slope: 0.86, from: -1.9, to: 4.4 }), new MeshStandardMaterial({ color: "#d8cdb0", roughness: 0.8, side: 2 }));
+    if (drape) person.wear(sash(people, shape, over), this.mine(woven(s, drape, cloth.trim, { band: 0.02, across: 8, metal: woman ? 0.7 : 0.25, over: woman ? 0.018 : 0.025 })));
+    if (cloth.thread) person.wear(sash(people, shape, { wide: 0.012, off: 0.004, slope: 1.05, low: waist - 0.012 }), new MeshStandardMaterial({ color: "#d8cdb0", roughness: 0.8, side: 2 }));
 
     // Where a head has been.
     const stump = () => mesh(new SphereGeometry(shape === "child" || woman ? 0.041 : 0.049, 24, 12).scale(1, 0.25, 1.05), new MeshStandardMaterial({ color: "#3a0605", roughness: 0.35 }));
@@ -211,11 +227,13 @@ export class Doll {
   private adorn(look: Look) {
     const { person, people } = this, { shape, cloth } = look, woman = FEMALE.includes(shape), { joints } = people.person(shape);
     if (cloth.necklace) {
-      const from = woman ? 0.02 : 0.016, beads = once(`beads ${shape}`, () => {
+      const from = woman ? 0.02 : 0.016, covered = woman ? 0.15 : look.sash ? 0.1 : 0, beads = once(`beads ${shape} ${covered}`, () => {
         const all: BufferGeometry[] = [], base = joints.neck[1] - 0.045;
+        // The cloth over the shoulder hides the beads under it.
+        const hidden = (x: number, y: number) => covered > 0 && beneath(x, y, joints.upperL[1], { wide: covered, slope: SLOPE }) < -0.004;
         for (const [low, count, size] of [[0.075, 31, 0.0042], [0.135, 43, 0.005], ...(woman ? [[0.215, 57, 0.0042]] : [])] as const) for (let i = 0; i < count; i++) {
           const t = (i / (count - 1)) * 2 - 1, x = t * (0.066 + low * 0.06), y = base - low * (1 - Math.abs(t) ** 2.2), hit = people.touch(shape, ["torso"], v(x, y, 0), v(0, 0, 1));
-          if (hit) all.push(new SphereGeometry(i === (count - 1) / 2 ? size * 2.2 : size, 7, 5).translate(hit.at.x, hit.at.y, hit.at.z + from));
+          if (hit && !hidden(x, y)) all.push(new SphereGeometry(i === (count - 1) / 2 ? size * 2.2 : size, 7, 5).translate(hit.at.x, hit.at.y, hit.at.z + from));
         }
         return joined(all);
       });
@@ -243,7 +261,7 @@ export class Doll {
     const { person, people, surfaces: s } = this, { shape } = look, woman = FEMALE.includes(shape), { eye, ball, marks } = people.person(shape), face = onFace(people, shape), round = roundHead(people, shape);
     const whole = people.index("head"), at = people.at(shape);
     const skin = this.mine(new MeshStandardMaterial({ color: skinColour(look.skin), map: people.skins[shape === "crone" || !AGED.includes(shape) ? (woman ? "woman" : "man") : "old"], roughness: 0.5, normalMap: bumps(s.skin, 7), normalScale: new Vector2(0.22, 0.22) }));
-    person.crown(new Mesh(once(`head ${shape}`, () => people.cut(shape, whole, { moves: MOVES, face: true })), skin), true, true);
+    person.crown(new Mesh(once(`head ${shape}`, () => people.cut(shape, whole, { moves: [...MOVES, "nod"], face: true })), skin), true, true);
     person.crown(new Mesh(once(`teeth ${shape}`, () => people.cut(shape, people.index("teeth"), { moves: MOVES, face: true, push: (_, p) => p.add(v(0, 0, -0.0028)) })), new MeshPhysicalMaterial({ color: "#cfc2a6", roughness: 0.3, clearcoat: 0.6 })), true);
     person.crown(new Mesh(once(`tongue ${shape}`, () => people.cut(shape, people.index("tongue"), { moves: MOVES, face: true })), new MeshStandardMaterial({ color: "#6e2620", roughness: 0.45 })), true);
     person.crown(new Mesh(once(`lashes ${shape}`, () => people.cut(shape, people.index("lashes"), { moves: MOVES, face: true })), new MeshStandardMaterial({ color: "#0a0605", roughness: 0.8, side: 2, transparent: true, opacity: woman ? 0.85 : 0.4 })), true);
@@ -263,10 +281,10 @@ export class Doll {
       const grown = people.hair(woman), strands = this.mine(new MeshStandardMaterial({ color: look.hair, map: s.hair.map, normalMap: s.hair.normalMap, normalScale: new Vector2(0.4, 0.4), roughness: 0.62, side: 2 }));
       const full = woman || look.style === "topknot" ? 0.01 : 0.012, edge = hem(strands.clone(), "", "", `
         float strand = floor(vMapUv.x * 520.), root = fract(sin(strand * 12.99 + floor(vMapUv.y * 9. + fract(strand * .37)) * 78.23) * 43758.5);
-        if (vEdge < .06 + root * .8) discard;`);
+        if (vEdge < .1 + root * .45) discard;`);
       this.mine(edge);
       const cap = once(`hair ${shape} ${full}`, () => {
-        const g = people.cut(shape, people.keep(whole, i => grown[i] > 0), {
+        const g = people.cut(shape, people.keep(whole, i => grown[i] > 0, true), {
           face: true, extra: { edge: i => grown[i] / 255 },
           push: (i, p, n) => {
             const t = grown[i] / 255, parting = woman ? Math.exp(-((p.x / 0.004) ** 2)) * (p.z > 0.0 ? 1 : 0) * 0.005 : 0;
@@ -287,12 +305,12 @@ export class Doll {
         person.crown(mesh(joined(Array.from({ length: 20 }, (_, i) => new SphereGeometry(0.0078, 8, 6).translate(Math.sin(i * 0.314) * 0.049, y + Math.cos(i * 0.314) * 0.049, z + 0.006 + (i % 2) * 0.005))), flowers));
       }
       if (look.style === "topknot") {
-        const y = marks.top[1], z = marks.top[2] - 0.03;
+        const y = marks.top[1] - 0.004, z = marks.top[2] - 0.03;
         person.crown(mesh(joined([new SphereGeometry(0.031, 22, 16).scale(1, 0.95, 1).translate(0, y + 0.03, z), new SphereGeometry(0.02, 16, 10).scale(1.1, 0.6, 1.1).translate(0, y + 0.004, z)]), strands));
         person.crown(mesh(new TorusGeometry(0.019, 0.0055, 8, 22).rotateX(Math.PI / 2).translate(0, y + 0.012, z), fabric(s, "#a01c10")));
       }
       if (look.style === "plait") {
-        const down = (t: number) => v(Math.sin(t * 5) * 0.008, middle - 0.03 - t * 0.46, back - 0.018 - Math.sin(Math.min(1, t * 1.7) * 2.6) * 0.045);
+        const down = (t: number) => v(Math.sin(t * 5) * 0.008, middle + 0.006 - t * 0.496, back - 0.004 - Math.sin(Math.min(1, t * 1.7) * 2.2) * 0.05);
         person.crown(mesh(joined([0, 1, 2].map(k => limb(Array.from({ length: 34 }, (_, i) => {
           const t = i / 33, a = t * 27 + (k * Math.PI * 2) / 3;
           return down(t).add(v(Math.sin(a) * 0.013, 0, Math.cos(a) * 0.008).multiplyScalar(1 - t * 0.55));
@@ -301,15 +319,8 @@ export class Doll {
       }
     }
 
-    // The crown and turban sit on the hairline.
-    const wear = (thing: Group, x: number, y: number, z: number, up: number) => {
-      thing.scale.set(x, y, z);
-      thing.position.set(0, eye[1] + up, 0.024);
-      thing.rotation.x = -0.12;
-      person.crown(thing, false, true);
-    };
-    if (look.crown) wear(crown(), 0.4, 0.42, 0.49, 0.002);
-    if (look.turban) wear(turban(look.turban, s), 0.4, 0.44, 0.48, 0.002);
+    if (look.crown) person.crown(crown(people, shape), false, true);
+    if (look.turban) person.crown(turban(people, shape, look.turban, s), false, true);
 
     if (look.tilak) {
       const red = new MeshStandardMaterial({ color: "#9c140c", roughness: 0.75 }), ash = new MeshStandardMaterial({ color: "#cfc5b2", roughness: 1, transparent: true, opacity: 0.75 });
@@ -337,7 +348,7 @@ export class Doll {
       const cheek = eye[1] - 0.016, g = once(`mask ${shape}`, () => people.cut(shape, people.keep(whole, i => at[i * 3 + 1] < cheek + 0.03 && at[i * 3 + 1] > marks.chin[1] - 0.09 && Math.abs(at[i * 3]) < 0.0735), {
         face: true, moves: ["open", "part", "round", "wide"],
         push: (i, p, n) => p.addScaledVector(n, 0.0065 + 0.002 * Math.sin(p.y * 130 + Math.abs(p.x) * 90)).add(v(0, 0, p.z > 0.09 ? 0.003 : 0)),
-        extra: { edge: (i, p) => cheek + Math.min(0.02, Math.abs(p.x) * 0.22) - p.y },
+        extra: { edge: (_, p) => Math.min(cheek + Math.min(0.02, Math.abs(p.x) * 0.22) - p.y, p.y - marks.chin[1] + 0.024 + 0.005 * Math.sin(p.x * 60) * Math.sin(p.z * 45)) },
       }));
       person.crown(new Mesh(g, woven(s, look.mask, "#3c1512", { across: 14, band: 0.006, metal: 0 })), true);
       return;
@@ -373,7 +384,7 @@ export class Doll {
     const { person, surfaces: s } = this;
     if (this.name.startsWith("bandit")) {
       const wood = new MeshStandardMaterial({ map: s.bark.map, normalMap: s.bark.normalMap, color: "#d8c0a8", roughness: 0.9 });
-      person.palm("R").add(mesh(limb(points([[0, 0, -0.14], [0.006, 0.006, 0.16], [0, 0, 0.5]]), t => 0.017 + 0.036 * t * t, { sides: 14, rings: 16, gnarl: 0.12, tile: 0.3 }), wood));
+      person.palm("R").add(mesh(limb(points([[0, 0, -0.14], [0.006, 0.006, 0.16], [0, 0, 0.5]]), t => 0.017 + 0.036 * t * t, { sides: 14, rings: 16, gnarl: 0.12, tile: 0.3 }).rotateY(Math.PI), wood));
       this.armed = "club";
     }
     if (this.name === "king") {
@@ -398,11 +409,11 @@ export class Doll {
       const things: Record<Held, Object3D> = {
         pot: group(mesh(turned([[0.001, 0], [0.065, 0.01], [0.105, 0.08], [0.055, 0.165], [0.072, 0.195]]), clay)),
         bones: group(mesh(sculpt(0.095, [1, 0.85, 1], [], 0, 0.04), red, 0, 0.08), mesh(new ConeGeometry(0.045, 0.1, 16), red, 0, 0.185)),
-        book: group(...Array.from({ length: 7 }, (_, i) => mesh(new CylinderGeometry(0.02, 0.02, 0.32, 4).rotateZ(Math.PI / 2).scale(1, 0.25, 2.4), paper, (i % 3) * 0.004, 0.02 + i * 0.011))),
+        book: group(...Array.from({ length: 7 }, (_, i) => mesh(new BoxGeometry(0.32, 0.0075, 0.075), paper, (i % 3) * 0.004, i * 0.0095 - 0.012))),
       };
       for (const [key, thing] of Object.entries(things) as [Held, Object3D][]) {
         const shoulder = person.joint("upperL");
-        thing.position.set(0, shoulder.y - 0.19, shoulder.z + 0.31);
+        thing.position.set(0, shoulder.y - 0.21, shoulder.z + 0.31);
         thing.visible = false;
         person.attach("chest", thing);
         this.held[key] = thing;
@@ -426,7 +437,9 @@ export class Doll {
   private wanted(side: Side): HandName {
     const { pose, holds } = this.target;
     if (holds && !(pose === "raise" && side === "R")) return "under";
-    if (this.armed && side === "R") return pose === "raise" ? "over" : pose === "strike" ? "chop" : pose === "fallen" ? "laid" : "guard";
+    if (this.armed === "club" && side === "R" && (pose === "raise" || pose === "strike")) return pose === "raise" ? "lift" : "blow";
+    if (this.armed && side === "R") return pose === "raise" ? "over" : pose === "strike" ? "chop" : pose === "fallen" ? "laid" : this.carries ? "hip" : "guard";
+    if (this.carries && side === "L" && (pose === "stand" || pose === "offer")) return "hook";
     return POSES[pose][side === "L" ? "left" : "right"];
   }
 
@@ -457,19 +470,22 @@ export class Doll {
     let sink = 0;
     for (const side of ["L", "R"] as const) {
       const way = side === "L" ? 1 : -1, forward = Math.sin(step) * way, lift = Math.max(0, Math.cos(step) * way), bend = now.sink * (1 - now.kneel);
-      const thigh = -forward * 0.42 * walk - lift * 0.2 * walk - bend * 1.05 - now.kneel * 0.12, shin = (lift * 0.75 + 0.1) * walk + bend * 1.95 + now.kneel * 1.68;
-      person.leg(side, thigh, shin, forward * 0.16 * walk - bend * 0.9 + now.kneel * 0.75, now.kneel * 0.08);
+      const thigh = -forward * 0.42 * walk - lift * 0.2 * walk - bend * 1.05 + now.kneel * KNEEL.thigh, shin = (lift * 0.75 + 0.1) * walk + bend * 1.95 + now.kneel * KNEEL.shin;
+      person.leg(side, thigh, shin, forward * 0.16 * walk - bend * 0.9 + now.kneel * KNEEL.foot, now.kneel * KNEEL.out);
       sink = side === "L" ? person.sink(thigh, shin) : Math.min(sink, person.sink(thigh, shin));
     }
+    this.fold(...([now.kneel, now.flat].map(n => (n < 1e-3 ? 0 : n)) as [number, number]));
     this.body.rotation.set(-now.flat * 1.52, 0, Math.sin(step) * 0.018 * walk);
     this.body.position.set(0, now.flat * 0.13 * this.size, now.flat * 0.8 * this.size);
     root.position.y = (this.presence - 1) * 2.4 * this.size - sink * this.size * (1 - now.flat);
 
-    const { bones } = person, bend = now.lean + breath * 0.006 + sob * 0.012;
+    const { bones } = person, bend = now.lean + (this.load = damp(this.load, this.carries ? 0.13 : 0, 4, dt)) + breath * 0.006 + sob * 0.012;
     bones.hips.rotation.y = Math.sin(step) * 0.07 * walk;
     bones.spine.rotation.set(bend * 0.6, -Math.sin(step) * 0.05 * walk, breath * 0.004);
     bones.chest.rotation.set(bend * 0.4 + breath * 0.008, -Math.sin(step) * 0.06 * walk, 0);
-    bones.neck.rotation.set(now.nod - now.flat * 0.05 + breath * 0.01 + sob * 0.02, 0, Math.sin(time * 0.5 + this.seed) * 0.025);
+    bones.neck.rotation.set(now.nod - now.flat * 0.05 + breath * 0.01 + sob * 0.02, 0, Math.sin(time * 0.5 + this.seed) * 0.025 + this.load * 1.1);
+
+    person.face("nod", bones.neck.rotation.x);
 
     for (const side of ["L", "R"] as const) {
       const name = this.wanted(side), want = this.hands[name], have = this.have[side], s = this.swing, t = 1 - Math.exp(-6 * dt);
@@ -477,7 +493,10 @@ export class Doll {
       s.at.z += Math.sin(step) * (side === "L" ? -0.26 : 0.26) * walk * (name === "down" ? 1 : 0.2);
       s.at.y += breath * 0.006 + sob * 0.01;
       person.reach(side, s);
-      person.grip(side, side === "R" && this.armed ? 1 : name === "down" ? 0.28 : 0.08);
+      const holding = side === "R" && this.armed !== null, touching = name === "palms" || name === "face";
+      person.grip(side, holding ? 1 : name === "down" ? 0.28 : touching ? 0 : 0.08);
+      this.flat[side] = damp(this.flat[side], holding ? 0 : FLAT[name] ?? 0, 6, dt);
+      for (const m of this.skins) m.morphTargetInfluences![m.morphTargetDictionary![`flat${side}`]] = this.flat[side];
       if (this.spare) {
         const lift = target.pose === "raise" ? 0.25 : 0;
         s.at.set(0.78, 0.36 + lift + breath * 0.02, 0.22);
@@ -507,6 +526,7 @@ export class Doll {
     for (const eye of this.eyes) eye.rotation.y = damp(eye.rotation.y, glance, 16, dt);
   }
   private shut = 0;
+  private load = 0;
 
   /** Lights up the one the player is pointing at, or the one speaking. */
   glow(amount: number) {

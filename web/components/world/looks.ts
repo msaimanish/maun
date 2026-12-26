@@ -40,7 +40,7 @@ export const LOOKS: Record<Name, Look> = {
   },
   meera: {
     shape: "woman", size: 1.04, skin: FAIR, top: "blouse", hair: BLACK, style: "bun", tilak: "dot", ring: true,
-    cloth: { skin: FAIR, skirt: "#b01f16", top: "#d07a14", drape: "#b01f16", trim: "#f0b030", mark: "#fff0b8", necklace: true },
+    cloth: { skin: FAIR, skirt: "#b01f16", top: "#2c4a1e", drape: "#b01f16", trim: "#f0b030", mark: "#fff0b8", necklace: true },
   },
   goddess: {
     shape: "woman", size: 1.42, skin: "#cf9038", top: "blouse", crown: true, many: true, hair: BLACK, style: "plait", tilak: "line", ring: true, iris: "#c98a1e",
@@ -62,7 +62,7 @@ export const LOOKS: Record<Name, Look> = {
   },
   mother: {
     shape: "crone", size: 0.92, skin: FAIR, top: "blouse", hair: "#a59e96", style: "bun", tilak: "dot", ring: true,
-    cloth: { skin: FAIR, skirt: "#45286f", top: "#c4561a", drape: "#45286f", trim: "#f0b030", mark: "#fff0b8", necklace: true },
+    cloth: { skin: FAIR, skirt: "#45286f", top: "#7c2440", drape: "#45286f", trim: "#f0b030", mark: "#fff0b8", necklace: true },
   },
   daughter: {
     shape: "woman", size: 1.13, skin: FAIR, top: "blouse", hair: BLACK, style: "plait", tilak: "dot", ring: true,
@@ -71,7 +71,7 @@ export const LOOKS: Record<Name, Look> = {
   child1: CHILD, child2: CHILD,
   tara: {
     shape: "woman", size: 1.05, skin: FAIR, top: "blouse", hair: BLACK, style: "bun", tilak: "dot", ring: true,
-    cloth: { skin: FAIR, skirt: "#94101a", top: "#b87d18", drape: "#94101a", trim: "#ffc93c", mark: "#ffe9a8", necklace: true },
+    cloth: { skin: FAIR, skirt: "#94101a", top: "#33245e", drape: "#94101a", trim: "#ffc93c", mark: "#ffe9a8", necklace: true },
   },
   husband: {
     shape: "strong", size: 1.01, skin: SKIN, top: "shirt", sash: "#b3202a", turban: "#a81f28", hair: BLACK, style: "short", moustache: "thick", tilak: "line",

@@ -22,6 +22,7 @@ export function WorldTest() {
     void Promise.all([import("../../components/world/World"), import("../../components/world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
       if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, mouth: () => voice.current?.mouth() ?? CLOSED, onMen() {} });
     }).catch(e => setProblem(String(e)));
+    void import("../../components/world/betaal").then(({ HOLD }) => Object.assign(window, { hold: HOLD })); // to adjust his grip from the console
     return () => {
       gone = true;
       world.current?.dispose();
