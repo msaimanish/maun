@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
-import { ruleFor, type Rule, type Scene } from "../lib/game";
+import { ruleFor, type Scene } from "../lib/game";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { AnswerBox, TemptingBox } from "./AnswerBox";
 import { Ending } from "./Ending";
@@ -17,12 +17,6 @@ import { Torches } from "./Torches";
 import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
 
-const INSTRUCTIONS: Record<Rule, string> = {
-  silent: "Stay silent",
-  speak: "Speak now",
-  touch: "Touch, don't speak",
-  none: "",
-};
 const DEVELOPING = process.env.NODE_ENV === "development";
 
 /** Null means today's plays are used up, or we couldn't ask. The game still runs, but he can't hear. */
@@ -321,19 +315,17 @@ export function Stage() {
   // Showing the whispered word would give the answer away.
   const secret = view.line !== null && view.line === cards?.target && cards.test === "whisper";
 
-  const instruction =
+  // Betaal gives the rules himself. This only says what the player couldn't know.
+  const notice =
     offline ? "You're offline. He'll go on when you're back."
     : thinking ? "He is weighing your answer"
-    : scene === "intro" ? "Listen. The silence begins with his first tale."
-    : scene === "quickIntro" || view.over ? ""
-    : scene === "finalRiddle" && mic !== "on" ? "Stay silent. He can't hear you, but he sees what you type."
-    : typing && rule === "speak" ? "" // the box says what to do
-    : mic !== "on" && (rule === "speak" || (quick && rule === "silent")) ? "Listen"
+    : view.over || quick ? ""
+    : scene === "finalRiddle" && mic !== "on" ? "He can't hear you, but he sees what you type."
     : rule === "silent" && mic !== "on" ? "Your microphone is off, so you're free to speak"
     : rule === "silent" && full ? "He has heard enough voices today, so you're free to speak"
-    : rule === "silent" && echoIn === scene ? "Stay silent, and put on headphones. He can hear himself."
-    : scene === "grief" && view.waiting ? "Touch the one whose grief is real. Don't speak."
-    : INSTRUCTIONS[rule];
+    : rule === "silent" && echoIn === scene ? "Put on headphones. He can hear himself."
+    : scene === "grief" && view.waiting ? "Touch the one whose grief is real."
+    : "";
 
   return (
     <main className="stage" data-torches={view.state.torches} data-flat={flat} data-large={large} data-words={shown}>
@@ -373,7 +365,7 @@ export function Stage() {
         />
       )}
       <p className="rule" role="status">
-        {view.reacting ? "" : instruction}
+        {view.reacting ? "" : notice}
       </p>
       <Torches lit={view.state.torches} stirred={stirred && !view.reacting} />
       {DEVELOPING && <p className="debug">Microphone {mic}. Heard: {hearing}</p>}
