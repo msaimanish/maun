@@ -43,8 +43,9 @@ export const isEnd = (scene: Scene) => ENDS.includes(scene);
 // Losing the last torch goes back to the start of the act. Scenes not listed restart at themselves.
 const ACT_START: Partial<Record<Scene, Scene>> = { grief: "suitors", suitorsDeeds: "suitors" };
 
-export function start(mode: Mode = "full"): State {
-  return { scene: ORDERS[mode][0], torches: MAX_TORCHES, finalTries: 0, restarted: false, mode };
+/** A night starts at its beginning, or at any of its own scenes. */
+export function start(mode: Mode = "full", from?: Scene): State {
+  return { scene: from && ORDERS[mode].includes(from) ? from : ORDERS[mode][0], torches: MAX_TORCHES, finalTries: 0, restarted: false, mode };
 }
 
 export function ruleFor(scene: Scene): Rule {

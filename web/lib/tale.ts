@@ -98,8 +98,8 @@ export class Tale {
   private laughs = 0;
   private wake = () => {};
 
-  constructor(private voice: Player, private onChange: (view: View) => void, mode: Mode = "full") {
-    this.view = { state: start(mode), ...FRESH };
+  constructor(private voice: Player, private onChange: (view: View) => void, mode: Mode = "full", from?: Scene) {
+    this.view = { state: start(mode, from), ...FRESH };
   }
 
   send(event: Event) {

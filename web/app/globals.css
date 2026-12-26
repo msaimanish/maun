@@ -222,7 +222,7 @@ body {
   align-items: stretch;
   gap: 0.75rem;
 }
-:is(.opening button, .done) {
+:is(.starts button, .done) {
   min-width: 11rem;
   padding: 0.75rem 2rem;
   font-size: 1.5rem;
@@ -231,24 +231,24 @@ body {
   border-radius: 0.25rem;
   cursor: pointer;
 }
-.opening button:disabled {
+.starts button:disabled {
   background: none;
   color: var(--flame);
   cursor: default;
 }
-:is(.opening button, .done):enabled:hover {
+:is(.starts button, .done):enabled:hover {
   background: var(--core);
 }
-.opening small {
+.starts small {
   display: block;
   font-size: 1rem;
 }
-.opening .other {
+.starts .other {
   color: var(--flame);
   background: rgb(0 0 0 / 0.5);
   box-shadow: inset 0 0 0 1px var(--flame);
 }
-.opening .other:enabled:hover {
+.starts .other:enabled:hover {
   color: #000;
 }
 .done:disabled {
@@ -398,6 +398,52 @@ body {
   font-size: 1.25rem;
   line-height: 1.5;
   text-wrap: balance;
+}
+
+/* The picture of what he learned, to keep or share. */
+.card {
+  width: min(30rem, 100%);
+  margin: 1.25rem auto 0;
+}
+.card img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 1px #4a4038, 0 1rem 2.5rem #000;
+}
+.card figcaption {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+}
+.home {
+  margin-bottom: 1rem;
+}
+.chapters {
+  display: grid;
+  gap: 0.5rem;
+}
+.chapters button {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
+  text-align: left;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: var(--flame);
+  box-shadow: inset 0 0 0 1px #4a4038;
+  cursor: pointer;
+}
+.chapters button small {
+  display: block;
+  color: #c9c1b4;
+}
+.chapters button:enabled:hover {
+  background: rgb(255 178 56 / 0.14);
+}
+.chapters button:disabled {
+  color: #8d857a;
+  cursor: default;
 }
 
 .report {
@@ -725,12 +771,12 @@ body {
     max-width: 30rem;
     margin: 0 auto;
   }
-  .stage[data-flat="false"] .opening button {
+  .stage[data-flat="false"] .starts button {
     min-width: 0;
     padding: 0.6rem 0.75rem;
     font-size: 1.375rem;
   }
-  .stage[data-flat="false"] .opening small {
+  .stage[data-flat="false"] .starts small {
     font-size: 0.875rem;
     line-height: 1.3;
   }

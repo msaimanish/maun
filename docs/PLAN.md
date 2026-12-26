@@ -290,7 +290,8 @@ Manish asked for a premium game and approved this list. Each piece is pushed whe
 - [ ] Manish does the blind listening test: `python studio/blind.py`.
 - [x] 6. The whole game in English.
 - [ ] Manish approves the English clips. Then set `ENGLISH_READY` to true.
-- [ ] 7. Replay any chapter, and an ending card to share.
+- [x] 7. Replay any chapter, and an ending card to share.
+- [x] Retake the README's pictures with the new people.
 
 ---
 

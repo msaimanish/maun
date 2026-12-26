@@ -177,6 +177,11 @@ create table choices (id bigserial primary key, play_id uuid not null references
 
 Betaal speaks Hindi or English, chosen on the first screen. `web/story/english.json` holds the English words and tags for every line in `story.json`. The scenes, timing and staging are shared. English clips are `en_<line>.mp3`, and players' choices are saved with the same mark, so the two languages never mix in the report. English stays hidden (`ENGLISH_READY` in `web/lib/story.ts`) until Manish has approved every clip. Players may answer in any language.
 
+## Chapters and the ending card
+
+- **Chapters.** Anyone who has reached a chapter can start from it. What they've reached is kept in their browser and never sent. Choices made in a replay aren't saved, because someone who has heard the clips before would spoil the results.
+- **Ending card.** When Betaal has learned at least one belief, the ending offers a picture with the last three, and his reply if he made one. The browser draws it, so nothing leaves the device unless the player shares it.
+
 ## Not in scope
 
 User accounts, multiplayer, more tales after the second night, voice cloning, languages other than Hindi and English, adaptive difficulty, and an app store version.

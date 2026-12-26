@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
+import { progress } from "../lib/chapters";
 import { ruleFor, type Mode, type Scene } from "../lib/game";
+import { keepsake } from "../lib/keepsake";
 import { hasMusic } from "../lib/music";
 import { named, type Language } from "../lib/story";
 import { CLOSED } from "../lib/lips";
@@ -82,26 +84,31 @@ export function Stage() {
   const [offline, setOffline] = useState(false);
   const [flat, setFlat] = useState(false); // this browser can't draw the 3D world
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
+  const [beliefs, setBeliefs] = useState<string[]>([]); // what he has learned, for the ending card
   const game = useRef<Game | null>(null);
   const choosing = useRef(false); // the settings are open
   const remembered = useRef<Answer | null>(null); // the last belief they gave, which he brings up on the second night
   const [language, setLanguage] = useState<Language>("hi"); // what he speaks in this game
   const { voices, forest, music, words: shown, large, language: wanted } = useSettings();
 
-  async function begin(mode: Mode, language: Language = wanted) {
+  /** Starts a night, or a chapter of one. */
+  async function begin(mode: Mode, language: Language = wanted, from?: Scene) {
     if (game.current) return;
     setLanguage(language);
+    if (mode !== "second" || from) setBeliefs([]); // the second night adds to what he learned on the first
     const voice = new Voice(language); // before any waiting, because phones only allow sound during the tap
     voice.setVolume(voices, forest, music);
     const play = startPlay(mode);
     let saved = 0;
     const tale = new Tale(voice, now => {
       setView(now);
+      progress.reach(now.state.scene);
+      if (from) return; // someone who has heard the clips before would spoil the results
       for (; saved < now.choices.length; saved++) {
         const choice = now.choices[saved];
         void play.then(id => saveChoice(id, named(choice, language)));
       }
-    }, mode);
+    }, mode, from);
     const mine: Game = { tale, voice };
     game.current = mine;
     const current = () => game.current === mine;
@@ -123,8 +130,10 @@ export function Stage() {
       // With no words in the sound, keep listening rather than call it a weak answer. Typing "hmm" is an answer, though.
       if (!answer || (typeof said !== "string" && !answer.ok && !answer.english)) return setHearing("no answer in that");
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
+      const { belief } = answer;
+      if (belief && riddle !== "defence") setBeliefs(was => [...was, belief]);
       if (riddle === "heads" || riddle === "quickHeads") first = answer;
-      if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first, answer, language));
+      if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first ?? remembered.current, answer, language));
       if (riddle === "promise") tale.expect(findAttack(id, remembered.current, answer, language));
       else if (riddle !== "defence" && answer.belief) remembered.current = answer;
       tale.answered(from, answer.ok);
@@ -235,6 +244,15 @@ export function Stage() {
     old?.mic?.close();
   }
 
+  function home() {
+    end();
+    setView(null);
+    setThinking(false);
+    setAnswering(false);
+    setTypedScene(null);
+    setMic("unasked");
+  }
+
   /** From Quick Play into the full tale, or from the first night into the second. */
   function goOn(mode: Mode) {
     end();
@@ -316,7 +334,7 @@ export function Stage() {
       <main className="stage" data-torches={3} data-flat={flat} data-large={large}>
         {theatre}
         {options}
-        <Opening onBegin={begin} asking={mic === "asking"} onSkipMic={() => game.current?.skipMic?.()} />
+        <Opening onBegin={mode => void begin(mode)} onChapter={({ mode, from }) => void begin(mode, wanted, from)} asking={mic === "asking"} onSkipMic={() => game.current?.skipMic?.()} />
         {flat && <Torches lit={3} />}
       </main>
     );
@@ -328,6 +346,7 @@ export function Stage() {
   const quick = view.state.mode === "quick";
   const typing = view.waiting && (mic !== "on" || typedScene === scene);
   const { cards } = view;
+  const keep = view.over ? keepsake(scene, beliefs, view.attack?.en ?? null) : null;
   // Showing the whispered word would give the answer away.
   const secret = view.line !== null && view.line === cards?.target && cards.test === "whisper";
 
@@ -349,8 +368,8 @@ export function Stage() {
       {options}
       <div className="words">
         {view.over && (quick
-          ? <QuickEnding words={words} own={view.attack !== null} language={language} onFull={() => goOn("full")} />
-          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
+          ? <QuickEnding words={words} own={view.attack !== null} language={language} keep={keep} onFull={() => goOn("full")} />
+          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} keep={keep} onHome={home} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
             {language === "hi" && <p className="hindi" lang="hi">{words.hi}</p>}

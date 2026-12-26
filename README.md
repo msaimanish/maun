@@ -47,6 +47,7 @@ flowchart LR
 - **It gives you the benefit of the doubt.** When it isn't sure, you stayed silent. It filters out coughs, laughs and his own voice from your speakers, and a slow network never costs you a torch.
 - **It doesn't wait for you to finish.** It checks after 0.6 seconds of speech and again at 1.5, so he can interrupt you.
 - **He uses your answers against you.** Prism compares your two answers and the beliefs behind them. Sarvam 105B writes four replies, Prism checks each one is fair, and the best is performed while you walk. If your answers don't clash, he questions one of them instead of accusing you.
+- **He shows you what he learned.** The ending has a card with the beliefs he found in your answers. Your browser draws it, and you choose whether to share it.
 - **Your voice isn't stored.** Only clips with a voice in them are sent to Sarvam. The game saves which word or figure you touched, and nothing about who you are.
 
 ## How it measures the voice
@@ -57,6 +58,8 @@ Two scenes are also listening tests. Players answer by touch, so a speech recogn
 |---|---|---|
 | Whisper | Touch the word he whispered, from six | 1 in 6 |
 | Grief | Touch the man whose grief is real, from three | 1 in 3 |
+
+The second night, for anyone who wins, makes the whisper test harder: all six words rhyme.
 
 Voices, feelings and positions are dealt again every game, so no voice is tied to a feeling. A private report page shows the counts with a 95% range, because "21 of 30" means little without one.
 

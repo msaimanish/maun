@@ -1,5 +1,7 @@
 import { lineById, wordOf, type Language } from "../lib/story";
 import type { Choice } from "../lib/tale";
+import type { Keepsake } from "../lib/keepsake";
+import { Card } from "./Card";
 import { GRIEF_PLACES } from "./Grief";
 
 const FEELINGS: Record<string, string> = { happy: "glad", angry: "angry" };
@@ -15,10 +17,10 @@ function result({ test, shown, target, picked }: Choice, language: Language): st
   return `The real grief was ${place(target)}. The man you touched, ${place(picked)}, was ${FEELINGS[picked.split("_")[2]]}.`;
 }
 
-type Props = { title: string; choices: Choice[]; language: Language; onSecondNight?: () => void };
+type Props = { title: string; choices: Choice[]; language: Language; keep: Keepsake | null; onSecondNight?: () => void; onHome: () => void };
 
 /** How the first or second night ended. A player who wins the first can carry him again. */
-export function Ending({ title, choices, language, onSecondNight }: Props) {
+export function Ending({ title, choices, language, keep, onSecondNight, onHome }: Props) {
   return (
     <div className="ending">
       <h1>{title}</h1>
@@ -28,12 +30,14 @@ export function Ending({ title, choices, language, onSecondNight }: Props) {
           <ul>{choices.map(c => <li key={c.test}>{result(c, language)}</li>)}</ul>
         </>
       )}
+      {keep && <Card keep={keep} />}
       {onSecondNight && (
         <>
           <p className="premise">He has one more tale, a harder whisper, and a long memory.</p>
           <button type="button" className="done" onClick={onSecondNight}>Carry him a second night</button>
         </>
       )}
+      <p className="home"><button type="button" className="again" onClick={onHome}>Back to the first screen</button></p>
     </div>
   );
 }
