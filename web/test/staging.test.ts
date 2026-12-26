@@ -61,3 +61,9 @@ test("nobody stands inside anybody else", () => {
     }));
   }
 });
+test("the title shows the King meeting him, and the first line begins from there", () => {
+  const title = tableauAt(null, 0), first = tableauAt("i1", 0);
+  expect(title.betaal).toEqual({ mode: "hang" });
+  expect(title.cast.king).toBeDefined();
+  expect(first).toMatchObject({ place: title.place, betaal: title.betaal, cast: { king: title.cast.king } });
+});

@@ -240,9 +240,9 @@ export function forest(surfaces: Surfaces): Forest {
 export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
   return new Mesh(new SphereGeometry(90, 40, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() } },
+    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() }, rim: { value: 0.996 } },
     vertexShader: `varying vec3 vWay; void main(){ vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-    fragmentShader: `uniform float dawn, time; uniform vec3 moon; varying vec3 vWay;
+    fragmentShader: `uniform float dawn, time, rim; uniform vec3 moon; varying vec3 vWay;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float a=hash(vec3(i,1.)), b=hash(vec3(i+vec2(1,0),1.)), c=hash(vec3(i+vec2(0,1),1.)), d=hash(vec3(i+vec2(1,1),1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
       void main(){
@@ -252,16 +252,16 @@ export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
         vec3 cell = floor(d*170.); float s = hash(cell);
         float star = step(.9978, s) * (1.-smoothstep(.12,.5,length(fract(d*170.)-.5))) * (.5+.5*sin(time*2.+s*900.));
         night += star * vec3(.75,.85,1.) * smoothstep(.04,.3,h);
-        float m = dot(d, moon), disc = smoothstep(.9958,.9962,m);
-        vec2 face = (d.xy-moon.xy)*30.+7.; float seas = noise(face)*.5 + noise(face*2.3)*.26 + noise(face*6.1)*.15 + noise(face*14.)*.09;
-        float edge = clamp((1.-m)/(1.-.9959), 0., 1.); // it darkens towards its rim, because it's a ball
-        vec3 lune = vec3(.95,.68,.38) * (1.-.62*smoothstep(.4,.66,seas)) * (.45+.55*sqrt(1.-edge*.96));
-        night += vec3(.12,.15,.14)*pow(max(m,0.),50.) + vec3(.2,.14,.07)*pow(max(m,0.),420.);
+        float m = dot(d, moon), small = .004/(1.-rim), disc = smoothstep(rim-.0002,rim+.0002,m);
+        vec2 face = (d.xy-moon.xy)*30.*sqrt(small)+7.; float seas = noise(face)*.5 + noise(face*2.3)*.26 + noise(face*6.1)*.15 + noise(face*14.)*.09; seas += (noise(face*31.)-.5)*.1*(1.-min(1.,small));
+        float edge = clamp((1.-m)/(1.-rim+.0001), 0., 1.); // it darkens towards its rim, because it's a ball
+        vec3 lune = mix(vec3(1.08,.76,.43), vec3(.95,.68,.38), min(1.,small)) * (1.-.62*smoothstep(.4,.66,seas)) * (.45+.55*sqrt(1.-edge*.96));
+        night += vec3(.12,.15,.14)*pow(max(m,0.),50.*small) + vec3(.2,.14,.07)*pow(max(m,0.),420.*small);
         night = mix(night, lune, disc);
         vec2 drift = d.xy*vec2(5.,17.)+vec2(time*.012,0.);
         float puff = noise(drift)*.5 + noise(drift*2.1+4.)*.27 + noise(drift*4.3+9.)*.15 + noise(drift*9.1)*.08;
         float cloud = smoothstep(.46,.74, puff) * smoothstep(.36,.08,abs(d.y-.17));
-        night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.34,.25,.15)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*.8);
+        night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.34,.25,.15)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*mix(.8,.8*small,disc));
         // Far trees along the horizon, so the forest never seems to end.
         float way = atan(d.x, d.z), tops = .012 + .036*noise(vec2(way*9.,2.)) + .026*noise(vec2(way*31.,5.)) + .012*noise(vec2(way*110.,8.));
         float wood = smoothstep(tops+.006, tops-.006, d.y); night = mix(night, vec3(.006,.017,.022) + vec3(.012,.026,.03)*smoothstep(.09,-.02,d.y), wood);

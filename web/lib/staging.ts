@@ -65,10 +65,12 @@ const suitors = (z: number, pose: Pose): Partial<Record<Doll, Spot>> => ({
   suitor1: { at: [-1.7, z], pose }, suitor2: { at: [0, z], pose }, suitor3: { at: [1.7, z], pose },
 });
 
-/** The title screen: he hangs in his tree, waiting. */
+/** The King has found him, face to upside-down face. */
+const MEETING: Spot = { at: [TREE[0] + 0.62, -0.3], face: 88 };
+/** The title screen: he hangs in his tree, against the moon. */
 export const OPENING: Tableau = {
-  ...START, place: "tree", cast: {}, betaal: { mode: "hang" },
-  shot: { look: [TREE[0] + 0.9, 2.6, 0], from: 8, up: -3, wide: 2.6, tall: 4.6 },
+  ...START, place: "tree", cast: { king: MEETING }, betaal: { mode: "hang" },
+  shot: { look: [TREE[0] + 1.2, 2.05, -0.3], from: 4, up: -5, wide: 2.1, tall: 2.9 },
 };
 
 /** Lines that follow on from each other. A line starts where the one before it ended. */
@@ -89,7 +91,7 @@ export const CHAINS: string[][] = [
 
 const SCRIPT: Record<string, Change[]> = {
   // He is taken down from his tree.
-  i1: [{ place: "tree", cast: { king: null }, betaal: { mode: "hang" }, shot: { look: [TREE[0] + 1.6, 2.05, -0.4], from: 6, up: -4, wide: 0.9, tall: 1.5 } }],
+  i1: [{ place: "tree", cast: { king: MEETING }, betaal: { mode: "hang" }, shot: { look: [TREE[0] + 1.6, 2.05, -0.4], from: 6, up: -4, wide: 0.9, tall: 1.5 } }],
   i2: [
     { cast: { king: { at: [TREE[0] + 1.6, 0.5], face: 180 } }, shot: { look: [TREE[0] + 1.2, 1.9, 0], from: 24, up: 0, wide: 1.9, tall: 3.8 } },
     { t: 2.2, betaal: RIDE },

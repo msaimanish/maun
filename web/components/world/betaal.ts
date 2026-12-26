@@ -149,14 +149,17 @@ export class BetaalDoll {
     this.root.add(this.head);
   }
 
+  /** Where the player is pointing, from -1 to 1. He watches it. */
+  readonly gaze = new Vector2();
+
   update(dt: number, time: number, mode: "hang" | "ride" | "fly" | "stand", talking: boolean) {
     const word = talking ? Math.max(0, Math.sin(time * 13) * 0.6 + Math.sin(time * 7.3) * 0.5 + 0.15) : 0;
     this.open = damp(this.open, word, 18, dt);
     this.jaw.scale.set(1 + this.open * 0.06, 0.5 + this.open * 1.3, 1);
     this.lip.position.y = -0.137 - this.open * 0.04;
     this.head.rotation.set(
-      (mode === "ride" ? 0.02 : mode === "hang" ? -0.2 : 0) + Math.sin(time * 1.1) * 0.05 + this.open * 0.06,
-      Math.sin(time * 0.7) * 0.12, Math.sin(time * 0.9 + 1) * 0.12,
+      (mode === "ride" ? 0.02 : mode === "hang" ? -0.2 : 0) + Math.sin(time * 1.1) * 0.05 + this.open * 0.06 + this.gaze.y * 0.3,
+      Math.sin(time * 0.7) * 0.12 - this.gaze.x * 0.55, Math.sin(time * 0.9 + 1) * 0.12,
     );
     // Upside down, his hair falls the other way.
     this.lift = damp(this.lift, mode === "hang" ? 2.85 : mode === "fly" ? 1.2 : 0, 4, dt);

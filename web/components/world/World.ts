@@ -42,7 +42,9 @@ const TORCHES: Record<Place, [x: number, z: number][]> = {
   tree: [[TREE[0] - 3.1, -1.5], [TREE[0] + 3, -1.6], [TREE[0] + 4.1, 0.3]],
   path: [[-1.7, -1.9], [0.2, -2.3], [2.1, -1.9]], // these keep up with the King
 };
-const MOON: Record<Place, [number, number, number]> = { tree: [-0.075, 0.09, -1], path: [0.1, 0.24, -1], clearing: [0.24, 0.27, -1] };
+const MOON: Record<Place, [number, number, number]> = { tree: [-0.045, 0.045, -1], path: [0.1, 0.24, -1], clearing: [0.24, 0.27, -1] };
+/** How wide the moon is, as the cosine of half its angle. It is huge behind his tree. */
+const RIM: Record<Place, number> = { tree: 0.984, path: 0.996, clearing: 0.996 };
 const FIRES: [x: number, z: number][] = [[-11, -14], [10.5, -16], [21, -11], [31, -13], [47, -12], [-6, 21]];
 const LAMPS = 18, FOV = 32, rad = MathUtils.degToRad;
 const NIGHT = new Color("#0a1c24"), MORNING = new Color("#c9764a");
@@ -201,6 +203,7 @@ export class World {
     halo.position.set(9, 11, -58);
     this.scene.add(halo);
 
+    window.addEventListener("pointermove", this.follow);
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
     this.adjust(options.picture);
@@ -229,6 +232,7 @@ export class World {
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    window.removeEventListener("pointermove", this.follow);
     this.watcher.disconnect();
     this.scene.traverse(o => {
       if (!(o instanceof Mesh)) return;
@@ -256,6 +260,11 @@ export class World {
     maker.dispose();
     return made;
   }
+
+  private pointer = new Vector2();
+  private follow = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") this.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+  };
 
   private lamp(i: number): [x: number, z: number] {
     const a = ((i + 0.5) / LAMPS) * Math.PI * 2;
@@ -392,6 +401,9 @@ export class World {
     root.position.lerp(anchor, cut ? 1 : part);
     root.quaternion.slerp(facing, cut ? 1 : part);
     root.scale.setScalar(damp(root.scale.x, size, cut ? 999 : 5, dt));
+    // On the title screen he watches the player's pointer.
+    const watching = this.moment.line === null && !this.picture.calm;
+    betaal.gaze.set(damp(betaal.gaze.x, watching ? this.pointer.x : 0, 3, dt), damp(betaal.gaze.y, watching ? this.pointer.y : 0, 3, dt));
     const talks = this.moment.speaking && cueOf(this.moment.line ?? "") !== "grief";
     betaal.update(dt, this.time, how.mode, talks);
     betaal.eyes.color.setRGB(1.9, 0.95, 0.2).multiplyScalar(0.85 + 0.15 * Math.sin(this.time * 3) + (this.moment.stirred ? 1 : 0));
@@ -459,6 +471,8 @@ export class World {
     this.mist.forEach((m, i) => { m.position.x += Math.sin(this.time * 0.07 + i) * dt * 0.22; });
   }
 
+  private backlight = 1.7;
+
   private shine(scene: Tableau, dt: number, cut: boolean) {
     const { time, moment } = this, king = this.doll("king").root.position;
     this.light = damp(this.light, scene.light, 3, dt);
@@ -506,11 +520,15 @@ export class World {
     this.moon.position.set(this.look.x + 5, 9.5, this.look.z - 9);
     this.moon.target.position.set(this.look.x, 0.6, this.look.z);
     this.moon.color.set("#86b4cc").lerp(new Color("#ffb070"), this.dawn);
-    this.moon.intensity = 1.7 + this.dawn * 3;
+    this.backlight = damp(this.backlight, moment.line === null ? 5 : 1.7, cut ? 999 : 2, dt);
+    this.moon.intensity = this.backlight + this.dawn * 3;
     this.hemi.intensity = 0.55 + this.dawn * 1.3;
     this.hemi.color.set("#3e6878").lerp(new Color("#ffc59a"), this.dawn);
     this.sky.position.set(this.eye.x, 0, this.eye.z);
-    if (cut) this.sky.material.uniforms.moon.value.set(...MOON[scene.place]).normalize();
+    if (cut) {
+      this.sky.material.uniforms.moon.value.set(...MOON[scene.place]).normalize();
+      this.sky.material.uniforms.rim.value = RIM[scene.place];
+    }
     this.sky.material.uniforms.dawn.value = this.dawn;
     this.sky.material.uniforms.time.value = time;
     const fog = this.scene.fog as FogExp2;
@@ -531,12 +549,12 @@ export class World {
     if (shot.follow === "face") look.add(this.betaal.head.getWorldPosition(this.anchor));
     // In the clearing, his face is seen from the side away from the dolls, so none of them block it.
     const side = this.place === "clearing" ? -1 : 1;
-    const around = (shot.follow === "face" ? king.target.face + side * rad(shot.from ?? 0) : rad(shot.from ?? 0)) + (this.picture.calm ? 0 : Math.sin(this.time * 0.13) * 0.035);
+    const around = (shot.follow === "face" ? king.target.face + side * rad(shot.from ?? 0) : rad(shot.from ?? 0)) + (this.picture.calm ? 0 : Math.sin(this.time * 0.13) * 0.035 + this.betaal.gaze.x * 0.07);
     const up = rad(shot.up ?? 0), half = Math.tan(rad(FOV / 2)), aspect = size.x / size.y;
     // The words cover the bottom of the screen, so everything has to fit above them.
     const opening = this.moment.line === null, title = opening && aspect > 1.1, tallTitle = opening && !title;
     const words = cueOf(this.moment.line ?? "") === "w2"; // six buttons need more room
-    const far = (tallTitle ? 1.3 : 1) * Math.max(shot.tall / 0.7 / 2 / half, shot.wide / aspect / half);
+    const far = (tallTitle ? 1.12 : 1) * Math.max(shot.tall / 0.7 / 2 / half, shot.wide / aspect / half);
     const eye = this.facingAt.set(Math.sin(around) * Math.cos(up), Math.sin(up), Math.cos(around) * Math.cos(up)).multiplyScalar(far).add(look);
     eye.y = Math.max(0.25, eye.y);
 
@@ -548,7 +566,7 @@ export class World {
     camera.position.copy(this.eye);
     this.lens.focus = this.eye.distanceTo(this.look);
     camera.lookAt(this.look);
-    this.shift.lerp(this.offset.set(title ? -0.2 : 0, title ? 0 : tallTitle ? 0.33 : words && aspect < 1 ? 0.2 : 0.115), jump ? 1 : part);
+    this.shift.lerp(this.offset.set(title ? -0.2 : 0, title ? 0 : tallTitle ? 0.27 : words && aspect < 1 ? 0.2 : 0.115), jump ? 1 : part);
     camera.setViewOffset(size.x, size.y, this.shift.x * size.x, this.shift.y * size.y, size.x, size.y);
     camera.updateMatrixWorld();
 
