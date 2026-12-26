@@ -79,6 +79,10 @@ describe("clothes", () => {
     expect(g.getX(high)).toBeGreaterThan(0.03);
     expect(g.getX(low)).toBeLessThan(-0.03);
   });
+  it("stay on the shoulder when the arm drops", () => {
+    const g = sash(people, "strong", { wide: 0.1, off: 0.02 }), arms = ["upperL", "lowerL", "upperR", "lowerR"].map(name => people.names.indexOf(name));
+    expect(Array.from(g.attributes.skinIndex.array).some((bone, k) => g.attributes.skinWeight.array[k] > 0 && arms.includes(bone))).toBe(false);
+  });
   it("leave the face and hands bare", () => {
     const edge = inside(people, "man", { bottom: 0.9, sleeve: 0.98, neck: 0.088, dip: 0, thick: 0.01 }), hands = [...people.index("arms")].filter(i => people.weightOn(i, "handL", "handR") > 0.9);
     expect(hands.length).toBeGreaterThan(100);

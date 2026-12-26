@@ -5,7 +5,7 @@ import { BRIGHTEST, DARKEST, DEFAULTS, QUIETEST, settings, type Settings as All 
 
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get, () => DEFAULTS);
 
-type SliderProps = { name: "voices" | "forest" | "brightness"; label: string; min: number; max: number };
+type SliderProps = { name: "voices" | "forest" | "music" | "brightness"; label: string; min: number; max: number };
 function Slider({ name, label, min, max }: SliderProps) {
   const value = useSettings()[name];
   return (
@@ -58,6 +58,7 @@ export function Settings({ onOpen, onClose, flat }: { onOpen: () => void; onClos
           <h2 id="settings-title">Settings</h2>
           <Slider name="voices" label="Betaal's voice" min={QUIETEST} max={1} />
           <Slider name="forest" label="Wind and footsteps" min={0} max={1} />
+          <Slider name="music" label="Music" min={0} max={1} />
           <Pick name="words" label="Words on screen" options={[["both", "Hindi and English"], ["english", "English only"]]} />
           <Pick name="large" label="Size of the words" options={[[false, "Normal"], [true, "Large"]]} />
           {!flat && (

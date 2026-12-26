@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { ruleFor, type Mode, type Scene } from "../lib/game";
+import { hasMusic } from "../lib/music";
+import { CLOSED } from "../lib/lips";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { AnswerBox, TemptingBox } from "./AnswerBox";
 import { Ending } from "./Ending";
@@ -82,12 +84,12 @@ export function Stage() {
   const game = useRef<Game | null>(null);
   const choosing = useRef(false); // the settings are open
   const remembered = useRef<Answer | null>(null); // the last belief they gave, which he brings up on the second night
-  const { voices, forest, words: shown, large } = useSettings();
+  const { voices, forest, music, words: shown, large } = useSettings();
 
   async function begin(mode: Mode) {
     if (game.current) return;
     const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
-    voice.setVolume(voices, forest);
+    voice.setVolume(voices, forest, music);
     const play = startPlay(mode);
     let saved = 0;
     const tale = new Tale(voice, now => {
@@ -240,7 +242,9 @@ export function Stage() {
   }
 
   useEffect(() => end, []);
-  useEffect(() => game.current?.voice.setVolume(voices, forest), [voices, forest]);
+  useEffect(() => game.current?.voice.setVolume(voices, forest, music), [voices, forest, music]);
+  const playing = view !== null && hasMusic(view);
+  useEffect(() => game.current?.voice.playMusic(playing), [playing, view?.state.mode]);
 
   useEffect(() => {
     const onHide = () => {
@@ -285,6 +289,7 @@ export function Stage() {
         line: view?.line ?? null, torches: view?.state.torches ?? 3, stirred: stirred && !view?.reacting, speaking,
         lit: view?.cards?.test !== "grief" ? null : speaking ? view.cards.shown.indexOf(view.line!) : pointed,
       }}
+      mouth={() => game.current?.voice.mouth() ?? CLOSED}
       onFail={() => setFlat(true)}
     />
   );

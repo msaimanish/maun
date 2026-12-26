@@ -8,6 +8,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import type { Mouth } from "../../lib/lips";
 import { cueOf, isReaction, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
 import { BetaalDoll } from "./betaal";
 import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
@@ -31,7 +32,13 @@ export type Moment = {
   lit: number | null;
 };
 export type Picture = { graphics: "auto" | "best" | "fast"; brightness: number; calm: boolean };
-type Options = { people: People; picture: Picture; onMen(places: number[]): void };
+type Options = {
+  people: People;
+  picture: Picture;
+  /** The shape of Betaal's mouth right now, read from the sound. */
+  mouth(): Mouth;
+  onMen(places: number[]): void;
+};
 
 const SUITORS: Name[] = ["suitor1", "suitor2", "suitor3"];
 const EVERYONE: Name[] = [
@@ -405,9 +412,7 @@ export class World {
     // On the title screen he watches the player's pointer.
     const watching = this.moment.line === null && !this.picture.calm;
     betaal.gaze.set(damp(betaal.gaze.x, watching ? this.pointer.x : 0, 3, dt), damp(betaal.gaze.y, watching ? this.pointer.y : 0, 3, dt));
-    const talks = this.moment.speaking && cueOf(this.moment.line ?? "") !== "grief";
-    const word = talks ? Math.max(0, Math.sin(this.time * 13) * 0.6 + Math.sin(this.time * 7.3) * 0.5 + 0.15) : 0;
-    Object.assign(betaal.speech, { open: word, round: 0, wide: 0 });
+    Object.assign(betaal.speech, this.options.mouth());
     betaal.update(dt, this.time, how.mode);
     betaal.eyes.color.setRGB(3.4, 1.6, 0.3).multiplyScalar(0.85 + 0.15 * Math.sin(this.time * 3) + (this.moment.stirred ? 1 : 0));
   }
@@ -417,6 +422,7 @@ export class World {
 
   /** Heads are separate from bodies, because in this story they come off. */
   private moveHeads(scene: Tableau, dt: number, cut: boolean) {
+    const seated = new Set<Name>();
     for (const [name, doll] of this.dolls) {
       const spot: HeadSpot = scene.heads[name] ?? { on: name };
       const holder = "on" in spot ? this.dolls.get(spot.on) : undefined;
@@ -441,6 +447,10 @@ export class World {
       doll.head.quaternion.slerpQuaternions(trip.turn, toTurn, ease);
       if (p < 1) doll.head.rotateY(Math.sin(p * Math.PI) * 1.5);
       doll.head.visible = doll.root.visible;
+      if (p === 1 && "on" in spot) seated.add(spot.on);
+    }
+    for (const [name, doll] of this.dolls) {
+      doll.open(this.heads.get(name)!.progress < 1 || "ground" in (scene.heads[name] ?? {}), !seated.has(name));
     }
   }
 

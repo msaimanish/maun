@@ -3,6 +3,8 @@ export type Settings = {
   voices: number;
   /** How loud the wind and footsteps are, up to 1. */
   forest: number;
+  /** How loud the music is, up to 1. */
+  music: number;
   /** "auto" starts sharp and eases off if the screen isn't smooth. */
   graphics: "auto" | "best" | "fast";
   brightness: number;
@@ -12,7 +14,7 @@ export type Settings = {
   large: boolean;
 };
 
-export const DEFAULTS: Settings = { voices: 1, forest: 1, graphics: "auto", brightness: 1, camera: "auto", words: "both", large: false };
+export const DEFAULTS: Settings = { voices: 1, forest: 1, music: 0.7, graphics: "auto", brightness: 1, camera: "auto", words: "both", large: false };
 /** The game is played by ear, so his voice can be soft but never off. */
 export const QUIETEST = 0.1, DARKEST = 0.7, BRIGHTEST = 1.6;
 
@@ -22,7 +24,7 @@ export function parse(stored: string | null): Settings {
   try {
     was = JSON.parse(stored ?? "{}") ?? {};
   } catch {}
-  const number = (key: "voices" | "forest" | "brightness", least: number, most: number) => {
+  const number = (key: "voices" | "forest" | "music" | "brightness", least: number, most: number) => {
     const value = was[key];
     return typeof value === "number" && Number.isFinite(value) ? Math.min(most, Math.max(least, value)) : DEFAULTS[key];
   };
@@ -30,6 +32,7 @@ export function parse(stored: string | null): Settings {
   return {
     voices: number("voices", QUIETEST, 1),
     forest: number("forest", 0, 1),
+    music: number("music", 0, 1),
     graphics: oneOf("graphics", "auto", "best", "fast"),
     brightness: number("brightness", DARKEST, BRIGHTEST),
     camera: oneOf("camera", "auto", "moving", "still"),

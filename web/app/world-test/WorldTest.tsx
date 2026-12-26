@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Voice } from "../../components/Voice";
 import type { World } from "../../components/world/World";
+import { CLOSED } from "../../lib/lips";
 import { CHAINS } from "../../lib/staging";
 import { lineById } from "../../lib/story";
 
@@ -10,6 +12,7 @@ const LINES = [...CHAINS.flat().map(l => (l === "grief" ? "grief_0_sad" : l)), "
 export function WorldTest() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
+  const voice = useRef<Voice | null>(null);
   const [line, setLine] = useState("");
   const [torches, setTorches] = useState(3);
   const [problem, setProblem] = useState("");
@@ -17,11 +20,13 @@ export function WorldTest() {
   useEffect(() => {
     let gone = false;
     void Promise.all([import("../../components/world/World"), import("../../components/world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
-      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, onMen() {} });
+      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, mouth: () => voice.current?.mouth() ?? CLOSED, onMen() {} });
     }).catch(e => setProblem(String(e)));
     return () => {
       gone = true;
       world.current?.dispose();
+      voice.current?.close();
+      voice.current = null;
     };
   }, []);
   useEffect(() => {
@@ -37,6 +42,7 @@ export function WorldTest() {
           {LINES.map(l => <option key={l} value={l}>{l}: {lineById(l).en.slice(0, 50)}</option>)}
         </select>
         <button type="button" onClick={() => setTorches(t => (t + 3) % 4)}>Torches: {torches}</button>
+        <button type="button" disabled={!line} onClick={() => void (voice.current ??= new Voice()).play(line)}>Speak</button>
         <span role="alert">{problem}</span>
       </div>
     </main>

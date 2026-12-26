@@ -1,5 +1,5 @@
 import { BufferAttribute, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
-import type { Mouth } from "./dolls";
+import type { Mouth } from "../../lib/lips";
 import { belt, hem, skirt } from "./cloth";
 import { paint } from "./paint";
 import { skinColour, type Move, type People } from "./people";

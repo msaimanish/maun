@@ -15,7 +15,7 @@ test("a new player gets the defaults", () => {
 test("settings that are broken or out of range can't break the game", () => {
   expect(parse("{oops")).toEqual(DEFAULTS);
   expect(parse("null")).toEqual(DEFAULTS);
-  expect(parse('{"voices":9,"forest":-1,"brightness":"x","graphics":"ultra","camera":3,"words":"tamil","large":"yes"}'))
+  expect(parse('{"voices":9,"forest":-1,"music":"loud","brightness":"x","graphics":"ultra","camera":3,"words":"tamil","large":"yes"}'))
     .toEqual({ ...DEFAULTS, voices: 1, forest: 0 });
 });
 test("his voice can never be turned off, because the game is nothing without it", () => {

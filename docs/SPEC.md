@@ -162,9 +162,12 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - White words with torchlight as the only colour, one typeface. If a browser can't draw 3D, the words appear on a black page and the game still works.
 - The screen doesn't repeat the rules. Betaal gives them in the intro, and Manish removed "Stay silent" and "Speak now" on 26 December. A line at the bottom appears only for what the player couldn't know, such as being offline, needing headphones or having no microphone.
 - Slow devices get fewer pixels, and anyone who asks for reduced motion gets a still camera.
-- One settings panel, which Manish asked for on 26 December: the volume of the voices and the forest, Hindi and English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
+- One settings panel, which Manish asked for on 26 December: the volume of the voices, the forest and the music, Hindi and English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
 - Betaal's place in 3D: `behindLeft`, `behindRight`, `left`, `right`, `front`, `back`, `far`. Use the browser's `PannerNode` with `HRTF`.
 - Quiet wind and footsteps while walking. Make these in code or use sounds with a clear licence.
+- **Lips.** `lib/lips.ts` reads the shape of Betaal's mouth from the sound itself, 60 times a second: strength near 800 Hz opens the jaw, above 1800 Hz stretches the lips, and neither rounds them. So it works for live attacks too. His lips stay still for the whispered, rhyming and grieving clips, or players could read the answers from them.
+- **One voice.** `lib/tone.ts` measures each story line's bass and treble and turns them up to 4.5 decibels towards his usual tone, then gives them all the same soft echo. The test clips play exactly as they were made.
+- **Music.** `lib/music.ts` makes a low drone with far temple bells. It has its own volume, leaves when he asks a riddle, and is silent in the listening tests.
 - Never play a sudden sound louder than the tale. Shouts are level-matched.
 - Say on screen that the voices are AI-generated.
 

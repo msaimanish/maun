@@ -105,9 +105,6 @@ const POSES: Record<Pose, Angles> = {
 const NUMBERS = Object.keys(CALM) as (keyof typeof CALM)[];
 const copyOf = (r: Reach): Reach => ({ at: r.at.clone(), elbow: r.elbow.clone(), fingers: r.fingers.clone(), palm: r.palm.clone() });
 
-/** How the mouth is held while speaking, from 0 to 1. */
-export type Mouth = { open: number; round: number; wide: number };
-
 const textures = new Map<Cloth, { map: Texture; sheen: Texture }>();
 /** People dressed alike share one cloth. */
 function dyed(cloth: Cloth) {
@@ -133,9 +130,6 @@ export class Doll {
   private have = { L: copyOf(HANDS.down), R: copyOf(HANDS.down) };
   private step = 0;
   private walk = 0;
-  private mouth: Mouth = { open: 0, round: 0, wide: 0 };
-  /** Set from the sound while this one speaks. */
-  readonly speech: Mouth = { open: 0, round: 0, wide: 0 };
   /** 0 is under the ground, 1 is standing on it. */
   presence = 0;
   target: { x: number; z: number; face: number; pose: Pose; here: boolean; holds?: Held } = { x: 0, z: 0, face: 0, pose: "stand", here: false };
@@ -202,7 +196,16 @@ export class Doll {
     person.attach("neck", above);
     under.position.copy(person.joint("neck")).add(v(0, -0.012, 0));
     person.crown(under);
+    this.wounds = { under, above };
+    this.open(false, false);
   }
+
+  /** Covers the end of a neck, but only while the head is off, or it would show through the skin. */
+  open(head: boolean, body: boolean) {
+    this.wounds.under.visible = head;
+    this.wounds.above.visible = body;
+  }
+  private wounds!: { under: Object3D; above: Object3D };
 
   /** Beads, bangles and anklets. */
   private adorn(look: Look) {
@@ -491,14 +494,11 @@ export class Doll {
   }
 
   private feel(dt: number, time: number, sob: number) {
-    const { now, person, speech, mouth } = this, blink = Math.sin(time * 0.9 + this.seed * 3) > 0.985;
-    for (const key of ["open", "round", "wide"] as const) mouth[key] = damp(mouth[key], speech[key], 26, dt);
+    const { now, person } = this, blink = Math.sin(time * 0.9 + this.seed * 3) > 0.985;
     this.shut = damp(this.shut, blink ? 1 : 0, 24, dt);
     person.face("blink", Math.max(this.shut, now.shut));
-    person.face("open", Math.min(1, now.mouth * (0.35 + sob * 0.2) + mouth.open * 0.75));
-    person.face("part", Math.min(1, now.mouth * 0.5 + mouth.open * 0.5));
-    person.face("round", mouth.round * 0.8);
-    person.face("wide", mouth.wide * 0.6);
+    person.face("open", now.mouth * (0.35 + sob * 0.2));
+    person.face("part", now.mouth * 0.5);
     person.face("sad", now.sad * 0.8);
     person.face("frown", now.frown);
     person.face("worry", now.worry);

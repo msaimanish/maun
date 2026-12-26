@@ -121,14 +121,17 @@ export function sash(people: People, shape: Shape, { wide, off, folds = 0, slope
       const get = (a: number, b: number) => height[Math.min(LONG - 1, Math.max(0, a))][Math.min(ACROSS - 1, Math.max(0, b))];
       return Math.max(skin[i][k], (get(i - 1, k) + get(i + 1, k) + get(i, k - 1) + get(i, k + 1) + r) / 5);
     }));
+    for (let pass = 0; pass < 4; pass++) height = soften();
     const at: number[] = [], uv: number[] = [], edge: number[] = [], bones: number[] = [], weights: number[] = [], index: number[] = [];
+    // It rests on the shoulder and stays there when the arm drops, or it would tear.
+    const rest = new Map([["upperL", "collarL"], ["lowerL", "collarL"], ["upperR", "collarR"], ["lowerR", "collarR"]].map(([arm, collar]) => [people.names.indexOf(arm), people.names.indexOf(collar)]));
     for (let i = 0; i < LONG; i++) for (let k = 0; k < ACROSS; k++) {
       const s = k / (ACROSS - 1), fold = folds * Math.sin(s * 26 + Math.sin(i * 0.12) * 1.5), p = middle.clone().addScaledVector(over, (s - 0.5) * wide - 0.016).addScaledVector(ways[i], height[i][k] + off + fold);
       at.push(p.x, p.y, p.z);
       uv.push(s * wide * 4, (i / LONG) * 5);
       edge.push(Math.min(s, 1 - s) * wide);
       for (const [bone, weight] of people.bonesOf(near[i][k] >= 0 ? near[i][k] : fill(i, k)[1])) {
-        bones.push(bone);
+        bones.push(rest.get(bone) ?? bone);
         weights.push(weight / 255);
       }
       if (i < LONG - 1 && k < ACROSS - 1) {
