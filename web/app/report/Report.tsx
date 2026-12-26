@@ -5,13 +5,13 @@ import { wordOf } from "../../components/Whisper";
 import { wilson, type Row } from "../../lib/stats";
 import { lineById } from "../../lib/story";
 
-type Results = { whisper: Row[]; grief: Row[] };
+type Results = { whisper: Row[]; rhyme: Row[]; grief: Row[] };
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 const score = ({ right, total, low, high }: Omit<Row, "name" | "mistakenFor">) => `${right} of ${total} (${percent(low)} to ${percent(high)})`;
 
 function nameOf(id: string): string {
-  if (id.startsWith("word_")) return `${wordOf(id)} (${lineById(id).en})`;
+  if (!id.startsWith("grief_")) return `${wordOf(id)} (${lineById(id).en})`;
   const [, voice, feeling] = id.split("_");
   return `Voice ${Number(voice) + 1}, ${feeling}`;
 }
@@ -67,6 +67,7 @@ export function Report() {
         <>
           <p>Each range shows where the true rate probably lies, 95% of the time. Fewer players make it wider.</p>
           <Test title="The whispered word" guessing="1 in 6 (17%)" rows={results.whisper} />
+          <Test title="The rhyming word, on the second night" guessing="1 in 6 (17%)" rows={results.rhyme} />
           <Test title="The real grief" guessing="1 in 3 (33%)" rows={results.grief} />
         </>
       ) : (

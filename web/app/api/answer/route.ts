@@ -4,7 +4,7 @@ import { getDb, getSarvam } from "../../../lib/server";
 
 export const maxDuration = 40;
 
-const RIDDLES: Riddle[] = ["heads", "suitors", "quickHeads", "quickSuitors", "defence"];
+const RIDDLES: Riddle[] = ["heads", "suitors", "quickHeads", "quickSuitors", "promise", "defence"];
 const READING = 2; // one call finds the belief, one judges the reason
 const ACCEPTED: Answer = { ok: true, belief: null, english: "" };
 

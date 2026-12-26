@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Mode } from "../lib/game";
 import { Tale, wordsOf, type Attack, type Player } from "../lib/tale";
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** Every line lasts a second, unless it's stopped. */
-async function begin(quick = false) {
+async function begin(mode: Mode = "full") {
   const played: { id: string; pos?: string }[] = [];
   let end = () => {}, paused = false, goOn = () => {};
   const walks: boolean[] = [];
@@ -18,7 +19,7 @@ async function begin(quick = false) {
     pause() { paused = true; },
     resume() { paused = false; goOn(); },
   };
-  const tale = new Tale(voice, () => {}, quick);
+  const tale = new Tale(voice, () => {}, mode);
   void tale.run();
   const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
   const until = async (scene: string, waiting = true) => {
@@ -222,7 +223,7 @@ test("closing the page while he thinks stops everything", async () => {
 });
 
 test("Quick Play: two riddles, then his attack, and it's over", async () => {
-  const g = await begin(true);
+  const g = await begin("quick");
   await g.until("quickHeads");
   expect(g.ids()).toEqual(["i1", "i4", "z1"]);
   answer(g);
@@ -280,4 +281,33 @@ test("an answer judged while the page is hidden still counts", async () => {
   g.tale.answered(mark, true);
   g.tale.resume();
   await g.until("whisper");
+});
+
+test("the second night can be played to its end, and he still attacks", async () => {
+  const g = await begin("second");
+  await g.until("promiseRiddle");
+  expect(g.ids()).toEqual(["n1", "n2", "n3", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11"]);
+  g.tale.expect(Promise.resolve(ATTACK));
+  answer(g);
+  await g.until("rhyme");
+  const { target, shown, test: kind } = g.tale.view.cards!;
+  expect(g.ids().slice(-5)).toEqual(["k1", "k2", "m1", target, "w2"]);
+  expect(kind).toBe("whisper");
+  expect([...shown].sort()).toEqual([0, 1, 2, 3, 4, 5].map(i => `rhyme_${i}`));
+  g.tale.touch(target);
+  await g.until("defence");
+  expect(g.ids().slice(-5)).toEqual(["t1", "k3", "k4", "p1", "his-attack"]);
+  answer(g);
+  await g.wait(9);
+  expect(g.ids().slice(-7)).toEqual(["d1", "y1", "y2", "y3", "y4", "y5", "y6"]);
+  expect(g.tale.view).toMatchObject({ over: true, state: { scene: "freed" }, choices: [{ test: "whisper", picked: target }] });
+});
+test("a rhyming word can be heard once more", async () => {
+  const g = await begin("second");
+  await g.until("promiseRiddle"); answer(g);
+  await g.until("rhyme");
+  const { target } = g.tale.view.cards!;
+  g.tale.repeat();
+  await g.wait(1);
+  expect(g.ids().filter(id => id === target)).toHaveLength(2);
 });

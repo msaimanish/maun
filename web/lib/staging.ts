@@ -3,7 +3,8 @@
 
 export type Doll =
   | "king" | "suraj" | "chandan" | "meera" | "goddess" | "bandit1" | "bandit2" | "bandit3"
-  | "maya" | "suitor1" | "suitor2" | "suitor3" | "father" | "son" | "mother" | "daughter" | "child1" | "child2";
+  | "maya" | "suitor1" | "suitor2" | "suitor3" | "father" | "son" | "mother" | "daughter" | "child1" | "child2"
+  | "tara" | "husband" | "friend" | "yogi";
 export type Pose = "stand" | "weep" | "pray" | "raise" | "bow" | "fallen" | "strike" | "point" | "offer" | "kneel";
 export type Held = "pot" | "bones" | "book";
 export type Prop = "temple" | "river" | "ashes" | "snake" | "prints" | "eyes";
@@ -80,6 +81,10 @@ export const CHAINS: string[][] = [
   ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "v1", "v2", "v3"],
   ["x2"],
   ["z1"], ["z2"],
+  ["n1", "n2", "n3"],
+  ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11"],
+  ["m1"],
+  ["y1", "y2", "y3", "y4", "y5", "y6"],
 ];
 
 const SCRIPT: Record<string, Change[]> = {
@@ -256,6 +261,70 @@ SCRIPT.z2 = [
   { t: 7, cast: { suitor1: { at: [-1.7, -0.2], face: 20, pose: "offer" }, suitor2: { at: [1.7, -0.2], face: -20, pose: "offer" }, suitor3: { at: [0, -1.1], holds: "book", pose: "offer" } } },
 ];
 
+// The second night. He was lying about not flying away.
+Object.assign(SCRIPT, {
+  n1: [
+    { place: "tree", dawn: 0.15, cast: { king: { at: [TREE[0] - 0.6, 1.6], face: 160 } }, betaal: { mode: "fly", at: [TREE[0] + 1.2, 4.4, 0] }, shot: { look: [TREE[0] + 0.8, 2.3, 0], from: 8, up: -2, wide: 2.4, tall: 4.6 } },
+    { t: 2, dawn: 0, betaal: { mode: "hang" } },
+  ],
+  n2: [{ place: "path", dawn: 0, cast: { king: WALKING }, betaal: RIDE, shot: TRACKING }],
+  n3: [{ shot: OTHER_EAR }],
+
+  // A promise, and three people who each let something go.
+  c1: [
+    { shot: CLOSER, cast: { child1: { at: [-0.45, 0.6], face: 50, pose: "offer" }, child2: { at: [0.45, 0.6], face: -50 } } },
+    { t: 4, shot: STAGE, cast: { child1: null, child2: null, tara: { at: [-0.8, 0.3], face: 40 }, friend: { at: [0.8, 0.3], face: -40 } } },
+  ],
+  c2: [
+    { props: { temple: [0, -4.6] }, cast: { friend: null, tara: { at: [-0.5, 0.4], face: 30 }, husband: { at: [0.5, 0.4], face: -30 } } },
+    { t: 2.2, shot: CLOSER, cast: { tara: { at: [-0.5, 0.4], face: 55, pose: "pray" } } },
+  ],
+  c3: [
+    { cast: { husband: { at: [0.75, 0.4], face: 10, pose: "bow" } } },
+    { t: 4, cast: { husband: { at: [0.75, 0.4], face: -30, pose: "point" } } },
+  ],
+  c4: [
+    { light: 0.6, props: { temple: null }, shot: STAGE, cast: { husband: null, tara: { at: [-1.2, 0.3], face: 80 } } },
+    { t: 1.5, cast: { tara: { at: [-0.4, 0.5], face: 70 } } },
+    { t: 4.2, shot: CLOSER, cast: { bandit1: { at: [0.8, 0.3], face: -70, pose: "raise" }, tara: { at: [-0.55, 0.5], face: 70, pose: "raise" } } },
+  ],
+  c5: [{ props: { eyes: [-8.4, 4.4] }, shot: { look: [-3.9, 1.7, 3.3], from: 98, up: 3, wide: 1.6, tall: 2.5 } }],
+  c6: [{ props: { eyes: null }, light: 0.75, shot: CLOSER, cast: { tara: { at: [-0.55, 0.5], face: 55, pose: "offer" }, bandit1: { at: [0.8, 0.3], face: -55 } } }],
+  c7: [{ shot: STAGE, cast: { bandit1: { at: [1.1, 0.2], face: -40, pose: "bow" }, tara: { at: [-0.2, 0.7], face: 100 } } }],
+  c8: [
+    { light: 1, cast: { bandit1: null, tara: { at: [-0.5, 0.4], face: 50 }, friend: { at: [0.6, 0.4], face: -40, pose: "weep" } }, shot: CLOSER },
+    { t: 3.4, cast: { friend: { at: [0.6, 0.4], face: -40, pose: "pray" } } },
+    { t: 6, cast: { friend: { at: [0.6, 0.4], face: -30, pose: "point" } } },
+  ],
+  c9: [{ shot: FACE }],
+  c10: [
+    { light: 0.75, shot: STAGE, cast: { friend: null, tara: { at: [-0.8, 0.5], face: 60 }, bandit1: { at: [0.9, 0.3], face: -55 } } },
+    { t: 3, shot: CLOSER, cast: { tara: { at: [-0.55, 0.5], face: 55, pose: "offer" }, bandit1: { at: [0.8, 0.3], face: -30, pose: "pray" } } },
+  ],
+  c11: [{
+    light: 1, shot: { ...STAGE, from: ANGLED },
+    cast: { tara: { at: [0, 0.7] }, husband: { at: [-1.7, -0.2], face: 20, pose: "offer" }, bandit1: { at: [0, -1.1], pose: "offer" }, friend: { at: [1.7, -0.2], face: -20, pose: "offer" } },
+  }],
+
+  // The same picture as every whispered word, so it hints at nothing.
+  m1: [{ place: "path", cast: { king: WALKING }, shot: FACE }],
+
+  // He tells the King who is waiting for him.
+  y1: [{ place: "path", light: 0.8, cast: { king: WALKING }, shot: FACE }],
+  y2: [
+    { place: "clearing", props: { ashes: [1.5, -0.6] }, cast: { king: KING, yogi: { at: [0, 0], face: -10 } }, shot: STAGE },
+    { t: 3.4, light: 0.55, shot: CLOSER, cast: { yogi: { at: [0, 0], face: -10, pose: "strike" } } },
+  ],
+  y3: [{ cast: { yogi: { at: [-2.4, 2.5], face: -20, pose: "raise" } }, shot: { look: [-2.6, 1.35, 2.6], from: 8, up: 0, wide: 1.3, tall: 1.7 } }],
+  y4: [{ light: 0.9, cast: { yogi: null }, shot: OTHER_EAR }],
+  y5: [
+    { light: 1, dawn: 0.35, shot: STAGE, cast: { king: { at: [-1, 0.4], face: 70 }, yogi: { at: [0.5, 0.3], face: -60, pose: "bow" } } },
+    { t: 2.6, cast: { king: { at: [-0.75, 0.4], face: 80, pose: "raise" } } },
+    { t: 3.8, burst: true, cast: { king: { at: [-0.75, 0.4], face: 60 }, yogi: null } },
+  ],
+  y6: [{ dawn: 1, props: { ashes: null }, cast: { king: { at: [0.7, 0.8], face: -35 } }, betaal: { mode: "stand", at: [-0.6, 0, 0.5], face: 35 }, shot: CLOSER }],
+} satisfies Record<string, Change[]>);
+
 /** When he reacts, the tale stays as it was and the player sees his face. */
 const REACTIONS: Record<string, Shot> = {
   r1: { ...FACE, wide: 0.6, tall: 1 }, r2: { ...FACE, from: 4, wide: 0.6, tall: 1 }, r3: { ...OTHER_EAR, wide: 0.6, tall: 1 },
@@ -264,7 +333,7 @@ const REACTIONS: Record<string, Shot> = {
 
 /** The staging a line belongs to. Every whispered word looks the same, and so does every grieving man. */
 export function cueOf(line: string): string {
-  if (line.startsWith("word_")) return "w2";
+  if (line.startsWith("word_") || line.startsWith("rhyme_")) return "w2";
   if (line.startsWith("grief_")) return "grief";
   return line;
 }

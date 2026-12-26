@@ -12,9 +12,11 @@ const post = (body: unknown) => new Request("http://localhost/x", { method: "POS
 const ask = (key?: string) => report(new Request("http://localhost/api/report", { headers: key === undefined ? {} : { authorization: `Bearer ${key}` } }));
 
 test("a play gets an ID, or is told the day is full", async () => {
-  db.startPlay.mockResolvedValueOnce("abc").mockResolvedValueOnce(null);
+  db.startPlay.mockResolvedValueOnce("abc").mockResolvedValueOnce("def").mockResolvedValueOnce(null);
   expect(await (await play(post({ mode: "quick" }))).json()).toEqual({ playId: "abc" });
   expect(db.startPlay).toHaveBeenCalledWith("quick");
+  await play(post({ mode: "second" }));
+  expect(db.startPlay).toHaveBeenLastCalledWith("second");
   expect(await (await play(post({ mode: "<script>" }))).json()).toEqual({ full: true });
   expect(db.startPlay).toHaveBeenLastCalledWith("full");
 });
@@ -38,10 +40,15 @@ test("the report hides itself without the right key", async () => {
   expect((await ask("")).status).toBe(404);
   expect(db.readChoices).not.toHaveBeenCalled();
 });
-test("the right key shows both tests", async () => {
+test("the right key shows every test", async () => {
   vi.stubEnv("REPORT_KEY", "right-key");
-  db.readChoices.mockResolvedValue([{ test: "whisper", target: "word_0", picked: "word_0" }]);
+  db.readChoices.mockResolvedValue([
+    { test: "whisper", target: "word_0", picked: "word_0" }, { test: "whisper", target: "rhyme_1", picked: "rhyme_0" },
+  ]);
   const reply = await ask("right-key");
   expect(reply.headers.get("cache-control")).toBe("no-store");
-  expect(await reply.json()).toMatchObject({ whisper: [{ name: "word_0", right: 1, total: 1 }], grief: [] });
+  expect(await reply.json()).toMatchObject({
+    whisper: [{ name: "word_0", right: 1, total: 1 }], grief: [],
+    rhyme: [{ name: "rhyme_1", right: 0, total: 1, mistakenFor: { rhyme_0: 1 } }], // a harder test, so it is counted apart
+  });
 });

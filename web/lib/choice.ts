@@ -1,7 +1,7 @@
 import { story } from "./story";
 import type { Choice } from "./tale";
+import { WORD_SETS } from "./whisper";
 
-const WORDS = story.filter(l => l.id.startsWith("word_")).map(l => l.id);
 const GRIEFS = story.filter(l => l.id.startsWith("grief_")).map(l => l.id);
 const partsOf = (id: string) => id.split("_");
 
@@ -13,7 +13,7 @@ export function readChoice(raw: unknown): Choice | null {
   const clips = new Set<string>(shown);
 
   if (test === "whisper") {
-    if (shown.length !== WORDS.length || !WORDS.every(w => clips.has(w))) return null;
+    if (!WORD_SETS.some(words => shown.length === words.length && words.every(w => clips.has(w)))) return null;
   } else if (test === "grief") {
     if (shown.length !== 3 || !shown.every(id => GRIEFS.includes(id)) || !target.endsWith("_sad")) return null;
     // three different voices, three different feelings

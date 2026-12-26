@@ -1,8 +1,8 @@
-import { isEnd, next, ruleFor, start, type Event, type Scene, type State } from "./game";
+import { isEnd, next, ruleFor, start, type Event, type Mode, type Scene, type State } from "./game";
 import { dealGrief } from "./grief";
 import type { Kind } from "./attack";
 import { lineById, linesFor, plain } from "./story";
-import { dealWhisper } from "./whisper";
+import { dealRhyme, dealWhisper } from "./whisper";
 
 export type Player = {
   prepare(lineId: string): void;
@@ -49,13 +49,17 @@ type Cue = { id: string; pos?: string };
 
 const LAUGHS = ["r1", "r2", "r3"];
 const SAVED_ATTACKS = ["b1", "b2"];
-const QUICK_LINES: Partial<Record<Scene, string[]>> = { quickIntro: ["i1", "i4"], quickHeads: ["z1"], quickSuitors: ["z2"] };
+/** Scenes that use lines from elsewhere in the story. */
+const BORROWED: Partial<Record<Scene, string[]>> = {
+  quickIntro: ["i1", "i4"], quickHeads: ["z1"], quickSuitors: ["z2"], rhyme: ["k1", "k2", "m1", "w2"],
+};
 const GRIEF_PLACES = ["left", "front", "right"];
 const TAUNTS = [{ at: 4000, line: "f8" }, { at: 8000, line: "f9" }];
 const SILENCE_WINS = 12_000;
 
 function deal(scene: Scene): Cards | null {
   if (scene === "whisper") return { test: scene, ...dealWhisper(), repeated: false };
+  if (scene === "rhyme") return { test: "whisper", ...dealRhyme(), repeated: false };
   if (scene !== "grief") return null;
   const cards = dealGrief();
   return { test: scene, shown: cards.map(c => c.clip), target: cards.find(c => c.emotion === "sad")!.clip, repeated: false };
@@ -63,8 +67,8 @@ function deal(scene: Scene): Cards | null {
 
 /** Everything he says in a scene before it's the player's turn. */
 function cuesFor(scene: Scene, cards: Cards | null): Cue[] {
-  const lines: Cue[] = (QUICK_LINES[scene] ?? linesFor(scene).map(l => l.id)).map(id => ({ id }));
-  if (scene === "whisper") return [...lines.slice(0, -1), { id: cards!.target }, ...lines.slice(-1)];
+  const lines: Cue[] = (BORROWED[scene] ?? linesFor(scene).map(l => l.id)).map(id => ({ id }));
+  if (cards?.test === "whisper") return [...lines.slice(0, -1), { id: cards.target }, ...lines.slice(-1)];
   if (scene === "grief") return cards!.shown.map((id, i) => ({ id, pos: GRIEF_PLACES[i] }));
   // A saved line, in case his own attack never comes.
   if (scene === "attack") return [...lines, { id: SAVED_ATTACKS[Math.floor(Math.random() * SAVED_ATTACKS.length)] }];
@@ -94,8 +98,8 @@ export class Tale {
   private laughs = 0;
   private wake = () => {};
 
-  constructor(private voice: Player, private onChange: (view: View) => void, quick = false) {
-    this.view = { state: start(quick), ...FRESH };
+  constructor(private voice: Player, private onChange: (view: View) => void, mode: Mode = "full") {
+    this.view = { state: start(mode), ...FRESH };
   }
 
   send(event: Event) {

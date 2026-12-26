@@ -10,7 +10,7 @@ test("a quiet player with good answers reaches the end", () => {
   expect(s.torches).toBe(3);
 });
 test("Quick Play asks two riddles, attacks and stops", () => {
-  let s = start(true);
+  let s = start("quick");
   const seen = [s.scene];
   for (const type of ["done", "answered", "answered", "done"] as const) {
     s = next(s, type === "answered" ? { type, ok: true } : { type });
@@ -58,4 +58,23 @@ test("events that do not fit the scene change nothing", () => {
     const before = at(scene);
     expect(next(before, event), scene).toBe(before);
   }
+});
+
+test("the second night: a tale, a harder word, his attack and a warning", () => {
+  let s = start("second");
+  const seen = [s.scene];
+  for (const e of [{type:"done"},{type:"done"},{type:"answered",ok:true},{type:"touched",correct:true},{type:"done"},{type:"answered",ok:true},{type:"done"}] as const) {
+    s = next(s, e);
+    seen.push(s.scene);
+  }
+  expect(seen).toEqual(["secondIntro", "promise", "promiseRiddle", "rhyme", "attack", "defence", "warning", "freed"]);
+  expect(s.torches).toBe(3);
+  expect(next(s, { type: "spoke" })).toBe(s);
+});
+test("the second night keeps the same torch rules", () => {
+  const night = (scene: State["scene"], torches: number): State => ({ ...start("second"), scene, torches });
+  expect(next(night("promise", 3), {type:"spoke"})).toMatchObject({ scene: "promise", torches: 2 });
+  expect(next(night("warning", 1), {type:"spoke"})).toMatchObject({ scene: "warning", torches: 1, restarted: true });
+  expect(next(night("rhyme", 2), {type:"touched",correct:true})).toMatchObject({ scene: "attack", torches: 3 });
+  expect(next(night("rhyme", 2), {type:"touched",correct:false})).toMatchObject({ scene: "attack", torches: 2 });
 });

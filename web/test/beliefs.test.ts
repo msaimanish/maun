@@ -36,6 +36,14 @@ test("each riddle comes with its own tale", async () => {
   expect(yes.mock.calls[1][0].riddle).toContain("Who has earned Maya's hand?");
   expect(yes.mock.calls[1][0].riddle).toContain("carried her bones");
 });
+test("the second night's riddle comes with its tale, and its names stay out of beliefs", async () => {
+  await readAnswer(sarvam, "promise", { text: SAID });
+  expect(yes.mock.calls[0][0].riddle).toContain("Who gave up the most");
+  expect(yes.mock.calls[0][0].riddle).toContain("did not take a single jewel");
+  expect(yes.mock.calls[0][0].riddle).not.toContain("fallen asleep");
+  askJson.mockResolvedValue({ english: SAID, belief: "Tara kept her word." });
+  expect((await readAnswer(sarvam, "promise", { text: SAID })).belief).toBeNull();
+});
 test("Quick Play's riddles are the ones the player heard", async () => {
   await readAnswer(sarvam, "quickHeads", { text: SAID });
   await readAnswer(sarvam, "quickSuitors", { text: SAID });

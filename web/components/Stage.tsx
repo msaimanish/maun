@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
-import { ruleFor, type Scene } from "../lib/game";
+import { ruleFor, type Mode, type Scene } from "../lib/game";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { AnswerBox, TemptingBox } from "./AnswerBox";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
 import { listenFor, Mic, readAnswer } from "./Mic";
-import { Opening, type Mode } from "./Opening";
+import { Opening } from "./Opening";
 import { QuickEnding } from "./Quick";
 import { Settings, useSettings } from "./Settings";
 import { Theatre } from "./Theatre";
@@ -18,6 +18,11 @@ import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
 
 const DEVELOPING = process.env.NODE_ENV === "development";
+/** Its lines aren't recorded yet, so players can't reach it. */
+const SECOND_NIGHT = DEVELOPING;
+const ENDINGS: Partial<Record<Scene, string>> = {
+  won: "Your silence won", lost: "Betaal flew back to his tree", freed: "Betaal walks beside you now",
+};
 
 /** Null means today's plays are used up, or we couldn't ask. The game still runs, but he can't hear. */
 async function startPlay(mode: Mode): Promise<string | null> {
@@ -50,6 +55,7 @@ async function findAttack(playId: string, first: Answer | null, second: Answer):
 
 const RIDDLES: Partial<Record<Scene, Riddle>> = {
   headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence", quickHeads: "quickHeads", quickSuitors: "quickSuitors",
+  promiseRiddle: "promise",
 };
 
 type Game = {
@@ -77,6 +83,7 @@ export function Stage() {
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const game = useRef<Game | null>(null);
   const choosing = useRef(false); // the settings are open
+  const remembered = useRef<Answer | null>(null); // the last belief they gave, which he brings up on the second night
   const { voices, forest, words: shown, large } = useSettings();
 
   async function begin(mode: Mode) {
@@ -91,7 +98,7 @@ export function Stage() {
         const choice = now.choices[saved];
         void play.then(id => saveChoice(id, choice));
       }
-    }, mode === "quick");
+    }, mode);
     const mine: Game = { tale, voice };
     game.current = mine;
     const current = () => game.current === mine;
@@ -115,6 +122,8 @@ export function Stage() {
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
       if (riddle === "heads" || riddle === "quickHeads") first = answer;
       if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first, answer));
+      if (riddle === "promise") tale.expect(findAttack(id, remembered.current, answer));
+      else if (riddle !== "defence" && answer.belief) remembered.current = answer;
       tale.answered(from, answer.ok);
     };
     mine.type = text => void judge(text, tale.answering());
@@ -223,13 +232,13 @@ export function Stage() {
     old?.mic?.close();
   }
 
-  /** From Quick Play into the full tale. */
-  function playFull() {
+  /** From Quick Play into the full tale, or from the first night into the second. */
+  function goOn(mode: Mode) {
     end();
     setView(null);
     setThinking(false);
     setAnswering(false);
-    void begin("full");
+    void begin(mode);
   }
 
   useEffect(() => end, []);
@@ -309,7 +318,8 @@ export function Stage() {
 
   const words = wordsOf(view);
   const rule = ruleFor(view.state.scene);
-  const { scene, quick } = view.state;
+  const { scene } = view.state;
+  const quick = view.state.mode === "quick";
   const typing = view.waiting && (mic !== "on" || typedScene === scene);
   const { cards } = view;
   // Showing the whispered word would give the answer away.
@@ -333,8 +343,8 @@ export function Stage() {
       {options}
       <div className="words">
         {view.over && (quick
-          ? <QuickEnding words={words} own={view.attack !== null} onFull={playFull} />
-          : <Ending won={scene === "won"} choices={view.choices} />)}
+          ? <QuickEnding words={words} own={view.attack !== null} onFull={() => goOn("full")} />
+          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} onSecondNight={SECOND_NIGHT && scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
             <p className="hindi" lang="hi">{words.hi}</p>

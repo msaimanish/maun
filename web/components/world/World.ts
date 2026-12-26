@@ -35,6 +35,7 @@ type Options = { picture: Picture; onMen(places: number[]): void };
 const SUITORS: Name[] = ["suitor1", "suitor2", "suitor3"];
 const EVERYONE: Name[] = [
   "king", "suraj", "chandan", "meera", "goddess", "bandit1", "bandit2", "bandit3", ...SUITORS, "maya", "father", "son", "mother", "daughter", "child1", "child2",
+  "tara", "husband", "friend", "yogi",
 ];
 const TORCHES: Record<Place, [x: number, z: number][]> = {
   clearing: [[-2.7, -2.3], [0, -3.1], [2.7, -2.3]],

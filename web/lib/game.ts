@@ -3,9 +3,12 @@
 export type Scene =
   | "intro" | "heads" | "headsRiddle" | "whisper" | "suitors" | "grief" | "suitorsDeeds" | "suitorsRiddle"
   | "attack" | "defence" | "finale" | "finalRiddle" | "won" | "lost"
-  | "quickIntro" | "quickHeads" | "quickSuitors" | "quickEnd";
+  | "quickIntro" | "quickHeads" | "quickSuitors" | "quickEnd"
+  | "secondIntro" | "promise" | "promiseRiddle" | "rhyme" | "warning" | "freed";
+/** "second" is the second night, for players who won the first. */
+export type Mode = "full" | "quick" | "second";
 export type Rule = "silent" | "speak" | "touch" | "none";
-export type State = { scene: Scene; torches: number; finalTries: number; restarted: boolean; quick?: true };
+export type State = { scene: Scene; torches: number; finalTries: number; restarted: boolean; mode: Mode };
 export type Event =
   | { type: "done" }
   | { type: "spoke" }
@@ -20,24 +23,28 @@ const RULES: Record<Scene, Rule> = {
   suitorsDeeds: "silent", suitorsRiddle: "speak", attack: "silent", defence: "speak", finale: "silent",
   finalRiddle: "silent", won: "none", lost: "none",
   quickIntro: "none", quickHeads: "speak", quickSuitors: "speak", quickEnd: "none",
+  secondIntro: "none", promise: "silent", promiseRiddle: "speak", rhyme: "touch", warning: "silent", freed: "none",
 };
 
-const ORDER: Scene[] = [
-  "intro", "heads", "headsRiddle", "whisper", "suitors", "grief", "suitorsDeeds", "suitorsRiddle",
-  "attack", "defence", "finale", "finalRiddle", "won",
-];
-
-/** Ninety seconds: two riddles, then his attack. */
-const QUICK: Scene[] = ["quickIntro", "quickHeads", "quickSuitors", "attack", "quickEnd"];
-const ENDS: Scene[] = ["won", "lost", "quickEnd"];
+const ORDERS: Record<Mode, Scene[]> = {
+  full: [
+    "intro", "heads", "headsRiddle", "whisper", "suitors", "grief", "suitorsDeeds", "suitorsRiddle",
+    "attack", "defence", "finale", "finalRiddle", "won",
+  ],
+  // Ninety seconds: two riddles, then his attack.
+  quick: ["quickIntro", "quickHeads", "quickSuitors", "attack", "quickEnd"],
+  // He attacks here with what they said the night before.
+  second: ["secondIntro", "promise", "promiseRiddle", "rhyme", "attack", "defence", "warning", "freed"],
+};
+const ENDS: Scene[] = ["won", "lost", "quickEnd", "freed"];
 
 export const isEnd = (scene: Scene) => ENDS.includes(scene);
 
 // Losing the last torch goes back to the start of the act. Scenes not listed restart at themselves.
 const ACT_START: Partial<Record<Scene, Scene>> = { grief: "suitors", suitorsDeeds: "suitors" };
 
-export function start(quick = false): State {
-  return { scene: quick ? "quickIntro" : "intro", torches: MAX_TORCHES, finalTries: 0, restarted: false, ...(quick && { quick }) };
+export function start(mode: Mode = "full"): State {
+  return { scene: ORDERS[mode][0], torches: MAX_TORCHES, finalTries: 0, restarted: false, mode };
 }
 
 export function ruleFor(scene: Scene): Rule {
@@ -45,7 +52,7 @@ export function ruleFor(scene: Scene): Rule {
 }
 
 function advance(state: State, torches = state.torches): State {
-  const order = state.quick ? QUICK : ORDER;
+  const order = ORDERS[state.mode];
   return { ...state, scene: order[order.indexOf(state.scene) + 1], torches, restarted: false };
 }
 
@@ -77,8 +84,8 @@ export function next(state: State, event: Event): State {
       return advance(state, event.ok ? torches : Math.max(1, torches - 1));
     case "touched":
       if (rule !== "touch") return state;
-      // Only the whisper relights a torch. Grief never changes them: a wrong choice may be the voice's fault.
-      return advance(state, scene === "whisper" && event.correct ? Math.min(MAX_TORCHES, torches + 1) : torches);
+      // Only a whispered word relights a torch. Grief never changes them: a wrong choice may be the voice's fault.
+      return advance(state, scene !== "grief" && event.correct ? Math.min(MAX_TORCHES, torches + 1) : torches);
     case "silenceHeld":
       return state;
   }

@@ -30,6 +30,9 @@ test("an answer is judged and its belief comes back", async () => {
 test("Quick Play's riddles are accepted", async () => {
   for (const riddle of ["quickHeads", "quickSuitors"]) expect((await answer({ text: "the head", riddle })).status).toBe(200);
 });
+test("the second night's riddle is accepted", async () => {
+  expect((await answer({ text: "the thief", riddle: "promise" })).status).toBe(200);
+});
 test("every call it makes counts", async () => {
   await answer({ text: "the head" });
   await answer({ audio: audio(1) });

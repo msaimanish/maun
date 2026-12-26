@@ -9,6 +9,7 @@ test("every line has something to see", () => {
 });
 test("the whispered word can't be guessed from the picture", () => {
   const looks = [0, 1, 2, 3, 4, 5].map(i => tableauAt(`word_${i}`, 1));
+  looks.push(...[0, 1, 2, 3, 4, 5].map(i => tableauAt(`rhyme_${i}`, 1)));
   for (const look of looks) expect(look).toEqual(looks[0]);
 });
 test("the three men look alike while they grieve, whatever they feel", () => {

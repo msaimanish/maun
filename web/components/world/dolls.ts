@@ -164,6 +164,22 @@ const LOOKS: Record<Name, Look> = {
     cloth: { skin: FAIR, skirt: "#1c7d5c", top: "#c22318", drape: "#1c7d5c", trim: "#ffc545", mark: "#fff0b8", necklace: true },
   },
   child1: CHILD("#c22318"), child2: CHILD("#c22318"),
+  tara: {
+    shape: "sari", hair: BLACK, style: "bun", face: { skin: FAIR, tilak: "dot", ring: true, wide: true, lips: "#a81a14" },
+    cloth: { skin: FAIR, skirt: "#a3121c", top: "#c98a1a", drape: "#a3121c", trim: "#ffc93c", mark: "#ffe9a8", necklace: true },
+  },
+  husband: {
+    shape: "dhoti", size: 1.04, turban: "#b3202a", hair: BLACK, style: "short", face: { skin: SKIN, moustache: "thick", tilak: "line" },
+    cloth: { skin: SKIN, skirt: "#f2e2b4", top: "#d8a53a", trim: "#b3202a", mark: "#fff0b8", necklace: true },
+  },
+  friend: {
+    shape: "dhoti", girth: 0.92, hair: BLACK, style: "topknot", face: { skin: FAIR, moustache: "thin", tilak: "dot" },
+    cloth: { skin: FAIR, skirt: "#dfe6e4", top: "#2f6f78", trim: "#2f6f78", mark: "#f0b030" },
+  },
+  yogi: {
+    shape: "dhoti", size: 1.1, girth: 0.88, hair: "#6d655c", style: "topknot", face: { skin: DARK, moustache: "thick", beard: "#6d655c", brows: "#3a342e", tilak: "ash", wide: true },
+    cloth: { skin: DARK, skirt: "#b4481a", top: DARK, trim: "#7a2a10", mark: "#2a1210", bare: true, thread: true },
+  },
 };
 
 const faces = new Map<Look, Texture>();

@@ -1,4 +1,4 @@
-export type Mode = "full" | "quick";
+import type { Mode } from "../lib/game";
 
 /** The first screen. Nobody gets stuck on the microphone question: they can always go on without one. */
 export function Opening({ onBegin, asking, onSkipMic }: { onBegin: (mode: Mode) => void; asking: boolean; onSkipMic: () => void }) {

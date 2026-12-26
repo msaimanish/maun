@@ -46,6 +46,20 @@ The player wears headphones. The story plays out in a 3D night forest behind the
 
 **Quick Play** (90 seconds, no microphone needed): lines `i1` and `i4`, then `z1` and `z2` with typed or spoken answers, then the attack.
 
+**The second night** (added on 26 December, when Manish asked for it). Players who win the first night can carry him again. It takes about three minutes. It counts as a new play, so its choices are saved beside the first night's.
+
+| # | Scene | Rule | What happens |
+|---|---|---|---|
+| 1 | `secondIntro` | none | He lied about not flying away |
+| 2 | `promise` | silent | Tale: Tara keeps a promise, and three people let her go. Two tricks. |
+| 3 | `promiseRiddle` | speak | "Who gave up the most, and why?" |
+| 4 | `rhyme` | touch | A harder whisper: six words that differ only in their first sound |
+| 5 | `attack`, `defence` | silent, speak | He sets tonight's answer against last night's |
+| 6 | `warning` | silent | He tells the King who is waiting for him. One trick. |
+| 7 | `freed` | none | Ending |
+
+The torch rules are the same, and there's no way to lose. Last night's belief stays in the page and is gone after a reload. Until its lines are recorded and approved, only the development version offers this night.
+
 **Without a microphone,** the full game still works. Answers are typed, the silence rule is off, and the screen says so. In the final riddle a text box tempts them, and leaving it empty for 12 seconds wins. Anyone can go on without answering the browser's microphone question.
 
 **If the player leaves the page or goes offline,** he waits, then goes on from the same line. Nothing said while the page is hidden counts, and the final 12 seconds start again.
@@ -95,6 +109,7 @@ The four `story/matrix.json` voices also perform 11 of the model's 12 tags in Hi
 ## Measuring with players
 
 - **Whisper:** six words, one played at random. Guessing gets 1 in 6.
+- **Rhyme** (second night): six words again, all ending the same way. It asks how clear a whispered consonant is. The report counts it apart from the easier words.
 - **Grief:** three voices and three feelings, dealt at random every game, so no voice or position is tied to a feeling. Guessing gets 1 in 3.
 - Players choose by touch, so a speech recognition mistake can't spoil the data.
 - Store only: test name, clips shown, target, choice, time, and a random play ID. No voices, names or answers. Tell players this before they start.
@@ -107,12 +122,12 @@ One Next.js site on Vercel's free plan. No other server.
 
 | Route | Takes | Returns |
 |---|---|---|
-| `POST /api/play` | nothing | `{playId}` or `{full: true}` |
+| `POST /api/play` | JSON: `mode` (`full`, `quick` or `second`) | `{playId}` or `{full: true}` |
 | `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}`, plus `failed` when it couldn't check |
-| `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors` or `defence`), and for a defence the `accusation` it answers | `{ok, belief, english}` |
+| `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors`, `promise`, `defence` or Quick Play's two), and for a defence the `accusation` it answers | `{ok, belief, english}` |
 | `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow` | `{hi, en, audio, voice, kind}` or `{saved: true}` |
 | `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
-| `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for both tests |
+| `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for each test |
 
 **Sarvam's web API.** Base `https://api.sarvam.ai`, header `api-subscription-key`.
 
@@ -155,4 +170,4 @@ create table choices (id bigserial primary key, play_id uuid not null references
 
 ## Not in scope
 
-User accounts, multiplayer, more tales, voice cloning, a language switch, adaptive difficulty, and an app store version.
+User accounts, multiplayer, more tales after the second night, voice cloning, a language switch, adaptive difficulty, and an app store version.

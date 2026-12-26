@@ -266,6 +266,17 @@ Manish played the game, liked it, and asked for both.
 - [x] Retake the README's pictures.
 - [ ] Manish checks that it looks good and runs smoothly on a phone.
 
+## Added on 26 December: the second night
+
+Manish asked for it. If it isn't finished by the night of 27 December, leave it out: the button stays hidden and the first night doesn't change.
+
+- [x] Test the rules, the path from start to end, the harder words, the report and the staging.
+- [x] Draft 27 lines in `web/story/story.json`. The attack, the reactions and four other lines come from the first night.
+- [x] Stage it, with four new characters.
+- [ ] Manish approves the Hindi. Change it before recording, because a changed line needs new takes.
+- [ ] Record: `python studio/record.py --scene secondIntro promise promiseRiddle rhyme warning freed`. Then Manish reviews every line.
+- [ ] Set `SECOND_NIGHT` to true in `web/components/Stage.tsx`, and play both nights with sound.
+
 ---
 
 ## Task 5: Hearing whether you spoke

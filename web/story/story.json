@@ -673,5 +673,248 @@
   "pos": "front",
   "text": "माया मर गई थी। एक ने उसकी राख की रखवाली की, एक अस्थियाँ गंगा ले गया, और एक ने उसे जिलाया। किसका हक़ बनता है? और क्यों?",
   "en": "Maya had died. One guarded her ashes, one took her bones to the Ganga, and one brought her back. Who has earned her hand? And why?"
+ },
+ {
+  "id": "n1",
+  "scene": "secondIntro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "far",
+  "text": "<happy>[LAUGH] कहा था ना, अब नहीं उड़ूँगा? झूठ बोला था!",
+  "en": "I said I would not fly away again, didn't I? I lied!"
+ },
+ {
+  "id": "n2",
+  "scene": "secondIntro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "एक रात और, राजा। नियम वही हैं। मैं कहानी सुनाऊँ, तो तुम चुप।",
+  "en": "One more night, King. The rules are the same. While I tell a tale, you stay silent."
+ },
+ {
+  "id": "n3",
+  "scene": "secondIntro",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindRight",
+  "text": "<whisper>और याद रखना... कल तुमने जो कहा, मुझे सब याद है।",
+  "en": "And remember... I have not forgotten what you said last night."
+ },
+ {
+  "id": "c1",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "तारा ने बचपन में अपने दोस्त को एक वचन दिया था। शादी की रात, वह सबसे पहले उससे मिलने आएगी।",
+  "en": "As a girl, Tara made her friend a promise. On her wedding night, she would come to see him first."
+ },
+ {
+  "id": "c2",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "शादी की रात आई। तारा ने अपने पति को सब सच बता दिया।",
+  "en": "The wedding night came. Tara told her husband the whole truth."
+ },
+ {
+  "id": "c3",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<sad>पति बहुत देर तक चुप रहा। [SIGH] फिर बोला, वचन दिया है, तो जाओ।",
+  "en": "Her husband was silent for a long time. Then he said: you gave your word, so go."
+ },
+ {
+  "id": "c4",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "<fear>गहनों से लदी तारा, अँधेरे जंगल में अकेली चली। तभी एक चोर सामने आ गया!",
+  "en": "Covered in jewels, Tara walked into the dark forest alone. Then a thief stepped in front of her!"
+ },
+ {
+  "id": "c5",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "behindLeft",
+  "text": "<whisper>राजा... वह आवाज़ तुमने भी सुनी?",
+  "en": "King... did you hear that sound too?"
+ },
+ {
+  "id": "c6",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "तारा ने कहा, पहले मुझे वचन निभाने दो। लौटते समय सारे गहने ले लेना।",
+  "en": "Tara said: let me keep my promise first. Take all my jewels on my way back."
+ },
+ {
+  "id": "c7",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "right",
+  "text": "<happy>और चोर मान गया! [LAUGH]",
+  "en": "And the thief agreed!"
+ },
+ {
+  "id": "c8",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "दोस्त ने उसे देखा, तो उसकी आँखें भर आईं। बोला, तुम आईं, यही बहुत है। अब घर जाओ।",
+  "en": "When her friend saw her, his eyes filled with tears. He said: you came, and that is enough. Now go home."
+ },
+ {
+  "id": "c9",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "front",
+  "text": "<shout>राजा! सो गए क्या?",
+  "en": "King! Have you fallen asleep?"
+ },
+ {
+  "id": "c10",
+  "scene": "promise",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "लौटते समय चोर वहीं खड़ा था। पर उसने एक भी गहना नहीं लिया।",
+  "en": "On her way back, the thief was still standing there. But he did not take a single jewel."
+ },
+ {
+  "id": "c11",
+  "scene": "promiseRiddle",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "front",
+  "text": "बोलो राजा! सबसे बड़ा त्याग किसका था? पति का, चोर का, या दोस्त का? और क्यों?",
+  "en": "Speak, King! Who gave up the most: the husband, the thief or the friend? And why?"
+ },
+ {
+  "id": "m1",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>कल के शब्द आसान थे। आज सारे शब्द एक जैसे सुनाई देंगे।",
+  "en": "Last night's words were easy. Tonight they will all sound alike."
+ },
+ {
+  "id": "y1",
+  "scene": "warning",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<whisper>अब एक सच सुनो, राजा। जिस योगी ने तुम्हें मुझे लाने भेजा... वह तुम्हें मारना चाहता है।",
+  "en": "Now hear a truth, King. The yogi who sent you to fetch me... means to kill you."
+ },
+ {
+  "id": "y2",
+  "scene": "warning",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "वह कहेगा, सिर झुकाकर प्रणाम करो। और जैसे ही तुम झुकोगे, उसकी तलवार चलेगी।",
+  "en": "He will tell you to bow your head. And the moment you bow, his sword will fall."
+ },
+ {
+  "id": "y3",
+  "scene": "warning",
+  "role": "betaal",
+  "kind": "trick",
+  "pos": "front",
+  "text": "<fear>वह रहा! तुम्हारे ठीक सामने!",
+  "en": "There he is! Right in front of you!"
+ },
+ {
+  "id": "y4",
+  "scene": "warning",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindRight",
+  "text": "<whisper>तो उससे कहना... पहले आप करके दिखाइए।",
+  "en": "So say to him... first, show me how it is done."
+ },
+ {
+  "id": "y5",
+  "scene": "freed",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "back",
+  "text": "योगी ने सिर झुकाया... और इस बार तलवार तुम्हारी थी।",
+  "en": "The yogi bowed his head... and this time, the sword was yours."
+ },
+ {
+  "id": "y6",
+  "scene": "freed",
+  "role": "betaal",
+  "kind": "tell",
+  "pos": "behindLeft",
+  "text": "<happy>तुमने मेरी बात सुनी, राजा। अब मैं सच में नहीं उड़ूँगा।",
+  "en": "You listened to me, King. This time I truly will not fly away."
+ },
+ {
+  "id": "rhyme_0",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>पल... पल।",
+  "en": "moment"
+ },
+ {
+  "id": "rhyme_1",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>बल... बल।",
+  "en": "strength"
+ },
+ {
+  "id": "rhyme_2",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>फल... फल।",
+  "en": "fruit"
+ },
+ {
+  "id": "rhyme_3",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>जल... जल।",
+  "en": "water"
+ },
+ {
+  "id": "rhyme_4",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>कल... कल।",
+  "en": "tomorrow"
+ },
+ {
+  "id": "rhyme_5",
+  "scene": "rhyme",
+  "role": "betaal",
+  "kind": "test",
+  "pos": "behindLeft",
+  "text": "<whisper>छल... छल।",
+  "en": "trick"
  }
 ]

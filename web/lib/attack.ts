@@ -10,7 +10,7 @@ export type Beliefs = { earlier: string; now: string; saidEarlier?: string; said
 const EMOTIONS = ["happy", "sad", "angry", "fear", "confused", "whisper", "shout"];
 // "ढूंढती हो", "कर रही हो": the King spoken to as a woman. Prism misses this, so code checks it.
 const FEMININE = /(?:ती|रही) हो(?![\u0900-\u097F])/;
-const NAMES = new RegExp("\\b(suraj|chandan|meera|maya)\\b|सूरज|चंदन|चन्दन|मीरा|माया".normalize(), "i");
+const NAMES = new RegExp("\\b(suraj|chandan|meera|maya|tara)\\b|सूरज|चंदन|चन्दन|मीरा|माया|तारा".normalize(), "i");
 // The writer sometimes ends a Hindi question with a full stop.
 const QUESTION = /(क्या|क्यों|कैसे|कौन|किस|कहाँ)[^।?]*।$/;
 const WOMAN = new RegExp("\\b(woman|women|girl|lady|wife|bride|she|her)\\b|औरत|स्त्री|महिला|लड़की|पत्नी|दुल्हन".normalize(), "i");

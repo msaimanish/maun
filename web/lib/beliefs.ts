@@ -2,7 +2,7 @@ import type { Sarvam } from "./sarvam";
 import { didSpeak } from "./silence";
 import { lineById, linesFor } from "./story";
 
-export type Riddle = "heads" | "suitors" | "quickHeads" | "quickSuitors" | "defence";
+export type Riddle = "heads" | "suitors" | "quickHeads" | "quickSuitors" | "promise" | "defence";
 export type Answer = {
   /** He gave a reason. Also true when we couldn't check, because that isn't the player's fault. */
   ok: boolean;
@@ -13,7 +13,7 @@ export type Answer = {
 };
 
 const LONGEST = 300;
-const NAMES = /\b(suraj|chandan|meera|maya|vikram|betaal)\b/i;
+const NAMES = /\b(suraj|chandan|meera|maya|tara|vikram|betaal)\b/i;
 
 // The example is from another tale on purpose. The model copied one about this tale into players' answers.
 const READER = `You read a player's spoken answer to a riddle in an old Indian folk tale.
@@ -43,6 +43,7 @@ const ASKED: Record<Riddle, string> = {
   suitors: tale("suitorsDeeds", "suitorsRiddle"),
   quickHeads: lineById("z1").en,
   quickSuitors: lineById("z2").en,
+  promise: tale("promise", "promiseRiddle"),
   defence: lineById("b1").en, // unless he used the player's own words
 };
 

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getDb } from "../../../lib/server";
 import { summarise } from "../../../lib/stats";
+import { isRhyme } from "../../../lib/whisper";
 
 /** Compares in constant time, so the reply's speed gives nothing away. */
 function rightKey(given: string): boolean {
@@ -17,7 +18,11 @@ export async function GET(request: Request) {
   try {
     const choices = await getDb().readChoices();
     return Response.json(
-      { whisper: summarise(choices, "whisper"), grief: summarise(choices, "grief") },
+      {
+        whisper: summarise(choices.filter(c => !isRhyme(c.target)), "whisper"),
+        rhyme: summarise(choices.filter(c => isRhyme(c.target)), "whisper"),
+        grief: summarise(choices, "grief"),
+      },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (e) {

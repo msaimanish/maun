@@ -1,6 +1,6 @@
 import { getDb } from "../../../lib/server";
 
-const MODES = ["full", "quick"];
+const MODES = ["full", "quick", "second"];
 
 /** Starts a play. Without one, the game still runs, but nothing reaches Sarvam. */
 export async function POST(request: Request) {

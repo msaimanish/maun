@@ -16,14 +16,21 @@ function result({ test, shown, target, picked }: Choice): string {
   return `The real grief was ${place(target)}. The man you touched, ${place(picked)}, was ${FEELINGS[picked.split("_")[2]]}.`;
 }
 
-export function Ending({ won, choices }: { won: boolean; choices: Choice[] }) {
+/** How the first or second night ended. A player who wins the first can carry him again. */
+export function Ending({ title, choices, onSecondNight }: { title: string; choices: Choice[]; onSecondNight?: () => void }) {
   return (
     <div className="ending">
-      <h1>{won ? "Your silence won" : "Betaal flew back to his tree"}</h1>
+      <h1>{title}</h1>
       {choices.length > 0 && (
         <>
           <h2>What your ears told you</h2>
           <ul>{choices.map(c => <li key={c.test}>{result(c)}</li>)}</ul>
+        </>
+      )}
+      {onSecondNight && (
+        <>
+          <p className="premise">He has one more tale, a harder whisper, and a long memory.</p>
+          <button type="button" className="done" onClick={onSecondNight}>Carry him a second night</button>
         </>
       )}
     </div>
