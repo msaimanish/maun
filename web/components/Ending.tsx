@@ -1,4 +1,4 @@
-import { lineById, wordOf, type Language } from "../lib/story";
+import { meaningOf, wordOf, type Language } from "../lib/story";
 import type { Choice } from "../lib/tale";
 import type { Keepsake } from "../lib/keepsake";
 import { Card } from "./Card";
@@ -9,7 +9,7 @@ const FEELINGS: Record<string, string> = { happy: "glad", angry: "angry" };
 function result({ test, shown, target, picked }: Choice, language: Language): string {
   const right = picked === target;
   if (test === "whisper") {
-    const name = (id: string) => (language === "en" ? `"${wordOf(id, "en").toLowerCase()}"` : `${wordOf(id, "hi")} (${lineById(id).en})`);
+    const name = (id: string) => (language === "en" ? `"${wordOf(id, "en").toLowerCase()}"` : `${wordOf(id, language)} (${meaningOf(id, language)})`);
     return right ? `He whispered ${name(target)}, and you heard it.` : `He whispered ${name(target)}. You touched ${name(picked)}.`;
   }
   const place = (id: string) => GRIEF_PLACES[shown.indexOf(id)].toLowerCase();

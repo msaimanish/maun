@@ -289,9 +289,20 @@ Manish asked for a premium game and approved this list. Each piece is pushed whe
 - [x] 5. About 150 harder test clips: numbers, names, mixed languages, long lines, odd tags and repeats. Some have no laugh or cry at all, to check the listener too. Then a better report.
 - [ ] Manish does the blind listening test: `python studio/blind.py`.
 - [x] 6. The whole game in English.
-- [ ] Manish approves the English clips. Then set `ENGLISH_READY` to true.
+- [x] Manish approves the English clips. Then set `ENGLISH_READY` to true.
 - [x] 7. Replay any chapter, and an ending card to share.
 - [x] Retake the README's pictures with the new people.
+
+## Added on 26 December: Telugu
+
+Manish asked for it. It works the way English does, and stays hidden until its clips are approved.
+
+- [x] Test the words, the cards, saved choices, the report, the silence check and the live attack in Telugu, with fakes.
+- [x] Give each language its own entry in `LANGUAGES` in `web/lib/story.ts`, so nothing falls back to Hindi unnoticed.
+- [ ] Manish approves the Telugu words in `web/story/telugu.json`. Change them before recording, because a changed line needs new takes.
+- [ ] Record the clips. Then Manish reviews every line.
+- [ ] Set `TELUGU_READY` to true. A test fails if any clip is missing.
+- [ ] Manish plays it through in Telugu, and checks that the live attack sounds natural.
 
 ---
 

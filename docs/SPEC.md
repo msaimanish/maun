@@ -18,7 +18,7 @@ Win the Beta Testers track. Sarvam asks for three things there: push the new mod
 
 ## The game
 
-The player wears headphones. The story plays out in a 3D night forest behind the words, with three torches and English subtitles under the Hindi.
+The player wears headphones. The story plays out in a 3D night forest behind the words, with three torches and English subtitles under his words.
 
 | # | Scene | Rule | What happens |
 |---|---|---|---|
@@ -69,7 +69,7 @@ The torch rules are the same, and there's no way to lose. Last night's belief st
 ## Listening for speech
 
 1. A speech detector in the browser (`@ricky0123/vad-web`) finds clips that contain a voice. Everything else never leaves the player's computer, which protects privacy and saves credits.
-2. The torches shiver as soon as a voice starts. After 0.6 seconds of speech, and again at 1.5, what's been said so far goes to Saaras V4, so Betaal can cut in mid-sentence. The whole clip goes when the voice stops, unless he has already reacted. This check asks for Hindi, because short snippets of Betaal's own voice otherwise come back in other scripts and can't be recognised.
+2. The torches shiver as soon as a voice starts. After 0.6 seconds of speech, and again at 1.5, what's been said so far goes to Saaras V4, so Betaal can cut in mid-sentence. The whole clip goes when the voice stops, unless he has already reacted. This check asks for the language Betaal is speaking, because short snippets of Betaal's own voice otherwise come back in other scripts and can't be recognised.
 3. It counts as speaking only if there's at least one real word (laughs and hums aren't words) and it isn't Betaal's own voice coming back through the microphone.
 
 If Saaras fails or is slow, the player isn't punished. **When in doubt, they stayed silent.**
@@ -80,7 +80,7 @@ If Saaras fails or is slow, the player isn't punished. **When in doubt, they sta
 2. Sarvam 105B extracts one belief, as a single plain sentence.
 3. Prism scores whether the two beliefs pull against each other, from 0 to 1. Each belief comes with the player's words, as `belief (He said: answer)`, because a short belief loses details like the ashes. On the 20 pairs in `scripts/pairs.json`, this caught 9 of 10 clashes with 1 false accusation, against 7 and 2 for beliefs alone.
 4. At 0.4 or more, Betaal attacks the contradiction. Below that, he challenges the weaker reason and never claims a contradiction. Manish lowered this from 0.6 on 25 December. Adjust it using `scripts/contradiction_test.py`.
-5. Sarvam 105B writes four lines in Hindi and English. For a contradiction he works from the player's own answers, with names taken out. For a challenge he sees only the beliefs. Prism checks each one: is it true to both beliefs, is the clash clear, is the Hindi right, and does the subtitle match? Code checks it can be performed. The line with the best weakest score wins. If none reaches 0.5, he writes again, up to three times in all, then a saved line plays. A challenge is checked differently (is it fair to one belief, does it raise a real doubt, does it avoid accusing him?) and needs 0.6. `web/lib/attack.ts` is the game's version, and `scripts/attack_writer.py` was the first.
+5. Sarvam 105B writes four lines in Betaal's language, with English for the subtitle. For a contradiction he works from the player's own answers, with names taken out. For a challenge he sees only the beliefs. Prism checks each one: is it true to both beliefs, is the clash clear, is the language right, and does the subtitle match? Code checks it can be performed. The line with the best weakest score wins. If none reaches 0.5, he writes again, up to three times in all, then a saved line plays. A challenge is checked differently (is it fair to one belief, does it raise a real doubt, does it avoid accusing him?) and needs 0.6. `web/lib/attack.ts` is the game's version, and `scripts/attack_writer.py` was the first.
 6. The performed voice records it while the player walks (lines `k3` and `k4`, then wind and footsteps). The game matches its loudness to the recorded lines.
 7. If that takes more than 20 seconds or fails, Bulbul V4 Flash says it without tags. If that fails too, play saved line `b1` or `b2`.
 
@@ -125,9 +125,9 @@ One Next.js site on Vercel's free plan. No other server.
 | Route | Takes | Returns |
 |---|---|---|
 | `POST /api/play` | JSON: `mode` (`full`, `quick` or `second`) | `{playId}` or `{full: true}` |
-| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds), `language` (`hi` or `en`) | `{spoke, text}`, plus `failed` when it couldn't check |
+| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds), `language` (`hi`, `en` or `te`) | `{spoke, text}`, plus `failed` when it couldn't check |
 | `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors`, `promise`, `defence` or Quick Play's two), and for a defence the `accusation` it answers | `{ok, belief, english}` |
-| `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow`, `language` | `{hi, en, audio, voice, kind}`, with `hi` empty in English or `{saved: true}` |
+| `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow`, `language` (the same three) | `{said, en, audio, voice, kind}`, with `said` empty in English, or `{saved: true}` |
 | `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
 | `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for each test |
 
@@ -136,7 +136,7 @@ One Next.js site on Vercel's free plan. No other server.
 | Use | Request |
 |---|---|
 | Voice | `POST /text-to-speech`, JSON `{text, language_code, speaker, model, output_audio_codec}`. Audio is base64, in `audios[]`. |
-| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown` (for the silence check, the language Betaal is speaking), `file`. At most 30 seconds. |
+| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown` (for the silence check, the language Betaal is speaking, and for Telugu recordings, `te-IN`), `file`. At most 30 seconds. |
 | Writing | `POST /v1/chat/completions`, `model=sarvam-105b`, with `response_format` JSON schema |
 | Judging | `POST /v2/systemone`, `model=sarvam-prism`, `{state, questions}`. Read `answers.q.noul`. |
 
@@ -164,7 +164,7 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - White words with torchlight as the only colour, one typeface. If a browser can't draw 3D, the words appear on a black page and the game still works.
 - The screen doesn't repeat the rules. Betaal gives them in the intro, and Manish removed "Stay silent" and "Speak now" on 26 December. A line at the bottom appears only for what the player couldn't know, such as being offline, needing headphones or having no microphone.
 - Slow devices get fewer pixels, and anyone who asks for reduced motion gets a still camera.
-- One settings panel, which Manish asked for on 26 December: the volume of the voices, the forest and the music, Hindi and English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
+- One settings panel, which Manish asked for on 26 December: the volume of the voices, the forest and the music, Betaal's words with English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
 - Betaal's place in 3D: `behindLeft`, `behindRight`, `left`, `right`, `front`, `back`, `far`. Use the browser's `PannerNode` with `HRTF`.
 - Quiet wind and footsteps while walking. Make these in code or use sounds with a clear licence.
 - **Lips.** `lib/lips.ts` reads the shape of Betaal's mouth from the sound itself, 60 times a second: strength near 800 Hz opens the jaw, above 1800 Hz stretches the lips, and neither rounds them. So it works for live attacks too. His lips stay still for the whispered, rhyming and grieving clips, or players could read the answers from them.
@@ -175,7 +175,20 @@ create table choices (id bigserial primary key, play_id uuid not null references
 
 ## Languages
 
-Betaal speaks Hindi or English, chosen on the first screen. `web/story/english.json` holds the English words and tags for every line in `story.json`. The scenes, timing and staging are shared. English clips are `en_<line>.mp3`, and players' choices are saved with the same mark, so the two languages never mix in the report. English stays hidden (`ENGLISH_READY` in `web/lib/story.ts`) until Manish has approved every clip. Players may answer in any language.
+Betaal speaks Hindi, English or Telugu, chosen on the first screen. Manish asked for Telugu on 26 December. The scenes, timing and staging are shared, and players may answer in any language.
+
+| Language | Words and tags | Clips and saved choices | Shown to players when |
+|---|---|---|---|
+| Hindi | `web/story/story.json` | `<line>` | always |
+| English | `web/story/english.json` | `en_<line>` | `ENGLISH_READY` is true |
+| Telugu | `web/story/telugu.json` | `te_<line>` | `TELUGU_READY` is true |
+
+- Both switches are in `web/lib/story.ts`. Each stays off until Manish has approved every clip in that language. While developing, all three show.
+- The mark on a saved choice keeps the languages apart in the report.
+- In Hindi and Telugu, the subtitle is his own words with English beneath. In English there is only one line.
+- The words that rhyme in Telugu aren't the Hindi ones, so `web/lib/story.ts` also says what they mean.
+- A live attack in Telugu follows the Hindi rules: Telugu script only, the familiar "నువ్వు", the same lengths and the same checks. The code also refuses the polite "మీరు".
+- Telugu letters come from Tiro Telugu, the sister of the Hindi typeface. The browser fetches it only when there is Telugu on the screen.
 
 ## Chapters and the ending card
 
@@ -184,4 +197,4 @@ Betaal speaks Hindi or English, chosen on the first screen. `web/story/english.j
 
 ## Not in scope
 
-User accounts, multiplayer, more tales after the second night, voice cloning, languages other than Hindi and English, adaptive difficulty, and an app store version.
+User accounts, multiplayer, more tales after the second night, voice cloning, languages other than Hindi, English and Telugu, adaptive difficulty, and an app store version.

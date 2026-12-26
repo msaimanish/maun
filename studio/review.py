@@ -3,7 +3,7 @@ Approve puts the clip in the game. Redo asks record.py for new takes next time i
 import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from record import OUT, ROOT, STORY, append, current_takes, load, script, verdict
+from record import LANGUAGES, OUT, ROOT, STORY, append, current_takes, language_of, load, script, verdict
 from sounds import level, read_wav, to_mp3
 
 AUDIO = ROOT / "web" / "public" / "audio"
@@ -21,6 +21,7 @@ def page_data():
             continue
         last = verdict(line, takes, reviews)
         rows.append({"id": line["id"], "scene": line["scene"], "text": line["text"], "en": line["en"],
+                     "language": LANGUAGES[language_of(line["id"])].name,
                      "last": last and {k: last[k] for k in ("take", "action", "feeling")},
                      # The computer's opinion stays hidden until he has given his, so it can't sway him.
                      "takes": [{"take": t["take"], **({"problems": t["problems"], "heard": t["heard"]} if last else {})}
@@ -56,7 +57,9 @@ async function show(){
   const approved=r=>r.last?.action==="approve";
   rows.sort((a,b)=>approved(a)-approved(b)); // what still needs his ears comes first
   document.querySelector("#count").textContent=rows.filter(r=>!approved(r)).length+" lines still to approve, "+rows.filter(approved).length+" done. Score how right the feeling is, from 1 to 5, then approve or redo.";
-  main.replaceChildren(...rows.map(r=>{
+  let group="";
+  main.replaceChildren(...rows.flatMap(r=>{
+    const title=r.language+(approved(r)?", approved":", to approve"),heading=title===group?[]:[make("h2",title)];group=title;
     const s=make("section","",r.last?.action);
     s.append(make("div",r.scene+" / "+r.id+(r.last?"  "+(r.last.action==="approve"?"Approved take ":"Redo asked at take ")+r.last.take:""),"dim"),make("div",r.text,"hi"),make("div",r.en,"dim"));
     for(const t of r.takes){
@@ -70,7 +73,7 @@ async function show(){
         if(reply.ok)show();else note.textContent=await reply.text()};d.append(b)}
       if(t.problems)note.textContent="Automatic check: "+(t.problems.join(", ")||"clean")+". Heard: "+(t.heard??"nothing");
       d.append(note);s.append(d)}
-    return s}))}
+    return [...heading,s]}))}
 show()</script></html>"""
 
 class Handler(BaseHTTPRequestHandler):

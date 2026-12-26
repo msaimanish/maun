@@ -83,6 +83,6 @@ test("an English attack is performed in English", async () => {
   askJson.mockResolvedValue({ thought: "x", lines: [line] });
   const body = JSON.stringify({ playId: "p", earlier: "The body is nothing.", now: "Loving her ashes matters.", language: "en" });
   const reply = await (await attack(new Request("http://localhost/api/attack", { method: "POST", body }))).json();
-  expect(reply).toMatchObject({ hi: "", en: line.en, voice: "performed" });
+  expect(reply).toMatchObject({ said: "", en: line.en, voice: "performed" });
   expect((speak.mock.calls[0] as unknown[])[0]).toMatchObject({ text: `<angry>${line.en}`, language: "en" });
 });

@@ -3,7 +3,9 @@ python record.py --scene heads headsRiddle     one or more scenes
 python record.py --all                         every line that still needs a take
 python record.py --only h3                     new takes of one line, even if it's approved
 python record.py --english                     the English lines that still need a take
-It says what it will cost and waits for a yes. Then run review.py to listen and approve."""
+python record.py --telugu                      the Telugu lines that still need a take
+It says what it will cost and waits for a yes. Add --dry-run to see only the lines and the cost.
+Then run review.py to listen and approve."""
 import argparse
 import base64
 import json
@@ -27,13 +29,32 @@ class Take:
     warnings: list
     request_id: str
 
-def script(folder=STORY):
-    """Every line of the game. An English line is its Hindi twin with other words, and its name starts with en_."""
-    story, english = (json.loads((folder / f"{name}.json").read_text("utf-8")) for name in ("story", "english"))
-    return story + [{**line, "id": f"en_{line['id']}", "text": english[line["id"]]} for line in story]
+@dataclass(frozen=True)
+class Language:
+    name: str
+    prefix: str  # what its line names start with
+    words: str   # its file in web/story
+    speaks: str  # the code for the voice
+    hears: str   # the code for the transcriber
 
-def is_english(line_id):
-    return line_id.startswith("en_")
+# The transcriber guesses Hindi and English. It wrote single Hindi words in English letters, so Telugu isn't left to a guess.
+LANGUAGES = {"hi": Language("Hindi", "", "story.json", "hi-IN", "unknown"),
+             "en": Language("English", "en_", "english.json", "en-IN", "unknown"),
+             "te": Language("Telugu", "te_", "telugu.json", "te-IN", "te-IN")}
+
+def language_of(line_id):
+    return next((code for code, l in LANGUAGES.items() if l.prefix and line_id.startswith(l.prefix)), "hi")
+
+def script(folder=STORY):
+    """Every line of the game. An English or Telugu line is its Hindi twin with other words and a prefix on its name.
+    A language whose words aren't written yet is left out."""
+    story = json.loads((folder / "story.json").read_text("utf-8"))
+    lines = list(story)
+    for language in LANGUAGES.values():
+        if language.prefix and (folder / language.words).exists():
+            words = json.loads((folder / language.words).read_text("utf-8"))
+            lines += [{**line, "id": language.prefix + line["id"], "text": words[line["id"]]} for line in story]
+    return lines
 
 def load(path):
     return [json.loads(l) for l in path.read_text("utf-8").splitlines()] if path.exists() else []
@@ -87,14 +108,15 @@ def perform(text, voice, language="hi-IN"):
 
 def record_line(line, voice, takes, perform, transcribe, earlier=()):
     results, number = list(earlier), max((t["take"] for t in takes), default=0)
+    language = LANGUAGES[language_of(line["id"])]
     while needs_another(results):
         number += 1
-        take = perform(line["text"], voice, "en-IN" if is_english(line["id"]) else "hi-IN")
+        take = perform(line["text"], voice, language.speaks)
         wav = OUT / "takes" / f"{line['id']}_{number}.wav"
         wav.parent.mkdir(parents=True, exist_ok=True)
         wav.write_bytes(take.wav)
         try:
-            heard = transcribe(take.wav)
+            heard = transcribe(take.wav, language=language.hears)
             scores = {k: round(v, 3) for k, v in sound_scores(wav).items() if v >= 0.02}
             problems = judge(line["text"], heard, scores)
         except SarvamError as e:
@@ -115,21 +137,28 @@ def main():
     which.add_argument("--scene", nargs="+")
     which.add_argument("--all", action="store_true")
     which.add_argument("--only")
-    which.add_argument("--english", action="store_true")
+    for code in ("en", "te"):
+        which.add_argument(f"--{LANGUAGES[code].name.lower()}", dest="language", action="store_const", const=code)
+    args.add_argument("--dry-run", action="store_true")
     a = args.parse_args()
-    if not MODEL.exists():
-        raise SystemExit(f"The sound model is missing. Get it with:\ncurl -o {MODEL} {MODEL_URL}")
-    story = script()
+    if a.language and not (STORY / LANGUAGES[a.language].words).exists():
+        raise SystemExit(f"web/story/{LANGUAGES[a.language].words} isn't written yet.")
+    story = script(STORY)
     voices = json.loads((STORY / "voices.json").read_text("utf-8"))
     takes, reviews = load(OUT / "takes.jsonl"), load(OUT / "reviews.jsonl")
     if a.only:
         lines = [l for l in story if l["id"] == a.only]
     else:
-        lines = to_record([l for l in story if is_english(l["id"]) == a.english and (a.all or a.english or l["scene"] in a.scene)], voices, takes, reviews)
+        lines = to_record([l for l in story if language_of(l["id"]) == (a.language or "hi")
+                           and (not a.scene or l["scene"] in a.scene)], voices, takes, reviews)
     if not lines:
         raise SystemExit("Nothing to record. Everything here is approved or waiting for review.")
     count, calls, rupees = estimate(lines)
     print(f"{count} lines, at most {calls} calls ({calls // 2} voice, {calls // 2} transcription), at most about {rupees:.1f} rupees.")
+    if a.dry_run:
+        return print(" ".join(l["id"] for l in lines))
+    if not MODEL.exists():
+        raise SystemExit(f"The sound model is missing. Get it with:\ncurl -o {MODEL} {MODEL_URL}")
     if input("Record them? (yes/no) ").strip().lower() != "yes":
         raise SystemExit("Nothing recorded.")
     for line in lines:

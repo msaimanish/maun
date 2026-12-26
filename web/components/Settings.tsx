@@ -2,6 +2,7 @@
 
 import { useRef, useSyncExternalStore } from "react";
 import { BRIGHTEST, DARKEST, DEFAULTS, QUIETEST, settings, type Settings as All } from "../lib/settings";
+import { LANGUAGES } from "../lib/story";
 
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get, () => DEFAULTS);
 
@@ -43,6 +44,7 @@ export function Pick<K extends keyof All>({ name, label, options, hint }: PickPr
 /** The tale waits while this is open, and nothing the player says counts. */
 export function Settings({ onOpen, onClose, flat }: { onOpen: () => void; onClose: () => void; flat: boolean }) {
   const box = useRef<HTMLDialogElement>(null);
+  const { language } = useSettings();
   const open = () => {
     onOpen();
     box.current?.showModal();
@@ -59,7 +61,7 @@ export function Settings({ onOpen, onClose, flat }: { onOpen: () => void; onClos
           <Slider name="voices" label="Betaal's voice" min={QUIETEST} max={1} />
           <Slider name="forest" label="Wind and footsteps" min={0} max={1} />
           <Slider name="music" label="Music" min={0} max={1} />
-          <Pick name="words" label="Words on screen" options={[["both", "Hindi and English"], ["english", "English only"]]} />
+          {language !== "en" && <Pick name="words" label="Words on screen" options={[["both", `${LANGUAGES[language].label} and English`], ["english", "English only"]]} />}
           <Pick name="large" label="Size of the words" options={[[false, "Normal"], [true, "Large"]]} />
           {!flat && (
             <>

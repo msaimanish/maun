@@ -1,7 +1,7 @@
 import { isEnd, next, ruleFor, start, type Event, type Mode, type Scene, type State } from "./game";
 import { dealGrief } from "./grief";
 import type { Kind } from "./attack";
-import { lineById, linesFor, plain } from "./story";
+import { lineById, linesFor, saidIn, type Language } from "./story";
 import { dealRhyme, dealWhisper } from "./whisper";
 
 export type Player = {
@@ -22,8 +22,8 @@ export type Player = {
 export type Cards = { test: "whisper" | "grief"; shown: string[]; target: string; repeated: boolean };
 export type Choice = { test: Cards["test"]; shown: string[]; target: string; picked: string };
 
-/** A line made from the player's own two answers. There is no Hindi when he's speaking English. */
-export type Attack = { hi: string; en: string; audio: string; voice: "performed" | "fast"; kind: Kind };
+/** A line made from the player's own two answers. "said" is empty when he's speaking English, because "en" already has it. */
+export type Attack = { said: string; en: string; audio: string; voice: "performed" | "fast"; kind: Kind };
 
 export type View = {
   state: State;
@@ -77,10 +77,10 @@ function cuesFor(scene: Scene, cards: Cards | null): Cue[] {
 }
 
 /** What he's saying, or said last. His own attack takes the place of a saved one. */
-export function wordsOf({ line, attack }: Pick<View, "line" | "attack">): { hi: string; en: string } | null {
+export function wordsOf({ line, attack }: Pick<View, "line" | "attack">, language: Language): { said: string; en: string } | null {
   if (!line) return null;
-  if (attack && SAVED_ATTACKS.includes(line)) return { hi: attack.hi, en: attack.en };
-  return { hi: plain(lineById(line).text), en: lineById(line).en };
+  if (attack && SAVED_ATTACKS.includes(line)) return { said: attack.said, en: attack.en };
+  return { said: language === "en" ? "" : saidIn(line, language), en: lineById(line).en };
 }
 
 const FRESH = { line: null, waiting: false, reacting: false, musing: false, attack: null, cards: null, choices: [], over: false };
@@ -273,7 +273,7 @@ export class Tale {
     const line = lineById(own ? SAVED_ATTACKS[0] : id);
     this.voice.walk(line.kind === "walk");
     this.show({ line: line.id });
-    if (own) await this.voice.playData(attack.audio, line.pos, attack.hi || attack.en);
+    if (own) await this.voice.playData(attack.audio, line.pos, attack.said || attack.en);
     else await this.voice.play(id, pos);
   }
 

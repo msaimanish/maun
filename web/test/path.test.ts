@@ -162,7 +162,7 @@ test("he uses a saved attack, and an answer counts only while it's wanted", asyn
   expect(g.ids().at(-1)).toMatch(/^b[12]$/);
 });
 
-const ATTACK: Attack = { hi: "पहले शरीर कुछ नहीं। अब राख?", en: "First the body was nothing. Now ashes?", audio: "his-attack", voice: "performed", kind: "contradiction" };
+const ATTACK: Attack = { said: "पहले शरीर कुछ नहीं। अब राख?", en: "First the body was nothing. Now ashes?", audio: "his-attack", voice: "performed", kind: "contradiction" };
 /** Up to the second riddle, answered with an attack on its way. */
 async function toAttack(attack: Attack | null, seconds: number) {
   const g = await begin();
@@ -185,16 +185,16 @@ test("he walks in silence until his attack is ready, then uses the player's own 
   expect(g.walking()).toBe(false);
   await g.until("defence");
   expect(g.played.at(-1)).toEqual({ id: "his-attack", pos: "behindLeft" });
-  expect(wordsOf(g.tale.view)).toEqual({ hi: ATTACK.hi, en: ATTACK.en }); // still on screen while they answer
+  expect(wordsOf(g.tale.view, "hi")).toEqual({ said: ATTACK.said, en: ATTACK.en }); // still on screen while they answer
   answer(g);
   await g.wait(0.5);
-  expect(wordsOf(g.tale.view)?.en).toContain("I give in");
+  expect(wordsOf(g.tale.view, "hi")?.en).toContain("I give in");
 });
 test("if nothing comes, he uses a saved line", async () => {
   const g = await toAttack(null, 10);
   await g.until("defence");
   expect(g.ids().at(-1)).toMatch(/^b[12]$/);
-  expect(wordsOf(g.tale.view)?.en).toMatch(/Prove it|one more reason/);
+  expect(wordsOf(g.tale.view, "hi")?.en).toMatch(/Prove it|one more reason/);
 });
 test("speaking while he thinks costs a torch, and his attack still comes", async () => {
   const g = await toAttack(ATTACK, 10);
@@ -233,7 +233,7 @@ test("Quick Play: two riddles, then his attack, and it's over", async () => {
   await g.wait(8);
   expect(g.ids()).toEqual(["i1", "i4", "z1", "a1", "z2", "a1", "k3", "k4", "p1", "his-attack"]);
   expect(g.tale.view).toMatchObject({ over: true, state: { scene: "quickEnd" } });
-  expect(wordsOf(g.tale.view)?.en).toBe(ATTACK.en);
+  expect(wordsOf(g.tale.view, "hi")?.en).toBe(ATTACK.en);
 });
 
 test("leaving the page pauses him, and he goes on with the same line", async () => {

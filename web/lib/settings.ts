@@ -1,4 +1,4 @@
-import type { Language } from "./story";
+import { readLanguage, type Language } from "./story";
 
 export type Settings = {
   /** What Betaal speaks. It's chosen on the first screen, because a tale can't change halfway. */
@@ -34,7 +34,7 @@ export function parse(stored: string | null): Settings {
   };
   const oneOf = <T extends string>(key: keyof Settings, ...allowed: T[]) => allowed.find(a => a === was[key]) ?? (DEFAULTS[key] as T);
   return {
-    language: oneOf("language", "hi", "en"),
+    language: readLanguage(was.language),
     voices: number("voices", QUIETEST, 1),
     forest: number("forest", 0, 1),
     music: number("music", 0, 1),

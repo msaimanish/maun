@@ -3,7 +3,7 @@ import { attackKind, cleanAttack, firstReady, writeAttack } from "../lib/attack"
 import type { Sarvam } from "../lib/sarvam";
 const ok = { emotion: "angry", hi: "पहले तुमने कहा शरीर कुछ नहीं। अब राख से प्रेम?", en: "First the body was nothing. Now you love ashes?" };
 test("a good attack gets its tag", () => {
-  expect(cleanAttack(ok)).toEqual({ text: `<angry>${ok.hi}`, plain: ok.hi, en: ok.en });
+  expect(cleanAttack(ok)).toEqual({ text: `<angry>${ok.hi}`, plain: ok.hi, en: ok.en, language: "hi" });
 });
 test("bad attacks are refused", () => {
   expect(cleanAttack({ ...ok, emotion: "lust" })).toBeNull();

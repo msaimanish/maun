@@ -10,7 +10,7 @@ export function readChoice(raw: unknown): Choice | null {
   const { test, shown, target, picked } = (raw ?? {}) as Record<string, unknown>;
   if (!Array.isArray(shown) || typeof target !== "string" || typeof picked !== "string") return null;
   if (!shown.every(id => typeof id === "string") || !shown.includes(target) || !shown.includes(picked)) return null;
-  // All the clips are in one language, and the rest is checked the same way for both.
+  // All the clips are in one language, and the rest is checked the same way for each.
   if (new Set(shown.map(id => splitLanguage(id)[0])).size !== 1) return null;
   const [cards, right] = [shown.map(id => splitLanguage(id)[1]), splitLanguage(target)[1]];
   const clips = new Set<string>(cards);

@@ -42,7 +42,7 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
   }
 
   return {
-    async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | "hi-IN" | "en-IN" = "unknown"): Promise<string> {
+    async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | `${Language}-IN` = "unknown"): Promise<string> {
       const form = new FormData();
       form.set("model", "saaras:v4");
       form.set("mode", mode);

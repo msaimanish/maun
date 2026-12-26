@@ -104,7 +104,7 @@
   "role": "betaal",
   "kind": "tell",
   "pos": "back",
-  "text": "<shout>पर अँधेरे में मीरा ने सिर बदल दिए!",
+  "text": "<angry>पर अँधेरे में मीरा ने सिर बदल दिए!",
   "en": "But in the dark, Meera switched the heads!"
  },
  {
@@ -149,7 +149,7 @@
   "role": "betaal",
   "kind": "walk",
   "pos": "front",
-  "text": "<shout>विक्रम! फिर से आ गए?",
+  "text": "विक्रम! फिर से आ गए?",
   "en": "Vikram! Back again?"
  },
  {
@@ -311,7 +311,7 @@
   "role": "betaal",
   "kind": "saved",
   "pos": "behindLeft",
-  "text": "<angry>पर क्या तुम ख़ुद इस बात पर यक़ीन करते हो? साबित करो, राजा!",
+  "text": "पर क्या तुम ख़ुद इस बात पर यक़ीन करते हो? साबित करो, राजा!",
   "en": "But do you believe it yourself? Prove it, King!"
  },
  {
@@ -338,7 +338,7 @@
   "role": "betaal",
   "kind": "react",
   "pos": "back",
-  "text": "<angry>तुम ख़ुद नहीं जानते कि तुम क्या मानते हो!",
+  "text": "तुम ख़ुद नहीं जानते कि तुम क्या मानते हो!",
   "en": "You do not even know what you believe!"
  },
  {
@@ -419,7 +419,7 @@
   "role": "betaal",
   "kind": "trick",
   "pos": "front",
-  "text": "<shout>जवाब दो, विक्रम!",
+  "text": "<angry>जवाब दो, विक्रम!",
   "en": "Answer me, Vikram!"
  },
  {
@@ -482,7 +482,7 @@
   "role": "betaal",
   "kind": "react",
   "pos": "front",
-  "text": "<shout>चुप्पी टूट गई!",
+  "text": "चुप्पी टूट गई!",
   "en": "The silence is broken!"
  },
  {
@@ -779,7 +779,7 @@
   "role": "betaal",
   "kind": "trick",
   "pos": "front",
-  "text": "<shout>राजा! सो गए क्या?",
+  "text": "राजा! सो गए क्या?",
   "en": "King! Have you fallen asleep?"
  },
  {

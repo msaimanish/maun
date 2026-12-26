@@ -22,7 +22,7 @@ async function attack(body: unknown) {
 const good = { playId: "p", earlier: "The body is nothing.", now: "Loving her ashes matters." };
 
 test("two beliefs become a performed attack", async () => {
-  expect(await attack(good)).toEqual({ status: 200, body: { hi, en, audio: "QQ==", voice: "performed", kind: "contradiction" } });
+  expect(await attack(good)).toEqual({ status: 200, body: { said: hi, en, audio: "QQ==", voice: "performed", kind: "contradiction" } });
   expect(speak).toHaveBeenCalledOnce();
   expect(speak.mock.calls[0].slice(0, 3)).toMatchObject([{ text: `<angry>${hi}`, plain: hi }, "mukul_hi_suspense", "performed"]);
   expect(countCall).toHaveBeenCalledOnce();

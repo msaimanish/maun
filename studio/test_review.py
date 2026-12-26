@@ -53,3 +53,16 @@ def test_redo_on_any_take_rejects_them_all(studio):
     studio.decide({"line": "h8", "take": 1, "action": "redo", "feeling": 1})
     lines = to_record([LINE], {"betaal": "mukul"}, load(takes), load(studio.OUT / "reviews.jsonl"))
     assert lines == [LINE]
+
+def test_telugu_lines_are_their_own_group_with_the_english_beneath(studio):
+    telugu, takes = "<happy>నవ్వు [LAUGH]", studio.OUT / "takes.jsonl"
+    (studio.STORY / "telugu.json").write_text(json.dumps({"h8": telugu}), "utf-8")
+    row = {**json.loads(takes.read_text("utf-8")), "line": "te_h8", "text": telugu, "heard": "నవ్వు"}
+    with takes.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+    (studio.OUT / "takes" / "te_h8_1.wav").write_bytes((studio.OUT / "takes" / "h8_1.wav").read_bytes())
+    assert [(r["id"], r["language"]) for r in studio.page_data()] == [("h8", "Hindi"), ("te_h8", "Telugu")]
+    assert (studio.page_data()[1]["text"], studio.page_data()[1]["en"]) == (telugu, "Laugh")
+    studio.decide({"line": "te_h8", "take": 1, "action": "approve", "feeling": 5})
+    assert (studio.AUDIO / "te_h8.mp3").exists() and not (studio.AUDIO / "h8.mp3").exists()
+    assert studio.page_data()[0]["last"] is None

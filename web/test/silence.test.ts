@@ -18,6 +18,10 @@ test("laughing isn't speaking, but yes is", () => {
   for (const t of ["हा हा हा हा।", "Ha ha ha ha.", "Hahaha", "hehe", "हाहाहा"]) expect(didSpeak(t, [line]), t).toBe(false);
   for (const t of ["हाँ", "he", "ha ha who is it"]) expect(didSpeak(t, [line]), t).toBe(true);
 });
+test("hums and laughs in Telugu script aren't speech, but words are", () => {
+  for (const t of ["హ్మ్", "హమ్మ్.", "ఉమ్", "ఆహ్", "హ హ హ", "హాహాహా", "హ హా హా హహ్", "హీ హీ"]) expect(didSpeak(t, []), t).toBe(false);
+  for (const t of ["అవును", "కాదు", "హా హా ఎవరు", "హాయి"]) expect(didSpeak(t, []), t).toBe(true);
+});
 test("snippets of his own voice, cut mid-word, are not speech", () => {
   // what Saaras heard in 0.9-second cuts of the first tale
   const cuts: [string, string][] = [

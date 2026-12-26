@@ -38,3 +38,34 @@ def test_a_tag_word_that_belongs_to_the_line_is_not_a_leak():
     line = "<happy>You want to laugh, don't you? [LAUGH] Go on."
     assert not leaked_tag("You want to laugh, don't you? Go on.", line)
     assert leaked_tag("Happy. You want to laugh, don't you?", line)
+
+WARNING = "<angry>కానీ చీకట్లో మీరా తలలు మార్చేసింది! ఇప్పుడు ఎవరు ఎవరు?"
+
+def test_telugu_words_may_be_joined_or_split_differently():
+    assert word_match("వాడు ఏమి అన్నాడు? నాకు చెప్పు.", "వాడు ఏమిఅన్నాడు నాకుచెప్పు") == 1
+    assert judge(WARNING, "కానీ చీకట్లో మీరా తల లు మార్చే సింది ఇప్పుడు ఎవరుఎవరు", {}) == []
+
+def test_telugu_spelling_that_sounds_the_same_is_not_a_mistake():
+    assert word_match("విక్రమ్\u200c! మళ్ళీ వచ్చావా?", "విక్రం మళ్లీ వచ్చావా") == 1       # a hidden joiner, మ్ or ం, ళ్ళ or ళ్ల
+    assert word_match("కై", "క\u0c46\u0c56") == 1                                       # one vowel sign, or its two halves
+    assert word_match("అమ్మ", "అమ") < 1                                                # a doubled letter still counts
+
+def test_wrong_telugu_is_caught():
+    assert judge(WARNING, "కానీ చీకట్లో మీరా ఇంటికి వెళ్ళిపోయింది", {}) == ["words"]
+    assert judge(WARNING, "कानी चीकट्लो मीरा तललु मार्चेसिंदि", {}) == ["words"]
+    assert judge(WARNING, "కానీ చీకట్లో మీరా", {}) == ["words"]                             # cut off
+    assert judge(WARNING, "", {}) == ["words"]
+    assert judge("<whisper>పాట... పాట.", "బాట. బాట.", {"No voicing": 0.9}) == ["words"]
+    assert judge("<whisper>పాట... పాట.", "పాట, పాట.", {"No voicing": 0.9}) == []
+
+def test_a_tag_read_aloud_is_caught_in_telugu_letters_too():
+    assert leaked_tag("యాంగ్రీ కానీ చీకట్లో మీరా తలలు మార్చేసింది", WARNING)
+    assert leaked_tag("angry కానీ చీకట్లో మీరా తలలు మార్చేసింది", WARNING)
+    assert leaked_tag("విస్పర్\u200c రాజా", "<whisper>రాజా")
+    assert not leaked_tag("కానీ చీకట్లో మీరా తలలు మార్చేసింది", WARNING)
+
+def test_telugu_laughs_and_whispers_are_checked_like_the_others():
+    line, heard = "<happy>నవ్వాలని ఉందా? [LAUGH] నవ్వు.", "నవ్వాలనుందా నవ్వు"
+    assert judge(line, heard, {"Laughter": 0.6}) == []
+    assert judge(line, heard, {}) == ["missing_LAUGH"]
+    assert judge("<whisper>రాజా... నీ వెనుక ఎవరు?", "రాజా నీ వెనక ఎవరు", {"No voicing": 0.2}) == ["missing_whisper"]

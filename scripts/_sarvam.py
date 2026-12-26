@@ -41,9 +41,9 @@ def speak(text, speaker, model, language="hi-IN"):
                       "speaker": speaker, "model": model, "output_audio_codec": "wav"})
     return base64.b64decode("".join(data["audios"])), secs, data.get("warnings") or []
 
-def transcribe(wav, mode="transcribe"):
+def transcribe(wav, mode="transcribe", language="unknown"):
     data, _ = post("/speech-to-text", files={"file": ("take.wav", wav, "audio/wav")},
-                   data={"model": "saaras:v4", "mode": mode, "language_code": "unknown"})
+                   data={"model": "saaras:v4", "mode": mode, "language_code": language})
     return data["transcript"] or ""
 
 def ask_json(system, user, schema, effort="low"):

@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { wilson, type Results, type Row } from "../../lib/stats";
-import { lineById, wordOf, type Language } from "../../lib/story";
+import { EVERY_LANGUAGE, LANGUAGES, meaningOf, wordOf, type Language } from "../../lib/story";
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 const score = ({ right, total, low, high }: Omit<Row, "name" | "mistakenFor">) => `${right} of ${total} (${percent(low)} to ${percent(high)})`;
 
 function nameOf(id: string, language: Language): string {
-  if (!id.startsWith("grief_")) return language === "en" ? wordOf(id, "en") : `${wordOf(id, "hi")} (${lineById(id).en})`;
+  if (!id.startsWith("grief_")) return language === "en" ? wordOf(id, "en") : `${wordOf(id, language)} (${meaningOf(id, language)})`;
   const [, voice, feeling] = id.split("_");
   return `Voice ${Number(voice) + 1}, ${feeling}`;
 }
@@ -63,9 +63,9 @@ export function Report() {
       {results ? (
         <>
           <p>Each range shows where the true rate probably lies, 95% of the time. Fewer players make it wider.</p>
-          {(["hi", "en"] as const).map(language => (
+          {EVERY_LANGUAGE.map(language => (
             <section key={language}>
-              <h2>{language === "hi" ? "In Hindi" : "In English"}</h2>
+              <h2>In {LANGUAGES[language].name}</h2>
               <Test title="The whispered word" guessing="1 in 6 (17%)" rows={results[language].whisper} language={language} />
               <Test title="The rhyming word, on the second night" guessing="1 in 6 (17%)" rows={results[language].rhyme} language={language} />
               <Test title="The real grief" guessing="1 in 3 (33%)" rows={results[language].grief} language={language} />

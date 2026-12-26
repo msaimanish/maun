@@ -1,4 +1,4 @@
-import { splitLanguage, type Language } from "./story";
+import { EVERY_LANGUAGE, splitLanguage, type Language } from "./story";
 import { isRhyme } from "./whisper";
 
 export type Choice = { test: "whisper" | "grief"; target: string; picked: string };
@@ -40,5 +40,5 @@ export function report(choices: Choice[]): Record<Language, Results> {
       grief: summarise(mine, "grief"),
     };
   };
-  return { hi: of("hi"), en: of("en") };
+  return Object.fromEntries(EVERY_LANGUAGE.map(l => [l, of(l)])) as Record<Language, Results>;
 }

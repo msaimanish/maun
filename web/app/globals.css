@@ -11,7 +11,8 @@
 body {
   background: #000;
   color: #fff;
-  font-family: var(--font-tiro), "Kohinoor Devanagari", serif;
+  /* Each letter comes from the first font that has it, so Telugu comes from the second. */
+  font-family: var(--font-tiro), var(--font-telugu), "Kohinoor Devanagari", "Kohinoor Telugu", "Telugu Sangam MN", "Noto Serif Telugu", serif;
 }
 
 .stage {
@@ -31,7 +32,7 @@ body {
   width: 100%;
   max-width: 46rem;
 }
-.hindi {
+.said {
   font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3rem);
   line-height: 1.5;
   text-wrap: balance;
@@ -56,8 +57,8 @@ body {
   font-size: 1rem;
 }
 
-/* With English only, it takes the place of the Hindi. */
-.stage[data-words="english"] .words .hindi {
+/* With English only, it takes the place of his own words. */
+.stage[data-words="english"] .words .said {
   display: none;
 }
 
@@ -307,7 +308,7 @@ body {
 
 .choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   max-width: 34rem;
   margin: 2rem auto 0;
@@ -320,6 +321,11 @@ body {
   border-radius: 0.25rem;
   background: rgb(0 0 0 / 0.5);
   cursor: pointer;
+}
+/* Telugu words are wide, and six must fit on a phone. */
+.choices button:has([lang="te"]) {
+  padding-inline: 0.4rem;
+  font-size: clamp(1.05rem, 5.4vw, 1.75rem);
 }
 .choices button:hover {
   color: #000;
@@ -614,10 +620,10 @@ body {
   align-self: end;
   max-width: 54rem;
 }
-.stage[data-flat="false"] :is(.hindi, .english, .rule, .ending, .opening) {
+.stage[data-flat="false"] :is(.said, .english, .rule, .ending, .opening) {
   text-shadow: 0 1px 2px #000, 0 0 18px rgb(0 0 0 / 0.8);
 }
-.stage[data-flat="false"] .hindi {
+.stage[data-flat="false"] .said {
   font-size: clamp(1.5rem, 1.1rem + 1.7vw, 2.5rem);
   line-height: 1.4;
 }
@@ -786,7 +792,7 @@ body {
     line-height: 1.4;
   }
 }
-.stage[data-large="true"] .words > .hindi {
+.stage[data-large="true"] .words > .said {
   font-size: clamp(1.9rem, 1.4rem + 2.2vw, 3.25rem);
 }
 .stage[data-large="true"] .words > .english {
@@ -818,6 +824,11 @@ body {
 }
 .opening .picks span {
   text-shadow: none;
+}
+/* Three languages need less room each, to stay as wide as the buttons below. */
+.opening fieldset:has(label:nth-child(3)) {
+  gap: 0.75rem;
+  font-size: 1rem;
 }
 .opening .picks input:not(:checked) + span {
   background: rgb(0 0 0 / 0.5);

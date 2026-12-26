@@ -1,4 +1,4 @@
-import { lineById, wordOf, type Language } from "../lib/story";
+import { meaningOf, wordOf, type Language } from "../lib/story";
 import type { Cards } from "../lib/tale";
 
 type Props = { cards: Cards; language: Language; onTouch: (id: string) => void; onRepeat: () => void };
@@ -10,7 +10,7 @@ export function Whisper({ cards, language, onTouch, onRepeat }: Props) {
         {cards.shown.map(id => (
           <button key={id} type="button" onClick={() => onTouch(id)}>
             <span lang={language}>{wordOf(id, language)}</span>
-            {language === "hi" && <small>{lineById(id).en}</small>}
+            {language !== "en" && <small>{meaningOf(id, language)}</small>}
           </button>
         ))}
       </div>

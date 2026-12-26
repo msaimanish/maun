@@ -15,24 +15,36 @@ SOUND_CLASSES = {
 }
 TAG = re.compile(r"<[^>]*>|\[[^\]]*\]")
 TAG_WORDS = {"happy", "sad", "angry", "fear", "confused", "whisper", "shout",
-             "laugh", "cry", "sigh", "cough"}
+             "laugh", "cry", "sigh", "cough",
+             # The same words as a Telugu transcript would spell them.
+             "హ్యాపీ", "హ్యాపి", "శాడ్", "సాడ్", "యాంగ్రీ", "యాంగ్రి", "ఆంగ్రీ", "ఫియర్", "కన్ఫ్యూజ్డ్", "కన్ఫ్యూజ్", "విస్పర్", "షౌట్",
+             "లాఫ్", "క్రై", "సై", "కాఫ్"}
 MIN_WHISPER = 0.5  # real whispers scored 0.65 to 0.90, ordinary speech 0.34 or less
 NUKTA = "\u093c"
+JOINERS = re.compile("[\u200b-\u200d\ufeff]")  # invisible marks that only change how letters are drawn
+TELUGU = re.compile("[\u0c00-\u0c7f]")
 
 def strip_tags(text):
     return " ".join(TAG.sub(" ", text).split())
 
 def _plain(text):
     """Letters, digits and vowel signs only, so punctuation and the nukta dot never count as mistakes."""
-    text = unicodedata.normalize("NFD", strip_tags(text)).replace(NUKTA, "")
+    text = unicodedata.normalize("NFD", JOINERS.sub("", strip_tags(text))).replace(NUKTA, "")
     return " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in text).lower().split())
 
+def _telugu_sounds(plain):
+    """Telugu words join and split freely, and two sounds have two common spellings. None of that is a mistake."""
+    return re.sub("మ్(?![క-హ])", "ం", plain).replace("ళ్ల", "ళ్ళ").replace(" ", "")
+
 def word_match(script, heard):
-    return SequenceMatcher(None, _plain(script), _plain(heard), autojunk=False).ratio()
+    script, heard = _plain(script), _plain(heard)
+    if TELUGU.search(script):
+        script, heard = _telugu_sounds(script), _telugu_sounds(heard)
+    return SequenceMatcher(None, script, heard, autojunk=False).ratio()
 
 def leaked_tag(heard, script=""):
     """A tag was read aloud. "You want to laugh" is fine if the line says so."""
-    return bool(TAG_WORDS & set(_plain(heard).split()) - set(_plain(script).split()))
+    return bool({_plain(w) for w in TAG_WORDS} & set(_plain(heard).split()) - set(_plain(script).split()))
 
 def expected_sounds(script):
     return [name for name in (t.strip("<>[]") for t in TAG.findall(script)) if name in SOUND_CLASSES]

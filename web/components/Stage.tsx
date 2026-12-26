@@ -123,7 +123,7 @@ export function Stage() {
       judging = true;
       setThinking(true);
       const id = (await play) ?? "";
-      const answer = !hear || (await hear(id)) ? await readAnswer(said, riddle, id, wordsOf(tale.view)?.en) : null;
+      const answer = !hear || (await hear(id)) ? await readAnswer(said, riddle, id, wordsOf(tale.view, language)?.en) : null;
       judging = false;
       if (!current()) return;
       setThinking(false);
@@ -340,7 +340,7 @@ export function Stage() {
     );
   }
 
-  const words = wordsOf(view);
+  const words = wordsOf(view, language);
   const rule = ruleFor(view.state.scene);
   const { scene } = view.state;
   const quick = view.state.mode === "quick";
@@ -372,8 +372,8 @@ export function Stage() {
           : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} keep={keep} onHome={home} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
-            {language === "hi" && <p className="hindi" lang="hi">{words.hi}</p>}
-            <p className="english" data-spoken={language === "en"}>{words.en}</p>
+            {words.said && <p className="said" lang={language}>{words.said}</p>}
+            <p className="english" data-spoken={!words.said}>{words.en}</p>
           </>
         )}
         {cards?.test === "whisper" && view.waiting && (

@@ -1,5 +1,6 @@
 import { attackKind, CONFLICT, firstReady, withWords, writeAttack, type Beliefs } from "../../../lib/attack";
 import { getDb, getSarvam } from "../../../lib/server";
+import { readLanguage } from "../../../lib/story";
 import voices from "../../../story/voices.json";
 
 export const maxDuration = 60;
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { playId?: unknown; language?: unknown } & { [K in keyof Beliefs]?: unknown } | null;
   const earlier = readBelief(body?.earlier), now = readBelief(body?.now);
   if (!earlier || !now) return Response.json({ error: "Send two beliefs" }, { status: 400 });
-  const language = body?.language === "en" ? "en" : "hi";
+  const language = readLanguage(body?.language);
   const beliefs: Beliefs = { earlier, now, saidEarlier: readWords(body?.saidEarlier), saidNow: readWords(body?.saidNow) };
   try {
     if (!(await getDb().countCall(String(body?.playId ?? ""), CALLS))) return Response.json(SAVED);
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       () => sarvam.speak(line, voices.betaal, "fast", AbortSignal.timeout(10_000)),
       left,
     );
-    return Response.json({ hi: language === "hi" ? line.plain : "", en: line.en, audio: clip, voice, kind });
+    return Response.json({ said: language === "en" ? "" : line.plain, en: line.en, audio: clip, voice, kind });
   } catch (e) {
     console.error("attack:", e instanceof Error ? e.message : "failed");
     return Response.json(SAVED);

@@ -1,10 +1,10 @@
 import type { Chapter } from "../lib/chapters";
 import type { Mode } from "../lib/game";
-import { ENGLISH_READY } from "../lib/story";
+import { LANGUAGES, offered } from "../lib/story";
 import { Chapters } from "./Chapters";
 import { Pick } from "./Settings";
 
-const CHOOSE = ENGLISH_READY || process.env.NODE_ENV === "development";
+const SPOKEN = offered(process.env.NODE_ENV === "development");
 
 type Props = { onBegin: (mode: Mode) => void; onChapter: (chapter: Chapter) => void; asking: boolean; onSkipMic: () => void };
 
@@ -16,7 +16,7 @@ export function Opening({ onBegin, onChapter, asking, onSkipMic }: Props) {
       <p className="premise">
         Maun means silence. You are King Vikram, and a ghost rides on your back. Stay silent while he tells his tales. Answer only when he asks.
       </p>
-      {CHOOSE && <Pick name="language" label="Betaal speaks" options={[["hi", "Hindi"], ["en", "English"]]} />}
+      {SPOKEN.length > 1 && <Pick name="language" label="Betaal speaks" options={SPOKEN.map(l => [l, LANGUAGES[l].label])} />}
       <div className="starts">
         <button type="button" onClick={() => onBegin("full")} disabled={asking}>
           {asking ? "Allow the microphone" : "Begin"}

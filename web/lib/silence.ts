@@ -1,6 +1,6 @@
 // Decides whether a transcript means the player spoke. When in doubt, they stayed silent.
-const FILLERS = new Set(["hmm", "hm", "mm", "um", "uh", "ah", "oh", "हम्म", "हं", "उम", "आह", "ओह"]);
-const LAUGH = /^((ha)+h?|(he){2,}h?|(हा)+|(ही){2,}|(हे){2,})$/;
+const FILLERS = new Set(["hmm", "hm", "mm", "um", "uh", "ah", "oh", "हम्म", "हं", "उम", "आह", "ओह", "హ్మ్", "హమ్మ్", "హుమ్", "మ్మ్", "ఉమ్", "ఆహ్", "ఓహ్"]);
+const LAUGH = /^((ha)+h?|(he){2,}h?|(हा)+|(ही){2,}|(हे){2,}|(హా?)+(హ్)?|(హి|హీ)+|(హె|హే){2,})$/;
 const NUKTA = /\u093c/g;
 
 function words(text: string): string[] {
