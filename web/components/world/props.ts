@@ -1,25 +1,44 @@
 import {
-  BoxGeometry, BufferAttribute, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Color, PlaneGeometry, ShaderMaterial, SphereGeometry, TubeGeometry, Vector3,
+  BoxGeometry, BufferAttribute, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Color, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3,
 } from "three";
 import type { Prop } from "../../lib/staging";
 import { GOLD, lacquer, mesh, tube } from "./dolls";
 import { paint } from "./paint";
+import { limb, points, sculpt } from "./shape";
+import type { Surfaces } from "./surfaces";
 
 export type Thing = { root: Group; update?: (time: number, dt: number) => void };
 
-function temple(): Thing {
-  const root = new Group(), stone = new MeshStandardMaterial({ color: "#9a6a48", roughness: 0.85 }), red = lacquer("#a62a18");
-  root.add(mesh(new BoxGeometry(3.4, 0.24, 2), stone, 0, 0.12), mesh(new BoxGeometry(2.9, 0.22, 1.7), red, 0, 0.35), mesh(new BoxGeometry(2, 1.35, 1.2), stone, 0, 1.13));
-  for (const x of [-1.2, -0.72, 0.72, 1.2]) root.add(mesh(new CylinderGeometry(0.075, 0.1, 1.35, 14), lacquer("#d99a2b"), x, 1.13, 0.68));
+/** A cut block. The texture keeps its size, however big the block is. */
+function block(w: number, h: number, d: number) {
+  const g = new BoxGeometry(w, h, d), uv = g.attributes.uv, n = g.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    const side = Math.abs(n.getX(i)) > 0.5, top = Math.abs(n.getY(i)) > 0.5;
+    uv.setXY(i, uv.getX(i) * (side ? d : w) * 0.42 + w * 0.37, uv.getY(i) * (top ? d : h) * 0.42 + h * 0.53);
+  }
+  return g;
+}
+
+function temple(s: Surfaces): Thing {
+  const old = (color: string) => new MeshStandardMaterial({ map: s.stone.map, normalMap: s.stone.normalMap, color, roughness: 0.93 });
+  const root = new Group(), stone = old("#e8c4a4"), red = old("#c9654a"), pale = old("#ffe2b8");
+  root.add(mesh(block(3.4, 0.24, 2), stone, 0, 0.12), mesh(block(2.9, 0.22, 1.7), red, 0, 0.35), mesh(block(2, 1.35, 1.2), stone, 0, 1.13));
+  for (const x of [-1.2, -0.72, 0.72, 1.2]) root.add(mesh(new CylinderGeometry(0.075, 0.1, 1.35, 14), pale, x, 1.13, 0.68));
   // Each storey is a little smaller than the one below.
   for (let i = 0; i < 6; i++) {
     const w = 2.7 - i * 0.4, y = 1.9 + i * 0.34;
-    root.add(mesh(new BoxGeometry(w, 0.2, w * 0.56), i % 2 ? red : stone, 0, y), mesh(new BoxGeometry(w * 0.88, 0.14, w * 0.5), stone, 0, y + 0.17));
+    root.add(mesh(block(w, 0.2, w * 0.56), i % 2 ? red : stone, 0, y), mesh(block(w * 0.88, 0.14, w * 0.5), stone, 0, y + 0.17));
     for (let k = 0; k < 7 - i; k++) root.add(mesh(new SphereGeometry(0.07, 10, 8), GOLD, (k / Math.max(1, 6 - i) - 0.5) * w * 0.92, y + 0.13, w * 0.28));
   }
   root.add(mesh(new SphereGeometry(0.17, 18, 14), GOLD, 0, 4.02), mesh(new ConeGeometry(0.07, 0.36, 12), GOLD, 0, 4.28));
-  const glow = new Mesh(new PlaneGeometry(0.72, 1.05), new MeshBasicMaterial({ color: new Color(2.2, 1, 0.25) }));
+  const glow = new Mesh(new PlaneGeometry(0.72, 1.05), new MeshBasicMaterial({ color: new Color(2.1, 1.5, 1.1), map: paint(128, 192, pen => {
+    // A lamp burning deep inside.
+    const g = pen.createRadialGradient(64, 132, 2, 64, 132, 118);
+    for (const [at, colour] of [[0, "#ffe9b0"], [0.12, "#ffb347"], [0.4, "#8a3a0c"], [0.75, "#2a0f05"], [1, "#0c0402"]] as const) g.addColorStop(at, colour);
+    pen.fillStyle = g;
+    pen.fillRect(0, 0, 128, 192);
+  }) }));
   glow.position.set(0, 0.99, 0.62);
   root.add(glow);
   return { root };
@@ -44,12 +63,15 @@ function river(): Thing {
   return { root, update: time => { material.uniforms.time.value = time; } };
 }
 
-function ashes(): Thing {
-  const root = new Group(), ash = new MeshStandardMaterial({ color: "#8d8983", roughness: 1 });
-  root.add(mesh(new SphereGeometry(0.42, 28, 12, 0, 7, 0, Math.PI / 2).scale(1.25, 0.42, 0.95), ash));
-  const log = lacquer("#2a1710");
+const charred = (s: Surfaces) => new MeshStandardMaterial({ map: s.bark.map, normalMap: s.bark.normalMap, color: "#7d6a5e", roughness: 0.95 });
+const LOG = (long: number, thick: number) => limb(points([[0, -long / 2, 0], [thick * 0.3, 0, thick * 0.2], [0, long / 2, 0]]), t => thick * (0.92 + 0.16 * t), { sides: 12, rings: 8, gnarl: 0.14, tile: 0.4 });
+
+function ashes(s: Surfaces): Thing {
+  const root = new Group(), ash = new MeshStandardMaterial({ color: "#a39d94", roughness: 1, normalMap: s.soil.normalMap });
+  root.add(mesh(sculpt(0.42, [1.25, 0.42, 0.95], [], 0, 0.035), ash));
+  const log = charred(s);
   for (let i = 0; i < 7; i++) {
-    const a = i * 0.9, stick = mesh(new CylinderGeometry(0.045, 0.055, 0.75, 9), log, Math.cos(a) * 0.42, 0.06, Math.sin(a) * 0.36);
+    const a = i * 0.9, stick = mesh(LOG(0.75, 0.05), log, Math.cos(a) * 0.42, 0.06, Math.sin(a) * 0.36);
     stick.rotation.set(Math.PI / 2, 0, a + 0.5);
     root.add(stick);
   }
@@ -59,33 +81,40 @@ function ashes(): Thing {
   return { root };
 }
 
+/** A cobra: thick in the middle, thin at the tail, with its hood spread. */
 function snake(): Thing {
-  const root = new Group(), N = 46, skin = lacquer("#2f6b3a", paint(64, 512, pen => {
-    pen.fillStyle = "#2f6b3a";
-    pen.fillRect(0, 0, 64, 512);
-    for (let y = 0; y < 512; y += 32) {
-      pen.fillStyle = "#e8b431";
-      pen.fillRect(0, y, 64, 11);
-      pen.fillStyle = "#0f2a17";
-      pen.fillRect(0, y + 11, 64, 5);
+  const skin = lacquer("#ffffff", paint(256, 1024, pen => {
+    pen.fillStyle = "#4a3a20";
+    pen.fillRect(0, 0, 256, 1024);
+    for (let row = 0; row < 86; row++) for (let i = 0; i < 17; i++) {
+      // Rows of scales, in soft dark bands.
+      const x = i * 16 + (row % 2) * 8, y = row * 12, band = Math.sin(row * 0.62) > 0.45, light = 26 + ((i * 7 + row * 13) % 9);
+      pen.fillStyle = `hsl(36 38% ${band ? light * 0.45 : light}%)`;
+      pen.beginPath();
+      pen.ellipse(x, y, 7.4, 8.2, 0, 0, 7);
+      pen.fill();
     }
   }));
-  const path = (time: number) => new CatmullRomCurve3(Array.from({ length: 11 }, (_, i) => {
-    const s = i / 10, rear = Math.max(0, s - 0.7) / 0.3;
-    return new Vector3(-0.75 + s * 1.05, 0.05 + rear ** 1.4 * 0.42, Math.sin(s * 11 - time * 3.4) * 0.14 * (1 - rear * 0.8));
-  }));
-  const body = mesh(new TubeGeometry(path(0), N, 0.05, 10), skin), head = new Group();
-  head.add(mesh(new SphereGeometry(0.075, 18, 12).scale(1.35, 0.75, 1), skin), mesh(new SphereGeometry(0.12, 18, 12).scale(0.3, 1.1, 1.15), skin, -0.06, -0.07));
-  for (const z of [0.045, -0.045]) head.add(mesh(new SphereGeometry(0.017, 8, 6), new MeshBasicMaterial({ color: new Color(2.5, 0.9, 0.1) }), 0.06, 0.03, z));
-  head.add(tube([[0.09, -0.01, 0], [0.15, -0.015, 0], [0.19, 0, 0.02]], 0.006, new MeshBasicMaterial({ color: "#d01818" }), 5));
+  const root = new Group(), rings = 46, sides = 12;
+  const path = (time: number) => Array.from({ length: 13 }, (_, i) => {
+    const s = i / 12, rear = Math.max(0, s - 0.68) / 0.32;
+    return new Vector3(-0.95 + s * 1.22, 0.045 + rear ** 1.3 * 0.44, Math.sin(s * 11 - time * 3.4) * 0.15 * (1 - rear * 0.85));
+  });
+  const thick = (t: number) => 0.004 + 0.046 * Math.min(1, t * 2.4) ** 0.8 - 0.012 * Math.max(0, t - 0.75) * 4;
+  const shape = (time: number) => limb(path(time), thick, { sides, rings, tile: 0.5 });
+  const body = mesh(shape(0), skin), head = new Group();
+  const hood = mesh(new SphereGeometry(0.12, 28, 18).scale(0.2, 1.25, 0.95), skin, -0.035, -0.11);
+  head.add(mesh(new SphereGeometry(0.056, 24, 16).scale(1.5, 0.68, 0.95), skin, 0.02, 0.012), hood);
+  for (const z of [0.036, -0.036]) head.add(mesh(new SphereGeometry(0.0105, 12, 8), new MeshStandardMaterial({ color: "#120a04", roughness: 0.08 }), 0.058, 0.026, z));
+  const tongue = new MeshBasicMaterial({ color: "#8a1420" });
+  for (const z of [0.018, -0.018]) head.add(tube([[0.09, 0, 0], [0.14, -0.006, 0], [0.175, 0.002, z]], 0.0028, tongue, 5));
   root.add(body, head);
   return {
     root, update(time) {
-      const curve = path(time), next = new TubeGeometry(curve, N, 0.05, 10);
-      (body.geometry.attributes.position as BufferAttribute).copy(next.attributes.position as BufferAttribute).needsUpdate = true;
-      (body.geometry.attributes.normal as BufferAttribute).copy(next.attributes.normal as BufferAttribute).needsUpdate = true;
+      const next = shape(time);
+      for (const name of ["position", "normal"]) (body.geometry.attributes[name] as BufferAttribute).copy(next.attributes[name] as BufferAttribute).needsUpdate = true;
       next.dispose();
-      head.position.copy(curve.getPoint(1));
+      head.position.copy(path(time)[12]);
     },
   };
 }
@@ -144,10 +173,10 @@ function eyes(): Thing {
 }
 
 /** Old fires still burning at the edge of the cremation ground. */
-export function pyre(): Group {
-  const root = new Group(), log = lacquer("#3a2015");
+export function pyre(s: Surfaces): Group {
+  const root = new Group(), log = charred(s), wood = LOG(1.3, 0.07);
   for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
-    const stick = mesh(new CylinderGeometry(0.07, 0.07, 1.3, 9), log, row % 2 ? 0 : -0.3 + i * 0.2, 0.08 + row * 0.13, row % 2 ? -0.3 + i * 0.2 : 0);
+    const stick = mesh(wood, log, row % 2 ? 0 : -0.3 + i * 0.2, 0.08 + row * 0.13, row % 2 ? -0.3 + i * 0.2 : 0);
     if (row % 2) stick.rotation.z = Math.PI / 2;
     else stick.rotation.x = Math.PI / 2;
     root.add(stick);
@@ -155,4 +184,4 @@ export function pyre(): Group {
   return root;
 }
 
-export const PROPS: Record<Prop, () => Thing> = { temple, river, ashes, snake, prints, eyes };
+export const PROPS: Record<Prop, (surfaces: Surfaces) => Thing> = { temple, river, ashes, snake, prints, eyes };

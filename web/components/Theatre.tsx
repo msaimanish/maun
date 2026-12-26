@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSettings } from "./Settings";
 import type { Moment, World } from "./world/World";
 
 type Props = {
@@ -14,6 +15,8 @@ export function Theatre({ moment, onFail }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
   const latest = useRef(moment);
+  const { graphics, brightness, camera } = useSettings();
+  const picture = useRef({ graphics, brightness, calm: false });
   const fail = useRef(onFail);
 
   useEffect(() => {
@@ -24,7 +27,7 @@ export function Theatre({ moment, onFail }: Props) {
     import("./world/World").then(({ World }) => {
       if (gone) return;
       world.current = new World(here, {
-        calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        picture: picture.current,
         // The grief buttons sit over the three men, wherever the camera puts them.
         onMen: places => places.forEach((x, i) => here.parentElement?.style.setProperty(`--man-${i}`, x.toFixed(4))),
       });
@@ -40,6 +43,12 @@ export function Theatre({ moment, onFail }: Props) {
       world.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const calm = camera === "still" || (camera === "auto" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    picture.current = { graphics, brightness, calm };
+    world.current?.adjust(picture.current);
+  }, [graphics, brightness, camera]);
 
   const { line, torches, stirred, speaking, lit } = moment;
   useEffect(() => {

@@ -1,98 +1,116 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3,
+  BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
+  Quaternion, ShaderChunk, ShaderMaterial, SphereGeometry, Vector2, Vector3, type Material,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TREE } from "../../lib/staging";
+import { deadLeafTexture, leafTexture } from "./paint";
+import { dice, limb, taper, v } from "./shape";
+import type { Surfaces } from "./surfaces";
 
-/** The same forest every time. */
-export function dice(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+const UP = v(0, 1, 0);
+
+/** Leaves and grass: they move in the wind, and both sides of each one catch the light. */
+function windy(material: MeshStandardMaterial, time: { value: number }, sway: string): MeshStandardMaterial {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.wind = time;
+    shader.vertexShader = "uniform float wind;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      vec3 root = (instanceMatrix * vec4(0.,0.,0.,1.)).xyz; float gust = sin(wind*.9 + root.x*.35 + root.z*.2)*.6 + sin(wind*2.3 + root.x + position.x*2.)*.4; ${sway}`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing", "true"));
   };
+  material.customProgramCacheKey = () => sway;
+  return material;
 }
 
-/** A tube that gets thinner along its length. */
-function limb(path: Vector3[], from: number, to: number, sides = 7, rings = 9): BufferGeometry {
-  const curve = new CatmullRomCurve3(path), frames = curve.computeFrenetFrames(rings), at: number[] = [], normal: number[] = [], index: number[] = [];
-  for (let i = 0; i <= rings; i++) {
-    const t = i / rings, p = curve.getPoint(t), r = from + (to - from) * t ** 0.8;
-    for (let s = 0; s <= sides; s++) {
-      const a = (s / sides) * Math.PI * 2, bump = 1 + 0.16 * Math.sin(a * 3 + i * 1.3);
-      const n = frames.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[i], Math.sin(a));
-      at.push(p.x + n.x * r * bump, p.y + n.y * r * bump, p.z + n.z * r * bump);
-      normal.push(n.x, n.y, n.z);
-      if (i < rings && s < sides) {
-        const k = i * (sides + 1) + s;
-        index.push(k, k + 1, k + sides + 1, k + 1, k + sides + 2, k + sides + 1);
-      }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
-  g.setIndex(index);
-  return g;
-}
-
-/** A banyan: a thick twisted trunk, wide branches, and roots hanging down from them. */
-function banyan(seed: number, height: number, leaves: number, reach?: Vector3[]) {
+/** A banyan: a knotted trunk wrapped in its own roots, wide branches, and more roots hanging down from them. */
+function banyan(seed: number, height: number, sprays: number, fine: boolean, reach?: Vector3[]) {
   const roll = dice(seed), wood: BufferGeometry[] = [], tips: Vector3[] = [];
-  const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
   const grow = (base: Vector3, way: Vector3, long: number, thick: number, depth: number) => {
     const bend = v(roll() - 0.5, roll() * 0.5, roll() - 0.5).multiplyScalar(long * 0.45);
     const mid = base.clone().addScaledVector(way, long * 0.5).add(bend), end = base.clone().addScaledVector(way, long).add(v(0, long * 0.08, 0));
-    wood.push(limb([base, mid, end], thick, thick * 0.42, depth > 1 ? 8 : 5, depth > 1 ? 9 : 5));
-    if (depth < 3 && roll() < 0.75) {
-      const from = mid.clone().lerp(end, roll()), drop = Math.min(from.y - 0.05, 1 + roll() * height * 0.55);
-      wood.push(limb([from, from.clone().add(v(roll() * 0.3 - 0.15, -drop * 0.5, roll() * 0.3 - 0.15)), from.clone().add(v(roll() * 0.3 - 0.15, -drop, 0))], 0.035, 0.01, 4, 5));
+    wood.push(limb([base, mid, end], taper(thick, thick * 0.42), { sides: fine ? 14 : depth > 1 ? 9 : 5, rings: fine ? 14 : depth > 1 ? 8 : 4, gnarl: 0.13 }));
+    for (let i = 0; i < (fine ? 3 : 1); i++) if (depth < 3 && roll() < 0.75) {
+      const from = mid.clone().lerp(end, roll()), drop = Math.min(from.y - 0.05, 1 + roll() * height * 0.55), slip = () => roll() * 0.34 - 0.17;
+      wood.push(limb([from, from.clone().add(v(slip(), -drop * 0.35, slip())), from.clone().add(v(slip(), -drop * 0.7, slip())), from.clone().add(v(slip(), -drop, slip()))], taper(0.012 + roll() * 0.022, 0.006), { sides: 4, rings: 7 }));
     }
     if (!depth) return void tips.push(end, mid);
     const forks = 2 + (roll() > 0.45 ? 1 : 0);
     for (let i = 0; i < forks; i++) {
       const next = way.clone().add(v(roll() * 1.7 - 0.85, roll() * 0.55 - 0.1, roll() * 1.7 - 0.85)).normalize();
-      grow(end, next, long * (0.62 + roll() * 0.2), thick * 0.42, depth - 1);
+      grow(end.clone().lerp(mid, 0.12), next, long * (0.62 + roll() * 0.2), thick * 0.42, depth - 1);
     }
   };
-  const crown = v(roll() * 0.8 - 0.4, height * 0.42, roll() * 0.8 - 0.4), thick = height * 0.062;
-  wood.push(limb([v(0, -0.3, 0), v(roll() * 0.3, height * 0.2, roll() * 0.3), crown], thick * 1.7, thick, 11, 12));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + roll();
-    wood.push(limb([v(Math.cos(a) * thick * 0.6, height * 0.12, Math.sin(a) * thick * 0.6), v(Math.cos(a) * thick * 1.9, 0.12, Math.sin(a) * thick * 1.9), v(Math.cos(a) * thick * 4, -0.15, Math.sin(a) * thick * 4)], thick * 0.6, 0.03, 6, 6));
+  const lean = [roll() * 0.8 - 0.4, roll() * 0.8 - 0.4], thick = height * 0.062, crown = v(lean[0], height * 0.42, lean[1]);
+  const flare = (t: number) => thick * (1 + 0.7 * (1 - t) ** 2.2);
+  // The top third rounds over, so the branches grow out of a shoulder and not a cut edge.
+  const rounded = (t: number) => flare(Math.min(1, t * 1.5)) * Math.sqrt(Math.max(0.0004, 1 - Math.max(0, t * 3 - 2) ** 2));
+  wood.push(limb([v(0, -0.3, 0), v(roll() * 0.3, height * 0.2, roll() * 0.3), crown, crown.clone().add(v(0, thick * 1.1, 0))], rounded, { sides: fine ? 40 : 15, rings: fine ? 42 : 18, gnarl: 0.16 }));
+  // Roots that came down years ago and grew into the trunk.
+  for (let i = 0, count = fine ? 16 : 7; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + roll() * 0.4, turn = roll() * 1.6 - 0.8, wide = 0.05 + roll() * 0.09;
+    const on = (t: number, out: number) => {
+      const b = a + turn * t, r = flare(t) * out;
+      return v(Math.cos(b) * r + crown.x * t, crown.y * t, Math.sin(b) * r + crown.z * t);
+    };
+    const foot = on(0, 1.6 + roll() * 1.3).setY(-0.1);
+    wood.push(limb([on(1, 0.85), on(0.7, 1.02), on(0.35, 1.05), on(0.1, 1.1), foot], t => wide * (0.55 + 0.75 * Math.sin(t * 2.6)) + 0.012, { sides: fine ? 9 : 5, rings: fine ? 18 : 8, gnarl: 0.12 }));
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + roll(), way = v(Math.cos(a), 0, Math.sin(a)), side = v(-way.z, 0, way.x).multiplyScalar(roll() * 1.2 - 0.6);
+    const at = (r: number, y: number, s: number) => way.clone().multiplyScalar(thick * r).addScaledVector(side, s).setY(y);
+    wood.push(limb([at(0.7, height * 0.13, 0), at(1.7, 0.2, 0.1), at(3.4, 0.03, 0.6), at(5.4, -0.18, 1)], taper(thick * 0.58, 0.03), { sides: fine ? 12 : 6, rings: fine ? 14 : 6, gnarl: 0.16 }));
   }
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + roll() * 0.7;
     grow(crown, v(Math.cos(a), 0.5 + roll() * 0.7, Math.sin(a)).normalize(), height * 0.29, thick * 0.62, 2);
   }
-  if (reach) wood.push(limb(reach, thick * 0.72, 0.07, 9, 14));
+  if (reach) {
+    const along = taper(thick * 0.66, 0.07);
+    wood.push(limb(reach, t => along(t) * Math.sqrt(Math.min(1, (1 - t) * 6 + 0.004)), { sides: 18, rings: 40, gnarl: 0.14 }));
+  }
 
-  const at: number[] = [], normal: number[] = [], per = Math.ceil(leaves / tips.length);
-  for (const tip of tips) for (let i = 0; i < per; i++) {
-    const c = tip.clone().add(v(roll() * 2 - 1, roll() * 1.1 - 0.45, roll() * 2 - 1).multiplyScalar(height * 0.12));
-    const q = new Quaternion().setFromAxisAngle(v(roll() - 0.5, roll() - 0.5, roll() - 0.5).normalize(), roll() * 6), s = 0.13 + roll() * 0.16;
-    const corner = (x: number, y: number) => v(x, y, 0).multiplyScalar(s).applyQuaternion(q).add(c);
-    const [a, b, d, e] = [corner(0, -1), corner(0.55, 0), corner(0, 1.1), corner(-0.55, 0)], n = v(0, 0, 1).applyQuaternion(q);
-    for (const p of [a, b, d, a, d, e]) {
+  // Each square holds a whole spray of leaves. They are lit as one round crown, as real trees are.
+  const at: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [], middle = v(0, height * 0.55, 0);
+  for (let i = 0; i < sprays; i++) {
+    const c = tips[i % tips.length].clone().add(v(roll() * 2 - 1, roll() * 1.1 - 0.45, roll() * 2 - 1).multiplyScalar(height * 0.11));
+    const q = new Quaternion().setFromAxisAngle(v(roll() - 0.5, roll() - 0.5, roll() - 0.5).normalize(), roll() * 6), s = 0.42 + roll() * 0.34;
+    const n = c.clone().sub(middle).normalize().add(v(roll() - 0.5, 0.4, roll() - 0.5).multiplyScalar(0.7)).normalize(), k = at.length / 3;
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const p = v(x, y, 0).multiplyScalar(s).applyQuaternion(q).add(c);
       at.push(p.x, p.y, p.z);
-      normal.push(n.x, Math.abs(n.y) + 0.3, n.z);
+      normal.push(n.x, n.y, n.z);
+      uv.push((x + 1) / 2, (y + 1) / 2);
     }
+    index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   const leaf = new BufferGeometry();
   leaf.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
   leaf.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+  leaf.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  leaf.setIndex(index);
   return { wood: mergeGeometries(wood), leaf };
 }
 
 /** The branch he hangs from, in the world. */
 export const BRANCH = new Vector3(TREE[0] + 1.6, 3.75, -0.45);
 
-export function forest(): Group {
-  const g = new Group(), roll = dice(11);
-  const bark = new MeshStandardMaterial({ color: "#4a3a34", roughness: 0.95 });
-  const leafy = new MeshStandardMaterial({ color: "#27493c", roughness: 0.75, side: DoubleSide });
+export type Forest = { root: Group; update(time: number): void; /** Less grass and fewer fallen leaves, for slower devices. */ thin(on: boolean): void };
+
+export function forest(surfaces: Surfaces): Forest {
+  const g = new Group(), roll = dice(11), time = { value: 0 };
+  const bark = new MeshStandardMaterial({ map: surfaces.bark.map, normalMap: surfaces.bark.normalMap, normalScale: new Vector2(1.3, 1.3), roughness: 0.96 });
+  const leafy = windy(new MeshStandardMaterial({ map: leafTexture(), color: "#b9beb4", alphaTest: 0.4, roughness: 0.75, side: DoubleSide }), time, "transformed += vec3(gust*.05, gust*.03, gust*.04);");
+  const scatter = (geometry: BufferGeometry, material: Material, count: number, place: (i: number) => { at: Vector3; turn: Quaternion; size: Vector3 }) => {
+    const many = new InstancedMesh(geometry, material, count);
+    for (let i = 0; i < count; i++) {
+      const { at, turn, size } = place(i);
+      many.setMatrixAt(i, new Matrix4().compose(at, turn, size));
+    }
+    many.frustumCulled = false;
+    g.add(many);
+    return many;
+  };
+  const spin = (a: number) => new Quaternion().setFromAxisAngle(UP, a);
 
   // Trees stand behind the action, and in a far row behind the camera for the shots that look back.
   const spots: [number, number, number][] = [];
@@ -105,64 +123,117 @@ export function forest(): Group {
     spots.push([x, z, 0.75 + roll() * 0.7]);
   }
   for (const [x, z] of [[-7.6, 5.4], [8.4, 4.4], [15, 14], [22.5, 15], [30, 14.5]]) spots.push([x, z, 0.8]);
-  const kinds = [banyan(3, 7.6, 900), banyan(17, 9, 1000), banyan(29, 6.6, 800)];
+  const kinds = [banyan(3, 7.6, 620, false), banyan(17, 9, 700, false), banyan(29, 6.6, 560, false)];
   kinds.forEach(({ wood, leaf }, k) => {
     const mine = spots.filter((_, i) => i % kinds.length === k);
     for (const [geometry, material] of [[wood, bark], [leaf, leafy]] as const) {
-      const trees = new InstancedMesh(geometry, material, mine.length);
-      mine.forEach(([x, z, s], i) => trees.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 0, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (x * 7 + z * 3) % 6.28), new Vector3(s, s, s))));
-      trees.receiveShadow = false; // they are too far away for anyone to notice
-      trees.frustumCulled = false;
-      g.add(trees);
+      scatter(geometry, material, mine.length, i => {
+        const [x, z, s] = mine[i];
+        return { at: v(x, 0, z), turn: spin((x * 7 + z * 3) % 6.28), size: v(s, s, s) };
+      });
     }
   });
 
   // His own tree, with one long branch.
-  const [tx, tz] = TREE, own = banyan(41, 8.4, 2200, [
-    new Vector3(-0.1, 2.6, 0), new Vector3(0.9, 3.5, 0.5), new Vector3(BRANCH.x - tx + 0.1, BRANCH.y + 0.03, BRANCH.z - tz), new Vector3(3.9, 4.3, 1.9),
+  const [tx, tz] = TREE, own = banyan(41, 8.4, 1500, true, [
+    v(-0.1, 2.6, 0), v(0.9, 3.5, 0.5), v(BRANCH.x - tx + 0.1, BRANCH.y + 0.03, BRANCH.z - tz), v(3.9, 4.3, 1.9),
   ]);
-  for (const m of [new Mesh(own.wood, bark), new Mesh(own.leaf, leafy)]) {
-    m.position.set(tx - 0.6, 0, tz);
+  for (const [geometry, material] of [[own.wood, bark], [own.leaf, leafy]] as const) {
+    const m = scatter(geometry, material, 1, () => ({ at: v(tx - 0.6, 0, tz), turn: spin(0), size: v(1, 1, 1) }));
     m.castShadow = m.receiveShadow = true;
-    g.add(m);
   }
 
-  const land = new PlaneGeometry(130, 90, 200, 140).rotateX(-Math.PI / 2), at = land.attributes.position;
+  const land = new PlaneGeometry(130, 90, 200, 140).rotateX(-Math.PI / 2), at = land.attributes.position, uv = land.attributes.uv;
   const colours = new Float32Array(at.count * 3), c = new Color();
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i) + 12, z = at.getZ(i);
+  const height = (x: number, z: number) => {
     const calm = Math.min(1, Math.max(0, (Math.hypot(x, z) - 5) / 5)) * Math.min(1, Math.max(0, (Math.abs(z - 1) - 2) / 4));
-    const bumps = Math.sin(x * 0.7) * Math.cos(z * 0.6) + Math.sin(x * 1.9 + z) * 0.4 + Math.cos(z * 2.3 - x) * 0.25;
-    at.setXYZ(i, x, bumps * 0.24 * calm - 0.02, z);
-    c.set("#3b2c22").lerp(new Color("#1f2a22"), Math.min(1, calm * 0.8 + roll() * 0.25)).multiplyScalar(0.82 + roll() * 0.36);
+    return { calm, y: (Math.sin(x * 0.7) * Math.cos(z * 0.6) + Math.sin(x * 1.9 + z) * 0.4 + Math.cos(z * 2.3 - x) * 0.25) * 0.24 * calm - 0.02 };
+  };
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i) + 12, z = at.getZ(i), { calm, y } = height(x, z);
+    at.setXYZ(i, x, y, z);
+    uv.setXY(i, x / 3.1, z / 3.1);
+    // Broad patches of damp and dry, so nobody notices that the texture repeats.
+    const damp = 0.5 + 0.5 * Math.sin(x * 0.43 + Math.sin(z * 0.7) * 1.7) * Math.cos(z * 0.39 + Math.sin(x * 0.31));
+    c.set("#ffffff").lerp(new Color("#7f9a72"), Math.min(1, calm * 0.75)).multiplyScalar(0.62 + damp * 0.42 + roll() * 0.08);
     colours.set([c.r, c.g, c.b], i * 3);
   }
   land.setAttribute("color", new BufferAttribute(colours, 3));
   land.computeVertexNormals();
-  const ground = new Mesh(land, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const ground = new Mesh(land, new MeshStandardMaterial({ map: surfaces.soil.map, normalMap: surfaces.soil.normalMap, normalScale: new Vector2(1.2, 1.2), vertexColors: true, roughness: 0.93 }));
   ground.receiveShadow = true;
   g.add(ground);
 
-  // Tufts of dry grass.
-  const blades: BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const a = roll() * 6.28, h = 0.16 + roll() * 0.24, w = 0.014, lean = 0.12;
-    const blade = new BufferGeometry(), x = Math.cos(a) * 0.05, z = Math.sin(a) * 0.05;
-    blade.setAttribute("position", new BufferAttribute(new Float32Array([x - w, 0, z, x + w, 0, z, x + Math.cos(a) * lean, h, z + Math.sin(a) * lean]), 3));
-    blade.setAttribute("normal", new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
-    blades.push(blade);
+  /** Somewhere off the path and outside the swept circle. */
+  const wild = (keep: number): [number, number] => {
+    for (;;) {
+      const x = -20 + roll() * 72, z = -13 + roll() * 24;
+      if (Math.hypot(x, z) > keep + roll() * 0.8 && !(Math.abs(z - 1) < 0.9 && x > 6)) return [x, z];
+    }
+  };
+
+  // Grass: thin curved blades, dark at the root and dry at the tip.
+  const bladeAt: number[] = [], bladeNormal: number[] = [], bladeColour: number[] = [], bladeIndex: number[] = [];
+  const low = new Color("#1d2412"), high = new Color("#8d8a4e"), tint = new Color();
+  for (let i = 0; i < 15; i++) {
+    const a = roll() * 6.28, h = 0.13 + roll() * 0.3, w = 0.005 + roll() * 0.005, bend = 0.05 + roll() * 0.2, x = Math.cos(a * 3) * 0.08 * roll(), z = Math.sin(a * 3) * 0.08 * roll(), k = bladeAt.length / 3;
+    for (let row = 0; row < 3; row++) {
+      const t = row / 2, side = w * (1 - t * 0.9), out = bend * t * t;
+      for (const s of [-1, 1]) {
+        bladeAt.push(x + Math.cos(a) * out - Math.sin(a) * side * s, h * (t - 0.12 * t * t), z + Math.sin(a) * out + Math.cos(a) * side * s);
+        bladeNormal.push(Math.cos(a) * 0.45, 0.85, Math.sin(a) * 0.45);
+        tint.copy(low).lerp(high, t * (0.55 + 0.45 * ((i * 7) % 5) / 4));
+        bladeColour.push(tint.r, tint.g, tint.b);
+      }
+      if (row) bladeIndex.push(k + row * 2 - 2, k + row * 2 - 1, k + row * 2, k + row * 2 - 1, k + row * 2 + 1, k + row * 2);
+    }
   }
-  const grass = new InstancedMesh(mergeGeometries(blades), new MeshStandardMaterial({ color: "#5d6a3a", roughness: 1, side: DoubleSide }), 3400);
-  for (let i = 0; i < 3400; ) {
-    const x = -20 + roll() * 72, z = -13 + roll() * 24;
-    if (Math.hypot(x, z) < 5.3 + roll() || (Math.abs(z - 1) < 0.9 && x > 6)) continue;
-    const s = 0.7 + roll() * 1.3;
-    grass.setMatrixAt(i++, new Matrix4().compose(new Vector3(x, -0.02, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), roll() * 6), new Vector3(s, s, s)));
-  }
+  const blades = new BufferGeometry();
+  blades.setAttribute("position", new BufferAttribute(new Float32Array(bladeAt), 3));
+  blades.setAttribute("normal", new BufferAttribute(new Float32Array(bladeNormal), 3));
+  blades.setAttribute("color", new BufferAttribute(new Float32Array(bladeColour), 3));
+  blades.setIndex(bladeIndex);
+  const grassy = windy(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }), time, "transformed.xz += vec2(gust, gust*.5)*position.y*.16;");
+  const TUFTS = 5200, LITTER = 2600;
+  // Grass grows in patches, not evenly.
+  const grass = scatter(blades, grassy, TUFTS, () => {
+    let [x, z] = wild(5.3);
+    for (let i = 0; i < 5 && Math.sin(x * 1.1 + Math.sin(z * 0.9)) * Math.cos(z * 1.3) < roll() * 0.7 - 0.35; i++) [x, z] = wild(5.3);
+    const s = 0.6 + roll() * 0.95;
+    return { at: v(x, height(x, z).y - 0.01, z), turn: spin(roll() * 6.28), size: v(s, s * (0.75 + roll() * 0.5), s) };
+  });
   grass.receiveShadow = true;
-  grass.frustumCulled = false;
-  g.add(grass);
-  return g;
+
+  const curled = new PlaneGeometry(0.1, 0.15, 2, 2).rotateX(-Math.PI / 2), curl = curled.attributes.position;
+  for (let i = 0; i < curl.count; i++) curl.setY(i, Math.abs(curl.getX(i)) * 0.45 + curl.getZ(i) ** 2 * 1.6);
+  curled.computeVertexNormals();
+  const litter = scatter(curled, new MeshStandardMaterial({ map: deadLeafTexture(), alphaTest: 0.4, roughness: 0.8, side: DoubleSide }), LITTER, () => {
+    const [x, z] = wild(4.9), s = 0.6 + roll() * 0.8;
+    return { at: v(x, height(x, z).y + 0.012, z), turn: spin(roll() * 6.28).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), roll() * 0.7 - 0.35)), size: v(s, s, s) };
+  });
+  litter.receiveShadow = true;
+  for (let i = 0; i < LITTER; i++) litter.setColorAt(i, c.setHSL(0.06 + roll() * 0.05, 0.35 + roll() * 0.3, 0.42 + roll() * 0.32));
+
+  const rock = new IcosahedronGeometry(1, 3), rockAt = rock.attributes.position;
+  for (let i = 0; i < rockAt.count; i++) {
+    const p = v(rockAt.getX(i), rockAt.getY(i), rockAt.getZ(i)), r = 1 + 0.17 * Math.sin(p.x * 3.1 + p.y * 2) + 0.12 * Math.sin(p.z * 5.3 + p.x * 2) + 0.05 * Math.sin(p.y * 11);
+    rockAt.setXYZ(i, p.x * r, p.y * r * 0.62, p.z * r);
+  }
+  rock.computeVertexNormals();
+  const rocks = scatter(rock, new MeshStandardMaterial({ map: surfaces.stone.map, normalMap: surfaces.stone.normalMap, color: "#8d8880", roughness: 0.92 }), 240, i => {
+    const [x, z] = wild(5.6), s = i % 9 ? 0.03 + roll() * 0.08 : 0.15 + roll() * 0.24;
+    return { at: v(x, height(x, z).y + s * 0.12, z), turn: spin(roll() * 6.28), size: v(s, s, s * (0.7 + roll() * 0.5)) };
+  });
+  rocks.castShadow = rocks.receiveShadow = true;
+
+  return {
+    root: g,
+    update(now) { time.value = now; },
+    thin(on) {
+      grass.count = on ? TUFTS / 2 : TUFTS;
+      litter.count = on ? LITTER / 3 : LITTER;
+    },
+  };
 }
 
 /** Night with a low moon, which turns into morning if the player wins. */
@@ -182,14 +253,20 @@ export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
         float star = step(.9978, s) * (1.-smoothstep(.12,.5,length(fract(d*170.)-.5))) * (.5+.5*sin(time*2.+s*900.));
         night += star * vec3(.75,.85,1.) * smoothstep(.04,.3,h);
         float m = dot(d, moon), disc = smoothstep(.9958,.9962,m);
-        vec2 face = (d.xy-moon.xy)*30.+7.; float seas = noise(face)*.6 + noise(face*2.3)*.4;
-        vec3 lune = vec3(.92,.62,.3) * (1.-.5*smoothstep(.45,.75,seas));
+        vec2 face = (d.xy-moon.xy)*30.+7.; float seas = noise(face)*.5 + noise(face*2.3)*.26 + noise(face*6.1)*.15 + noise(face*14.)*.09;
+        float edge = clamp((1.-m)/(1.-.9959), 0., 1.); // it darkens towards its rim, because it's a ball
+        vec3 lune = vec3(.95,.68,.38) * (1.-.62*smoothstep(.4,.66,seas)) * (.45+.55*sqrt(1.-edge*.96));
         night += vec3(.12,.15,.14)*pow(max(m,0.),50.) + vec3(.2,.14,.07)*pow(max(m,0.),420.);
         night = mix(night, lune, disc);
-        float cloud = smoothstep(.5,.82, noise(d.xy*vec2(5.,17.)+vec2(time*.012,0.))) * smoothstep(.34,.1,abs(d.y-.17));
-        night = mix(night, night*.35 + vec3(.012,.026,.032), cloud*.75);
+        vec2 drift = d.xy*vec2(5.,17.)+vec2(time*.012,0.);
+        float puff = noise(drift)*.5 + noise(drift*2.1+4.)*.27 + noise(drift*4.3+9.)*.15 + noise(drift*9.1)*.08;
+        float cloud = smoothstep(.46,.74, puff) * smoothstep(.36,.08,abs(d.y-.17));
+        night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.34,.25,.15)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*.8);
+        // Far trees along the horizon, so the forest never seems to end.
+        float way = atan(d.x, d.z), tops = .012 + .036*noise(vec2(way*9.,2.)) + .026*noise(vec2(way*31.,5.)) + .012*noise(vec2(way*110.,8.));
+        float wood = smoothstep(tops+.006, tops-.006, d.y); night = mix(night, vec3(.006,.017,.022) + vec3(.012,.026,.03)*smoothstep(.09,-.02,d.y), wood);
         vec3 sun = day + vec3(3.2,1.7,.6)*pow(max(dot(d, normalize(vec3(0.,.09,-1.))),0.),260.) + vec3(.7,.25,.05)*pow(max(dot(d, normalize(vec3(0.,.05,-1.))),0.),9.);
-        sun += vec3(.5,.18,.12)*cloud*.6;
+        sun += vec3(.5,.18,.12)*cloud*.6; sun = mix(sun, vec3(.3,.12,.07), wood*.8);
         gl_FragColor = vec4(mix(night, sun, dawn), 1.); }`,
   }));
 }

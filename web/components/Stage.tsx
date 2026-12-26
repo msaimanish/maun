@@ -11,6 +11,7 @@ import { Grief } from "./Grief";
 import { listenFor, Mic, readAnswer } from "./Mic";
 import { Opening, type Mode } from "./Opening";
 import { QuickEnding } from "./Quick";
+import { Settings, useSettings } from "./Settings";
 import { Theatre } from "./Theatre";
 import { Torches } from "./Torches";
 import { Voice } from "./Voice";
@@ -81,10 +82,13 @@ export function Stage() {
   const [flat, setFlat] = useState(false); // this browser can't draw the 3D world
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const game = useRef<Game | null>(null);
+  const choosing = useRef(false); // the settings are open
+  const { voices, forest, words: shown, large } = useSettings();
 
   async function begin(mode: Mode) {
     if (game.current) return;
     const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
+    voice.setVolume(voices, forest);
     const play = startPlay(mode);
     let saved = 0;
     const tale = new Tale(voice, now => {
@@ -235,11 +239,12 @@ export function Stage() {
   }
 
   useEffect(() => end, []);
+  useEffect(() => game.current?.voice.setVolume(voices, forest), [voices, forest]);
 
   useEffect(() => {
     const onHide = () => {
       if (document.hidden) game.current?.tale.pause();
-      else game.current?.tale.resume();
+      else if (!choosing.current) game.current?.tale.resume();
     };
     const onLine = () => setOffline(!navigator.onLine);
     document.addEventListener("visibilitychange", onHide);
@@ -283,10 +288,25 @@ export function Stage() {
     />
   );
 
+  const options = (
+    <Settings
+      flat={flat}
+      onOpen={() => {
+        choosing.current = true;
+        game.current?.tale.pause();
+      }}
+      onClose={() => {
+        choosing.current = false;
+        game.current?.tale.resume();
+      }}
+    />
+  );
+
   if (!view) {
     return (
-      <main className="stage" data-torches={3} data-flat={flat}>
+      <main className="stage" data-torches={3} data-flat={flat} data-large={large}>
         {theatre}
+        {options}
         <Opening onBegin={begin} asking={mic === "asking"} onSkipMic={() => game.current?.skipMic?.()} />
         {flat && <Torches lit={3} />}
       </main>
@@ -316,8 +336,9 @@ export function Stage() {
     : INSTRUCTIONS[rule];
 
   return (
-    <main className="stage" data-torches={view.state.torches} data-flat={flat}>
+    <main className="stage" data-torches={view.state.torches} data-flat={flat} data-large={large} data-words={shown}>
       {theatre}
+      {options}
       <div className="words">
         {view.over && (quick
           ? <QuickEnding words={words} own={view.attack !== null} onFull={playFull} />

@@ -255,6 +255,17 @@ Manish asked for the whole story to be shown in 3D, and for a README.
 - [x] Write `README.md` with pictures from the game.
 - [ ] Manish plays it through once with sound, and on a phone.
 
+## Added on 26 December: settings and a more realistic picture
+
+Manish played the game, liked it, and asked for both.
+
+- [x] Test the settings: they survive a reload, damaged ones fall back to the defaults, and nothing said while the game waits counts as an answer.
+- [x] Build the panel in `web/components/Settings.tsx`. Opening it pauses the tale.
+- [x] Make bark, soil, stone, cloth, skin and hair in code (`surfaces.ts`), and rebuild the trees, characters and props with them.
+- [x] Add shade where things touch and a soft background (`lens.ts`). Slow devices lose these first.
+- [x] Retake the README's pictures.
+- [ ] Manish checks that it looks good and runs smoothly on a phone.
+
 ---
 
 ## Task 5: Hearing whether you spoke

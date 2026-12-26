@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, AdditiveBlending, Color, DirectionalLight, FogExp2, Group, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, AdditiveBlending, Color, DepthTexture, DirectionalLight, FogExp2, Group, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, CylinderGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, ShaderMaterial,
   SphereGeometry, Sprite, SpriteMaterial, SpotLight, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, Euler,
 } from "three";
@@ -10,11 +10,14 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { cueOf, isReaction, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
 import { BetaalDoll } from "./betaal";
-import { damp, Doll, lacquer, mesh } from "./dolls";
+import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
 import { Embers, Flames } from "./fire";
-import { BRANCH, forest, sky } from "./forest";
+import { BRANCH, forest, sky, type Forest } from "./forest";
+import { Lens } from "./lens";
 import { mugguTexture, softTexture } from "./paint";
 import { PROPS, pyre, type Thing } from "./props";
+import { limb, points } from "./shape";
+import { bake, fabric, type Surfaces } from "./surfaces";
 
 export type Moment = {
   line: string | null;
@@ -26,7 +29,8 @@ export type Moment = {
   /** In the grief scene: the man who is speaking, or the one being pointed at. */
   lit: number | null;
 };
-type Options = { calm: boolean; onMen(places: number[]): void };
+export type Picture = { graphics: "auto" | "best" | "fast"; brightness: number; calm: boolean };
+type Options = { picture: Picture; onMen(places: number[]): void };
 
 const SUITORS: Name[] = ["suitor1", "suitor2", "suitor3"];
 const EVERYONE: Name[] = [
@@ -34,10 +38,10 @@ const EVERYONE: Name[] = [
 ];
 const TORCHES: Record<Place, [x: number, z: number][]> = {
   clearing: [[-2.7, -2.3], [0, -3.1], [2.7, -2.3]],
-  tree: [[TREE[0] - 0.7, -1.9], [TREE[0] + 3, -1.6], [TREE[0] + 4.1, 0.3]],
+  tree: [[TREE[0] - 3.1, -1.5], [TREE[0] + 3, -1.6], [TREE[0] + 4.1, 0.3]],
   path: [[-1.7, -1.9], [0.2, -2.3], [2.1, -1.9]], // these keep up with the King
 };
-const MOON: Record<Place, [number, number, number]> = { tree: [-0.075, 0.075, -1], path: [0.1, 0.24, -1], clearing: [0.24, 0.27, -1] };
+const MOON: Record<Place, [number, number, number]> = { tree: [-0.075, 0.09, -1], path: [0.1, 0.24, -1], clearing: [0.24, 0.27, -1] };
 const FIRES: [x: number, z: number][] = [[-11, -14], [10.5, -16], [21, -11], [31, -13], [47, -12], [-6, 21]];
 const LAMPS = 18, FOV = 32, rad = MathUtils.degToRad;
 const NIGHT = new Color("#0a1c24"), MORNING = new Color("#c9764a");
@@ -52,10 +56,13 @@ export class World {
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
+  private lens: Lens;
+  private surfaces: Surfaces;
+  private forest: Forest;
   private dolls = new Map<Name, Doll>();
   private heads = new Map<Name, Travelling>();
   private things = new Map<Prop, Thing & { size: number }>();
-  private betaal = new BetaalDoll();
+  private betaal: BetaalDoll;
   private sky = sky();
   private flames = new Flames(3 + LAMPS + FIRES.length * 3);
   private embers = [new Embers(90, [11, 5, 9]), new Embers(70, [30, 7, 12], [0.7, 1.1, 0.8], 20)];
@@ -87,41 +94,46 @@ export class World {
   private frame = 0;
   private slow = 0;
   private counted = 0;
-  private ratio: number;
+  private ratio = 1;
+  private picture: Picture;
   private size = new Vector2(1, 1);
   private watcher: ResizeObserver;
 
   /** Throws if the browser can't draw 3D. */
   constructor(private canvas: HTMLCanvasElement, private options: Options) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-    this.ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.25 : 1.5);
+    this.picture = options.picture;
+    this.surfaces = bake(this.renderer);
+    this.betaal = new BetaalDoll(this.surfaces);
+    this.forest = forest(this.surfaces);
+    this.lens = new Lens(this.camera);
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 2 }));
+    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 2, depthTexture: new DepthTexture(4, 4) }));
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.42, 0.65, 1);
     // The glow is blurry anyway, so it is drawn at half size.
     const { setSize } = this.bloom;
     this.bloom.setSize = (w, h) => setSize.call(this.bloom, w / 2, h / 2);
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, fade: { value: 1 }, dawn: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, brightness: { value: 1 }, fade: { value: 1 }, dawn: { value: 0 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, fade, dawn; varying vec2 vUv;
-        void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 q = vUv-.5;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, fade, dawn, brightness; varying vec2 vUv;
+        void main(){ vec3 c = pow(texture2D(tDiffuse, vUv).rgb, vec3(1./brightness)); vec2 q = vUv-.5;
           float grey = dot(c, vec3(.3,.59,.11));
           c = mix(c, c*vec3(.86,1.04,1.1), (1.-smoothstep(0.,.35,grey))*(1.-dawn)*.8);
           c *= mix(1., smoothstep(.98,.28,length(q*vec2(1.,.92))), .8);
           c += (fract(sin(dot(vUv*vec2(913.7,517.3)+fract(time)*7., vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
           gl_FragColor = vec4(c*(1.-fade), 1.); }`,
     });
-    for (const pass of [new RenderPass(this.scene, this.camera), this.bloom, new OutputPass(), this.grade]) this.composer.addPass(pass);
+    for (const pass of [new RenderPass(this.scene, this.camera), this.lens, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(pass);
 
     this.scene.fog = new FogExp2(NIGHT.clone(), 0.043);
     this.scene.environment = this.reflections();
     this.scene.environmentIntensity = 0.5;
-    this.scene.add(this.sky, forest(), this.betaal.root, this.flames.mesh, this.hemi, this.key, this.key.target, this.moon, this.moon.target, this.flash);
+    this.scene.add(this.sky, this.forest.root, this.betaal.root, this.flames.mesh, this.hemi, this.key, this.key.target, this.moon, this.moon.target, this.flash);
     this.embers[0].points.position.set(0, 0.2, -1);
     this.scene.add(this.burstSparks.points, ...this.embers.map(e => e.points));
 
@@ -131,11 +143,17 @@ export class World {
     this.moon.shadow.bias = -0.0006;
     this.moon.shadow.normalBias = 0.03;
     this.moon.shadow.radius = 3;
+    this.key.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.key.shadow.camera, { near: 1, far: 20 });
+    this.key.shadow.bias = -0.0025;
+    this.key.shadow.normalBias = 0.05;
+    this.key.shadow.radius = 4;
 
-    const wood = new MeshStandardMaterial({ color: "#3a2415", roughness: 0.9 }), cloth = new MeshStandardMaterial({ color: "#1a0c06", roughness: 1 });
+    const { bark } = this.surfaces, wood = new MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, color: "#e6cdb4", roughness: 0.92 }), cloth = fabric(this.surfaces, "#1d0f08");
+    const pole = limb(points([[0, 0, 0], [0.012, 0.7, 0.01], [-0.008, 1.5, 0], [0, 2.1, 0]]), t => 0.036 + t * 0.014, { sides: 12, rings: 16, gnarl: 0.12, tile: 0.3 });
     for (let i = 0; i < 3; i++) {
       const root = new Group(), light = new PointLight("#ff8b36", 0, 13, 1.7);
-      root.add(mesh(new CylinderGeometry(0.05, 0.035, 2.1, 9), wood, 0, 1.05), mesh(new CylinderGeometry(0.095, 0.06, 0.3, 12), cloth, 0, 2.1), mesh(new CylinderGeometry(0.105, 0.09, 0.05, 14), lacquer("#c98a2b"), 0, 1.97));
+      root.add(mesh(pole, wood), mesh(limb(points([[0, 1.94, 0], [0, 2.1, 0], [0, 2.26, 0]]), t => 0.062 + 0.035 * Math.sin(t * 2.6), { sides: 14, rings: 14, gnarl: 0.22, tile: 0.2 }), cloth), mesh(new CylinderGeometry(0.075, 0.066, 0.035, 20), GOLD, 0, 1.94));
       light.position.y = 2.45;
       root.add(light);
       this.scene.add(root);
@@ -159,7 +177,7 @@ export class World {
       this.scene.add(mesh(dish, clay, x, 0.06, z));
     }
     for (const [x, z] of FIRES) {
-      const logs = pyre();
+      const logs = pyre(this.surfaces);
       logs.position.set(x, 0, z);
       this.scene.add(logs);
     }
@@ -184,8 +202,20 @@ export class World {
 
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
-    this.resize();
+    this.adjust(options.picture);
     this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** Applies the player's settings. "auto" starts sharp, and watchSpeed eases it off if it has to. */
+  adjust(picture: Picture) {
+    const { graphics } = (this.picture = picture), fast = graphics === "fast", touch = matchMedia("(pointer: coarse)").matches;
+    this.ratio = Math.min(devicePixelRatio, fast ? 1 : graphics === "best" ? 2 : touch ? 1.25 : 1.5);
+    this.lens.enabled = this.bloom.enabled = !fast;
+    this.key.castShadow = !fast;
+    this.forest.thin(fast || (graphics === "auto" && touch));
+    this.grade.uniforms.brightness.value = picture.brightness;
+    this.slow = this.counted = 0;
+    this.resize();
   }
 
   show(moment: Moment) {
@@ -204,6 +234,8 @@ export class World {
       o.geometry.dispose();
       for (const m of [o.material].flat()) m.dispose();
     });
+    this.surfaces.dispose();
+    this.lens.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }
@@ -243,7 +275,7 @@ export class World {
   private doll(name: Name): Doll {
     let doll = this.dolls.get(name);
     if (!doll) {
-      doll = new Doll(name);
+      doll = new Doll(name, this.surfaces);
       this.dolls.set(name, doll);
       this.scene.add(doll.root, doll.head);
     }
@@ -268,9 +300,9 @@ export class World {
     this.composer.render();
   };
 
-  /** If the screen isn't smooth, draw fewer pixels. If that isn't enough, drop the glow. */
+  /** If the screen isn't smooth, draw fewer pixels. If that isn't enough, drop the camera effects and then the glow. */
   private watchSpeed(ms: number) {
-    if (ms > 250) return; // the tab was in the background
+    if (ms > 250 || this.picture.graphics === "best") return; // the tab was in the background, or they asked for the best
     this.slow += ms;
     if (++this.counted < 70) return;
     const average = this.slow / this.counted;
@@ -281,7 +313,8 @@ export class World {
       this.ratio = Math.max(least, this.ratio * 0.8);
       this.resize();
     } else if (verySlow) {
-      this.bloom.enabled = false;
+      if (this.lens.enabled) this.lens.enabled = false;
+      else this.bloom.enabled = false;
     }
   }
 
@@ -377,7 +410,7 @@ export class World {
         holder.neck.getWorldPosition(to);
         holder.neck.getWorldQuaternion(toTurn);
       } else if ("ground" in spot) {
-        to.set(spot.ground[0], 0.26 * doll.size, spot.ground[1]);
+        to.set(spot.ground[0], 0.225 * doll.size, spot.ground[1]);
         toTurn.setFromEuler(new Euler(0.1, name === "suraj" ? 0.5 : -0.5, name === "suraj" ? 0.35 : -0.3));
       }
       const key = JSON.stringify(spot);
@@ -401,7 +434,7 @@ export class World {
       let thing = this.things.get(name);
       if (!thing) {
         if (!at) continue;
-        this.things.set(name, (thing = { ...PROPS[name](), size: 0 }));
+        this.things.set(name, (thing = { ...PROPS[name](this.surfaces), size: 0 }));
         this.scene.add(thing.root);
       }
       if (at) {
@@ -449,6 +482,7 @@ export class World {
       for (let k = 0; k < 3; k++) this.flames.set(3 + LAMPS + i * 3 + k, x + (k - 1) * 0.35, 0.35, z + (k % 2) * 0.2, 1.3 + (k === 1 ? 0.7 : 0), 0.75);
     });
     this.flames.update(time);
+    this.forest.update(time);
     this.embers[0].points.position.x = scene.place === "clearing" ? 0 : king.x;
     this.embers[1].points.position.set(scene.place === "clearing" ? 0 : king.x, 0.1, -9);
     this.embers[0].update(time, burning);
@@ -496,7 +530,7 @@ export class World {
     if (shot.follow === "face") look.add(this.betaal.head.getWorldPosition(this.anchor));
     // In the clearing, his face is seen from the side away from the dolls, so none of them block it.
     const side = this.place === "clearing" ? -1 : 1;
-    const around = (shot.follow === "face" ? king.target.face + side * rad(shot.from ?? 0) : rad(shot.from ?? 0)) + (this.options.calm ? 0 : Math.sin(this.time * 0.13) * 0.035);
+    const around = (shot.follow === "face" ? king.target.face + side * rad(shot.from ?? 0) : rad(shot.from ?? 0)) + (this.picture.calm ? 0 : Math.sin(this.time * 0.13) * 0.035);
     const up = rad(shot.up ?? 0), half = Math.tan(rad(FOV / 2)), aspect = size.x / size.y;
     // The words cover the bottom of the screen, so everything has to fit above them.
     const opening = this.moment.line === null, title = opening && aspect > 1.1, tallTitle = opening && !title;
@@ -506,11 +540,12 @@ export class World {
     eye.y = Math.max(0.25, eye.y);
 
     // A big change of direction is a cut. Anything smaller is one smooth move.
-    const swing = cut || this.options.calm ? 9 : this.facingWas.copy(this.eye).sub(this.look).setY(0).angleTo(this.turnTo.copy(eye).sub(look).setY(0));
+    const swing = cut || this.picture.calm ? 9 : this.facingWas.copy(this.eye).sub(this.look).setY(0).angleTo(this.turnTo.copy(eye).sub(look).setY(0));
     const jump = swing > 0.95, part = jump ? 1 : 1 - Math.exp(-(shot.follow ? 4.5 : 2.4) * dt);
     this.look.lerp(look, part);
     this.eye.lerp(eye, part);
     camera.position.copy(this.eye);
+    this.lens.focus = this.eye.distanceTo(this.look);
     camera.lookAt(this.look);
     this.shift.lerp(this.offset.set(title ? -0.2 : 0, title ? 0 : tallTitle ? 0.33 : words && aspect < 1 ? 0.2 : 0.115), jump ? 1 : part);
     camera.setViewOffset(size.x, size.y, this.shift.x * size.x, this.shift.y * size.y, size.x, size.y);

@@ -140,12 +140,13 @@ create table choices (id bigserial primary key, play_id uuid not null references
 ## Look and sound
 
 - A 3D night forest from start to end, where the characters act out each line as he says it. Manish asked for this on 25 December, in place of the first plan's black page.
-- The characters look like Kondapalli dolls: painted, lacquered wood. Everything is drawn in code with three.js, so there are no model files to license.
+- The characters began as Kondapalli dolls. On 26 December Manish asked for a more realistic look, so they now have sculpted faces, eyes that blink, woven cloth and hair, and the forest has bark, leaves and soil. Everything, textures included, is still made in code with three.js, so there are no files to license.
 - `lib/staging.ts` says who stands where for every line. It has no 3D code in it, so it can be tested.
 - **The picture must never give away a test.** The three grieving men are identical, and every whispered word gets the same scene.
 - Losing a torch makes the whole forest darker. Winning brings the morning.
-- White words with torchlight as the only colour, one typeface, no menus. If a browser can't draw 3D, the words appear on a black page and the game still works.
+- White words with torchlight as the only colour, one typeface. If a browser can't draw 3D, the words appear on a black page and the game still works.
 - Slow devices get fewer pixels, and anyone who asks for reduced motion gets a still camera.
+- One settings panel, which Manish asked for on 26 December: the volume of the voices and the forest, Hindi and English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
 - Betaal's place in 3D: `behindLeft`, `behindRight`, `left`, `right`, `front`, `back`, `far`. Use the browser's `PannerNode` with `HRTF`.
 - Quiet wind and footsteps while walking. Make these in code or use sounds with a clear licence.
 - Never play a sudden sound louder than the tale. Shouts are level-matched.

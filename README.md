@@ -29,7 +29,7 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
 | ![Betaal glares at the player over the King's shoulder](docs/images/caught.jpg) | ![The sun rises behind the King in the clearing](docs/images/dawn.jpg) |
 | **You spoke.** Fewer torches means a darker forest. Lose the last one and that part of the night starts again. | **Morning.** The final riddle has no answer. Only silence wins. |
 
-Everything you see is drawn by code in the browser. There are no 3D model files. The characters are based on Kondapalli dolls, the painted wooden toys of Andhra Pradesh, and the floor is a muggu, drawn in rice flour.
+Everything you see is drawn by code in the browser. There are no 3D model files. Even the bark, cloth and skin are made in code. The characters are based on Kondapalli dolls, the painted wooden toys of Andhra Pradesh, and the floor is a muggu, drawn in rice flour.
 
 ## How it hears you
 

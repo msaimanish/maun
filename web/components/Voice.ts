@@ -7,12 +7,16 @@ import { walkSound } from "../lib/walkSound";
 /** Plays Betaal's voice around the player's head. Create it inside a tap, because phones require one. */
 export class Voice implements Player {
   private context = new AudioContext();
+  private voices = new GainNode(this.context);
+  private forest = new GainNode(this.context);
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private spoken: { text: string; ended: number }[] = []; // ended is Infinity while it plays
   private end = () => {};
   private steps: GainNode | null = null; // wind and footsteps, always running but usually silent
 
   constructor() {
+    this.voices.connect(this.context.destination);
+    this.forest.connect(this.context.destination);
     void this.context.resume();
   }
 
@@ -33,6 +37,12 @@ export class Voice implements Player {
     const bytes = Uint8Array.from(atob(base64Mp3), c => c.charCodeAt(0));
     // The recorded lines were already matched in the studio.
     await this.start(this.context.decodeAudioData(bytes.buffer).catch(() => null), pos, text, true);
+  }
+
+  /** How loud he and the forest are, from 0 to 1. */
+  setVolume(voices: number, forest: number) {
+    this.voices.gain.value = voices;
+    this.forest.gain.value = forest;
   }
 
   walk(on: boolean) {
@@ -71,7 +81,7 @@ export class Voice implements Player {
     buffer.copyToChannel(samples, 0);
     const source = new AudioBufferSourceNode(this.context, { buffer, loop: true });
     const gain = new GainNode(this.context, { gain: 0 });
-    source.connect(gain).connect(this.context.destination);
+    source.connect(gain).connect(this.forest);
     source.start();
     return gain;
   }
@@ -115,7 +125,7 @@ export class Voice implements Player {
         const panner = new PannerNode(this.context, { panningModel: "HRTF", positionX: x, positionY: y, positionZ: z });
         source = new AudioBufferSourceNode(this.context, { buffer });
         const gain = new GainNode(this.context, { gain: level ? gainFor(buffer.getChannelData(0), buffer.sampleRate) : 1 });
-        source.connect(gain).connect(panner).connect(this.context.destination);
+        source.connect(gain).connect(panner).connect(this.voices);
         source.onended = end;
         source.start();
       });
