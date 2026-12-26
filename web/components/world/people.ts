@@ -16,16 +16,20 @@ const KINDS = { uint8: Uint8Array, uint16: Uint16Array, int16: Int16Array } as c
 export type People = ReturnType<typeof open>;
 
 let coming: Promise<People> | null = null;
-/** Fetched once, however often the world is rebuilt. */
-export function loadPeople(): Promise<People> {
+/** Fetched once, however often the world is rebuilt. Calls `step` as each of its six files arrives. */
+export function loadPeople(step: () => void = () => {}): Promise<People> {
   coming ??= (async () => {
     const get = async (name: string) => {
       const reply = await fetch(`/people/${name}`);
       if (!reply.ok) throw new Error(`${name} didn't load`);
       return reply;
     };
+    const counted = <T,>(file: Promise<T>) => file.then(done => (step(), done));
     const skin = (name: string) => new TextureLoader().loadAsync(`/people/${name}.jpg`).then(t => Object.assign(t, { colorSpace: SRGBColorSpace, anisotropy: 4, flipY: true }));
-    const [book, bytes, man, woman, old, body] = await Promise.all([get("people.json").then(r => r.json() as Promise<Book>), get("people.bin").then(r => r.arrayBuffer()), skin("face_man"), skin("face_woman"), skin("face_old"), skin("body_man")]);
+    const [book, bytes, man, woman, old, body] = await Promise.all([
+      counted(get("people.json").then(r => r.json() as Promise<Book>)), counted(get("people.bin").then(r => r.arrayBuffer())),
+      counted(skin("face_man")), counted(skin("face_woman")), counted(skin("face_old")), counted(skin("body_man")),
+    ]);
     return open(book, bytes, { man, woman, old, body });
   })();
   coming.catch(() => (coming = null));

@@ -5,16 +5,20 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** Every line lasts a second, unless it's stopped. */
-async function begin(mode: Mode = "full") {
+async function begin(mode: Mode = "full", sounds: (id: string) => boolean = () => true) {
   const played: { id: string; pos?: string }[] = [];
   let end = () => {}, paused = false, goOn = () => {};
   const walks: boolean[] = [];
-  const play = (id: string, pos?: string) => { played.push({ id, pos }); return new Promise<void>(r => { end = r; setTimeout(() => (paused ? (goOn = r) : r()), 1000); }); };
+  const play = (id: string, pos?: string) => {
+    played.push({ id, pos });
+    const heard = sounds(id);
+    return new Promise<boolean>(done => { const r = () => done(heard); end = r; setTimeout(() => (paused ? (goOn = r) : r()), 1000); });
+  };
   const voice: Player = {
     prepare() {},
     walk(on) { walks.push(on); },
     play,
-    playData: (audio, pos) => play(audio, pos),
+    playData: async (audio, pos) => void (await play(audio, pos)),
     stop() { end(); },
     pause() { paused = true; },
     resume() { paused = false; goOn(); },
@@ -107,6 +111,24 @@ test("only the first grief choice is kept if the act starts again", async () => 
   await g.until("grief");
   g.tale.touch(g.tale.view.cards!.shown[1]);
   expect(g.tale.view.choices.filter(c => c.test === "grief")).toEqual([{ test: "grief", shown: first.shown, target: first.target, picked: first.shown[0] }]);
+});
+test("a choice between clips that never played isn't counted", async () => {
+  const g = await begin("full", id => !id.startsWith("word_") && id !== "grief_1_happy" && id !== "grief_1_sad" && id !== "grief_1_angry");
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper"); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("grief"); g.tale.touch(g.tale.view.cards!.target);
+  await g.until("suitorsRiddle"); // the tale goes on all the same
+  expect(g.tale.view.choices).toEqual([]);
+});
+test("a word that plays only when it is asked for again does count", async () => {
+  let tries = 0;
+  const g = await begin("full", id => !id.startsWith("word_") || ++tries > 1);
+  await g.until("headsRiddle"); answer(g);
+  await g.until("whisper");
+  g.tale.repeat();
+  await g.wait(1.5);
+  g.tale.touch(g.tale.view.cards!.target);
+  expect(g.tale.view.choices).toHaveLength(1);
 });
 test("cards can't be touched before he has finished", async () => {
   const g = await begin();
@@ -213,6 +235,27 @@ test("losing the last torch plays the attack again without asking for a new one"
   expect(g.tale.view.state).toMatchObject({ scene: "attack", torches: 1 });
   await g.until("defence");
   expect(g.ids().slice(-4)).toEqual(["k3", "k4", "p1", "his-attack"]);
+});
+test("a defence that begins just before his attack ends is still an answer", async () => {
+  const g = await toAttack(ATTACK, 5);
+  while (g.ids().at(-1) !== "his-attack") await g.wait(0.25);
+  const mark = g.tale.listening();
+  expect(mark).not.toBeNull();
+  expect(g.tale.carriedOver(mark)).toBeNull(); // he hasn't finished
+  await g.until("defence");
+  const answered = g.tale.carriedOver(mark);
+  expect(answered).toBe(g.tale.answering());
+  g.tale.answered(answered, true);
+  await g.wait(0.1);
+  expect(g.ids().at(-1)).toBe("d1");
+  expect(g.tale.view.state.torches).toBe(3);
+});
+test("talking over the end of a tale is not an answer to the riddle after it", async () => {
+  const g = await begin();
+  while (g.ids().at(-1) !== "h9") await g.wait(0.25);
+  const mark = g.tale.listening();
+  await g.until("headsRiddle");
+  expect(g.tale.carriedOver(mark)).toBeNull();
 });
 test("closing the page while he thinks stops everything", async () => {
   const g = await toAttack(ATTACK, 10);

@@ -3,6 +3,7 @@ import type { Choice } from "../lib/tale";
 import type { Keepsake } from "../lib/keepsake";
 import { Card } from "./Card";
 import { GRIEF_PLACES } from "./Grief";
+import { Signature } from "./Signature";
 
 const FEELINGS: Record<string, string> = { happy: "glad", angry: "angry" };
 
@@ -38,6 +39,7 @@ export function Ending({ title, choices, language, keep, onSecondNight, onHome }
         </>
       )}
       <p className="home"><button type="button" className="again" onClick={onHome}>Back to the first screen</button></p>
+      <Signature />
     </div>
   );
 }

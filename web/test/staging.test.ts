@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { story } from "../lib/story";
-import { CHAINS, isStaged, tableauAt, type Doll } from "../lib/staging";
+import { CHAINS, isStaged, leadAt, tableauAt, type Doll } from "../lib/staging";
 
 const SUITORS: Doll[] = ["suitor1", "suitor2", "suitor3"];
 
@@ -66,4 +66,18 @@ test("the title shows the King meeting him, and the first line begins from there
   expect(title.betaal).toEqual({ mode: "hang" });
   expect(title.cast.king).toBeDefined();
   expect(first).toMatchObject({ place: title.place, betaal: title.betaal, cast: { king: title.cast.king } });
+});
+test("whoever a line is about is on stage", () => {
+  for (const line of CHAINS.flat()) for (let t = 0; t < 9; t += 0.5) {
+    const lead = leadAt(line, t);
+    if (lead) expect(tableauAt(line, t).cast, `${line} at ${t}`).toHaveProperty(lead);
+  }
+});
+test("where people look gives no answer away", () => {
+  for (const line of ["h10", "s9", "f7", "c11", "z1", "z2", "w2", "word_1", "grief_0_sad", "grief_2_angry"]) expect(leadAt(line, 9), line).toBe(null);
+});
+test("the same moment is the same picture, so nothing is worked out twice", () => {
+  expect(tableauAt("h4", 1)).toBe(tableauAt("h4", 2));
+  expect(tableauAt("h4", 1)).not.toBe(tableauAt("h4", 2.4));
+  expect(tableauAt("r1", 0, "h4")).not.toBe(tableauAt("r1", 0, "s4"));
 });

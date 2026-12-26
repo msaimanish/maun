@@ -73,6 +73,9 @@ export const OPENING: Tableau = {
   shot: { look: [TREE[0] + 1.35, 1.82, -0.3], from: 4, up: -4, wide: 1.55, tall: 2.05 },
 };
 
+/** The home screen: only him, in the same tree. The camera and the rest are in components/world/home.ts. */
+export const HOME: Tableau = { ...OPENING, cast: {} };
+
 /** Lines that follow on from each other. A line starts where the one before it ended. */
 export const CHAINS: string[][] = [
   ["i1", "i2", "i3", "i4", "i5"],
@@ -125,12 +128,9 @@ const SCRIPT: Record<string, Change[]> = {
     },
     { t: 2.3, cast: { bandit1: { at: [-1.75, 0.3], face: 90, pose: "strike" }, bandit2: { at: [1.75, 0.3], face: -90, pose: "strike" } } },
     { t: 2.6, light: 0.45, heads: { suraj: { ground: [-0.55, 1.1] }, chandan: { ground: [0.65, 1.25] } } },
-    {
-      t: 3.3, cast: {
-        suraj: { at: [-1.1, 0], face: 0, pose: "fallen" }, chandan: { at: [1.1, 0], face: 0, pose: "fallen" },
-        bandit1: null, bandit2: null, bandit3: null,
-      },
-    },
+    { t: 2.85, cast: { suraj: { at: [-1.1, 0], face: 0, pose: "fallen" } } },
+    { t: 3, cast: { chandan: { at: [1.1, 0], face: 0, pose: "fallen" } } },
+    { t: 3.5, cast: { bandit1: null, bandit2: null, bandit3: null } },
   ],
   h5: [
     { light: 0.7, cast: { meera: { at: [0, 0.75], pose: "weep" } }, shot: CLOSER },
@@ -210,7 +210,7 @@ const SCRIPT: Record<string, Change[]> = {
   ],
   f3: [{ shot: CLOSER, cast: { father: { at: [-0.7, 0.2], face: 40, pose: "point" }, son: { at: [-1.6, 0.4], face: 60 } } }],
   f4: [
-    { shot: STAGE, cast: { father: { at: [-1.1, 0.2], face: 60 }, son: { at: [-2, 0.4], face: 60 }, daughter: { at: [0.8, 0.3], face: -30 } } },
+    { shot: STAGE, cast: { father: { at: [-1.1, 0.2], face: 60 }, son: { at: [-2, 0.65], face: 60 }, daughter: { at: [0.8, 0.3], face: -30 } } },
     { t: 3.6, cast: { mother: { at: [1.8, 0.5], face: -40 } } },
   ],
   f5: [
@@ -278,7 +278,8 @@ Object.assign(SCRIPT, {
     { t: 4, shot: STAGE, cast: { child1: null, child2: null, tara: { at: [-0.8, 0.3], face: 40 }, friend: { at: [0.8, 0.3], face: -40 } } },
   ],
   c2: [
-    { props: { temple: [0, -4.6] }, cast: { friend: null, tara: { at: [-0.5, 0.4], face: 30 }, husband: { at: [0.5, 0.4], face: -30 } } },
+    { props: { temple: [0, -4.6] }, cast: { friend: null, tara: { at: [-0.5, 0.4], face: 30 } } },
+    { t: 0.6, cast: { husband: { at: [0.5, 0.4], face: -30 } } }, // once the friend has gone from there
     { t: 2.2, shot: CLOSER, cast: { tara: { at: [-0.5, 0.4], face: 55, pose: "pray" } } },
   ],
   c3: [
@@ -353,11 +354,33 @@ function apply(before: Tableau, { t: _, cast, heads, props, burst, ...rest }: Ch
   };
 }
 
+/** Who a line is about, moment by moment. The others look there. Riddles and the grieving men have nobody, so nothing gives an answer away. */
+const LEADS: Record<string, [from: number, who: Doll | null][]> = {
+  h1: [[0, "suraj"], [3.2, "chandan"]], h2: [[0, "meera"], [2.4, null]], h4: [[0, "bandit3"], [3.3, "meera"]], h5: [[0, "meera"], [2.6, "goddess"]], h6: [[0, "goddess"]], h7: [[0, "meera"]], h9: [[0, "chandan"], [3.7, "suraj"]],
+  s1: [[0, "maya"]], s4: [[0, "suitor1"]], s5: [[0, "suitor2"]], s7: [[0, "suitor3"]], s8: [[0, "suitor3"], [1.5, "maya"]],
+  f1: [[0, "father"]], f3: [[0, "father"]], f4: [[0, "daughter"], [3.6, "mother"]],
+  c1: [[0, "child1"], [4, "tara"]], c2: [[0, "tara"]], c3: [[0, "husband"]], c4: [[0, "tara"], [4.2, "bandit1"]], c6: [[0, "tara"]], c7: [[0, "bandit1"]], c8: [[0, "friend"]], c10: [[0, "bandit1"]],
+  y2: [[0, "yogi"]], y3: [[0, "yogi"]], y5: [[0, "yogi"], [3.8, null]],
+};
+export function leadAt(line: string | null, seconds: number): Doll | null {
+  let lead: Doll | null = null;
+  for (const [from, who] of LEADS[line ?? ""] ?? []) if (from <= seconds) lead = who;
+  return lead;
+}
+
 /** Everything on stage, some seconds into a line. Reactions happen in front of the line they interrupted. */
 export function tableauAt(line: string | null, seconds: number, interrupted: string | null = null): Tableau {
   if (line === null) return OPENING;
-  const cue = cueOf(line);
-  if (cue in REACTIONS) return { ...tableauAt(interrupted, Infinity), betaal: RIDE, shot: REACTIONS[cue] };
+  const cue = cueOf(line), react = cue in REACTIONS;
+  // The world asks many times a second, and the answer only changes a few times in each line.
+  let count = 0;
+  for (const { t = 0 } of SCRIPT[cue] ?? []) if (t <= seconds) count++;
+  const key = react ? `${cue} ${interrupted}` : cue, known = (KNOWN[key] ??= []);
+  return (known[count] ??= react ? { ...tableauAt(interrupted, Infinity), betaal: RIDE, shot: REACTIONS[cue] } : build(cue, seconds));
+}
+const KNOWN: Record<string, Tableau[]> = {};
+
+function build(cue: string, seconds: number): Tableau {
   const chain = CHAINS.find(c => c.includes(cue)) ?? [cue];
   let now = START;
   for (const id of chain) {

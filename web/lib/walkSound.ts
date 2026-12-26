@@ -1,7 +1,7 @@
 const SECONDS = 9.6, STEP = 0.6, FADE = 0.5;
 
-/** Quiet wind with soft footsteps, made from noise. It loops without a click. */
-export function walkSound(rate: number, random = Math.random): Float32Array<ArrayBuffer> {
+/** Quiet wind, with soft footsteps if he is being carried. It is made from noise and loops without a click. */
+export function walkSound(rate: number, random = Math.random, steps = true): Float32Array<ArrayBuffer> {
   const length = Math.round(SECONDS * rate), fade = Math.round(FADE * rate);
   const wind = new Float32Array(length + fade);
   const smooth = 1 - Math.exp((-2 * Math.PI * 320) / rate); // keeps only the low rumble
@@ -18,6 +18,7 @@ export function walkSound(rate: number, random = Math.random): Float32Array<Arra
     const mix = Math.min(1, i / fade);
     out[i] = i < fade ? wind[i] * Math.sqrt(mix) + wind[length + i] * Math.sqrt(1 - mix) : wind[i];
   }
+  if (!steps) return out;
   for (let n = 0; n < Math.round(SECONDS / STEP); n++) {
     const from = Math.round((n * STEP + 0.1) * rate), size = 0.03 * (0.75 + 0.5 * random());
     let thud = 0;

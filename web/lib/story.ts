@@ -54,7 +54,7 @@ type Spoken = {
   meanings?: Record<string, string>;
 };
 export const LANGUAGES: Record<Language, Spoken> = {
-  hi: { name: "Hindi", label: "Hindi", ready: true, lines: Object.fromEntries(story.map(l => [l.id, l.text])) },
+  hi: { name: "Hindi", label: "हिन्दी", ready: true, lines: Object.fromEntries(story.map(l => [l.id, l.text])) },
   en: { name: "English", label: "English", ready: ENGLISH_READY, lines: english },
   te: { name: "Telugu", label: "తెలుగు", ready: TELUGU_READY, lines: telugu, meanings: TELUGU_RHYMES },
 };

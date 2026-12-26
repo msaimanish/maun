@@ -6,7 +6,7 @@ import { cleanAttack, writeAttack } from "../lib/attack";
 import { readChoice } from "../lib/choice";
 import type { Sarvam } from "../lib/sarvam";
 import { parse } from "../lib/settings";
-import { clipFor, ENGLISH_READY, named, saidIn, splitLanguage, story, wordOf } from "../lib/story";
+import { clipFor, ENGLISH_READY, EVERY_LANGUAGE, LANGUAGES, named, saidIn, splitLanguage, story, wordOf } from "../lib/story";
 import { report } from "../lib/stats";
 import { toWav } from "../lib/wav";
 import { dealWhisper } from "../lib/whisper";
@@ -85,4 +85,8 @@ test("an English attack is performed in English", async () => {
   const reply = await (await attack(new Request("http://localhost/api/attack", { method: "POST", body }))).json();
   expect(reply).toMatchObject({ said: "", en: line.en, voice: "performed" });
   expect((speak.mock.calls[0] as unknown[])[0]).toMatchObject({ text: `<angry>${line.en}`, language: "en" });
+});
+
+test("each language is offered in its own script", () => {
+  expect(EVERY_LANGUAGE.map(l => LANGUAGES[l].label)).toEqual(["हिन्दी", "English", "తెలుగు"]);
 });

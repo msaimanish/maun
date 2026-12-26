@@ -6,8 +6,8 @@ import { dealRhyme, dealWhisper } from "./whisper";
 
 export type Player = {
   prepare(lineId: string): void;
-  /** Resolves when the line ends or is stopped. It comes from the line's own place unless told otherwise. */
-  play(lineId: string, pos?: string): Promise<void>;
+  /** Resolves when the line ends or is stopped, with false if there was no sound. It comes from the line's own place unless told otherwise. */
+  play(lineId: string, pos?: string): Promise<boolean | void>;
   /** The same, for a line that was performed just now. */
   playData(base64Mp3: string, pos: string, words: string): Promise<void>;
   /** Wind and footsteps, while the King is walking. */
@@ -96,6 +96,7 @@ export class Tale {
   private turn = 0; // goes up with every event, so replies about an earlier moment can be ignored
   private reaction: string | null = null;
   private laughs = 0;
+  private unheard = new Set<string>(); // clips that couldn't be played
   private wake = () => {};
 
   constructor(private voice: Player, private onChange: (view: View) => void, mode: Mode = "full", from?: Scene) {
@@ -134,6 +135,14 @@ export class Tale {
     return !this.paused && !this.view.reacting && ruleFor(this.view.state.scene) === "speak" ? this.turn : null;
   }
 
+  /**
+   * His attack is the only line that a player answers with nothing said in between, so they may begin a moment too soon.
+   * Give it the mark from listening(). Returns a mark for answered() if their turn has come since.
+   */
+  carriedOver(mark: number | null): number | null {
+    return mark !== null && mark === this.turn - 1 && this.view.state.scene === "defence" && this.view.waiting ? this.answering() : null;
+  }
+
   /** Call when the answer has been judged. */
   answered(mark: number | null, ok: boolean) {
     if (mark !== null && mark === this.turn) this.send({ type: "answered", ok });
@@ -150,7 +159,9 @@ export class Tale {
     if (!cards || !waiting || !cards.shown.includes(picked)) return;
     const { test, shown, target } = cards;
     // If the act starts again they hear new clips, but only the first choice is fair to count.
-    if (!choices.some(c => c.test === test)) this.show({ choices: [...choices, { test, shown, target, picked }] });
+    // A choice says nothing about the voice if they couldn't hear it.
+    const heard = !(test === "whisper" ? [target] : shown).some(id => this.unheard.has(id));
+    if (heard && !choices.some(c => c.test === test)) this.show({ choices: [...choices, { test, shown, target, picked }] });
     this.send({ type: "touched", correct: picked === target });
   }
 
@@ -159,7 +170,7 @@ export class Tale {
     const { cards, waiting } = this.view;
     if (!waiting || cards?.test !== "whisper" || cards.repeated) return;
     this.show({ cards: { ...cards, repeated: true } });
-    void this.voice.play(cards.target);
+    void this.playClip(cards.target);
   }
 
   /** Ends the line being spoken. Only the developer keys use this. */
@@ -245,6 +256,7 @@ export class Tale {
       return quiet();
     };
     this.show({ waiting: true });
+    TAUNTS.forEach(({ line }) => this.voice.prepare(line)); // a slow connection mustn't delay them
     for (const { at, line } of TAUNTS) {
       if (!(await quietUntil(at))) return;
       await this.say({ id: line });
@@ -274,7 +286,12 @@ export class Tale {
     this.voice.walk(line.kind === "walk");
     this.show({ line: line.id });
     if (own) await this.voice.playData(attack.audio, line.pos, attack.said || attack.en);
-    else await this.voice.play(id, pos);
+    else await this.playClip(id, pos);
+  }
+
+  private async playClip(id: string, pos?: string) {
+    if ((await this.voice.play(id, pos)) === false) this.unheard.add(id);
+    else this.unheard.delete(id);
   }
 
   private reactionTo(event: Event, before: State, after: State, restarted: boolean): string | null {

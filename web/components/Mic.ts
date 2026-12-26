@@ -5,6 +5,8 @@ import type { Language } from "../lib/story";
 import { toWav } from "../lib/wav";
 
 const LONGEST = 28 * 16000; // Saaras takes at most 30 seconds
+/** How long to wait for our own server, in milliseconds. Most replies take a few seconds. */
+const HEARING = 12_000, WEIGHING = 25_000;
 
 /** Clips are samples from -1 to 1, at 16,000 a second. */
 type Listener = {
@@ -99,7 +101,7 @@ export async function listenFor(
   form.set("recent", JSON.stringify(recentLines));
   form.set("language", language);
   try {
-    const reply = await fetch("/api/listen", { method: "POST", body: form });
+    const reply = await fetch("/api/listen", { method: "POST", body: form, signal: AbortSignal.timeout(HEARING) });
     if (reply.ok) return await reply.json();
   } catch {}
   return { spoke: false, text: "", failed: true };
@@ -114,7 +116,7 @@ export async function readAnswer(said: Float32Array | string, riddle: Riddle, pl
   form.set("accusation", accusation);
   form.set("playId", playId);
   try {
-    const reply = await fetch("/api/answer", { method: "POST", body: form });
+    const reply = await fetch("/api/answer", { method: "POST", body: form, signal: AbortSignal.timeout(WEIGHING) });
     if (reply.ok) return await reply.json();
   } catch {}
   return { ok: true, belief: null, english: "" };

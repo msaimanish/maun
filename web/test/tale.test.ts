@@ -111,3 +111,13 @@ test("nothing said while the game is paused counts as an answer", async () => {
   tale.resume();
   expect(tale.answering()).not.toBeNull();
 });
+test("his taunts in the last riddle are loaded before they are due", async () => {
+  const f = fakeVoice(), ready: string[] = [];
+  const tale = new Tale({ ...f.voice, prepare: id => ready.push(id) }, () => {}, "full", "finale");
+  void tale.run();
+  await f.settle();
+  while (f.played.at(-1) !== "f7") await f.finish();
+  await f.finish();
+  expect(ready).toEqual(expect.arrayContaining(["f8", "f9"]));
+  tale.close();
+});

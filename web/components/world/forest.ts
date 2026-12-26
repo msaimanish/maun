@@ -240,9 +240,9 @@ export function forest(surfaces: Surfaces): Forest {
 export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
   return new Mesh(new SphereGeometry(90, 40, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() }, rim: { value: 0.996 } },
+    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() }, rim: { value: 0.996 }, flash: { value: 0 } },
     vertexShader: `varying vec3 vWay; void main(){ vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-    fragmentShader: `uniform float dawn, time, rim; uniform vec3 moon; varying vec3 vWay;
+    fragmentShader: `uniform float dawn, time, rim, flash; uniform vec3 moon; varying vec3 vWay;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float a=hash(vec3(i,1.)), b=hash(vec3(i+vec2(1,0),1.)), c=hash(vec3(i+vec2(0,1),1.)), d=hash(vec3(i+vec2(1,1),1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
       void main(){
@@ -267,6 +267,7 @@ export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
         float wood = smoothstep(tops+.006, tops-.006, d.y); night = mix(night, vec3(.006,.017,.022) + vec3(.012,.026,.03)*smoothstep(.09,-.02,d.y), wood);
         vec3 sun = day + vec3(3.2,1.7,.6)*pow(max(dot(d, normalize(vec3(0.,.09,-1.))),0.),260.) + vec3(.7,.25,.05)*pow(max(dot(d, normalize(vec3(0.,.05,-1.))),0.),9.);
         sun += vec3(.5,.18,.12)*cloud*.6; sun = mix(sun, vec3(.3,.12,.07), wood*.8);
+        night += flash*vec3(.3,.42,.6)*(.25+.75*puff)*(1.-wood)*exp(-pow((way-2.85)*1.6, 2.)); // far lightning, inside the clouds
         gl_FragColor = vec4(mix(night, sun, dawn), 1.); }`,
   }));
 }

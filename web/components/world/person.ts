@@ -1,6 +1,7 @@
-import { Bone, Group, MathUtils, Matrix4, Mesh, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from "three";
+import { Bone, Euler, Group, MathUtils, Matrix4, Mesh, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material } from "three";
 import type { Move, People, Shape } from "./people";
 import { v } from "./shape";
+import type { Side } from "./steps";
 
 export const damp = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 export const turn = (from: number, to: number, rate: number, dt: number) => {
@@ -8,10 +9,10 @@ export const turn = (from: number, to: number, rate: number, dt: number) => {
   return from + gap * (1 - Math.exp(-rate * dt));
 };
 
-export type Side = "L" | "R";
+export type { Side };
 /** Small things cast no shadow. Nobody would see it, and each one has to be drawn twice more. */
 const plain = (thing: Object3D) => thing.traverse(o => { o.castShadow = false; });
-const NONE = new Quaternion();
+const NONE = new Quaternion(), ACROSS = v(1, 0, 0);
 /** Where a hand goes. x is outwards, y up and z forwards from the shoulder, where 1 is a whole arm's length. */
 export type Reach = { at: Vector3; /** The way the elbow points. */ elbow: Vector3; fingers: Vector3; /** The way the palm faces. */ palm: Vector3; /** If set, how far from the middle of the body the wrist is, in metres. */ middle?: number };
 
@@ -157,6 +158,43 @@ export class Person {
     this.bones[`thigh${side}`].rotation.set(thigh, 0, side === "L" ? out : -out);
     this.bones[`shin${side}`].rotation.x = shin;
     this.bones[`foot${side}`].rotation.x = foot;
+  }
+
+  /**
+   * Puts an ankle somewhere, measured in the body's own metres, and turns the foot. The knee works itself out, bending
+   * towards `knee`. If the leg is too short it points at the place instead.
+   */
+  plant(side: Side, ankle: Vector3, foot: Quaternion, knee: Vector3) {
+    const hip = this.rest[`thigh${side}`], mid = this.rest[`shin${side}`], end = this.rest[`foot${side}`], { a, b } = this;
+    const long = hip.distanceTo(mid), low = mid.distanceTo(end);
+    this.to.copy(ankle).sub(hip);
+    // A leg gets straight little by little. Otherwise the knee would snap back at the last moment.
+    const all = long + low, soft = all * 0.982, room = all * 0.9995 - soft, wish = this.to.length(), far = Math.max(Math.abs(long - low) + 0.02, wish < soft ? wish : soft + room * (1 - Math.exp((soft - wish) / room)));
+    this.to.setLength(far);
+    const along = (far * far + long * long - low * low) / (2 * far), out = Math.sqrt(Math.max(0, long * long - along * along));
+    a.copy(this.to).divideScalar(far);
+    this.pole.copy(knee).addScaledVector(a, -knee.dot(a)).normalize();
+    this.elbow.copy(a).multiplyScalar(along).addScaledVector(this.pole, out);
+
+    const thigh = this.bones[`thigh${side}`], shin = this.bones[`shin${side}`];
+    // Each bone turns so that its front keeps facing the way the knee bends.
+    frame(this.from, a.copy(mid).sub(hip), b.set(0, 0, 1));
+    frame(this.onto, a.copy(this.elbow), b.copy(this.pole));
+    thigh.quaternion.setFromRotationMatrix(this.onto.multiply(this.from.transpose()));
+    this.q.copy(thigh.quaternion).invert();
+    frame(this.from, a.copy(end).sub(mid), b.set(0, 0, 1));
+    frame(this.onto, a.copy(this.to).sub(this.elbow).applyQuaternion(this.q), b.copy(this.pole).applyQuaternion(this.q));
+    shin.quaternion.setFromRotationMatrix(this.onto.multiply(this.from.transpose()));
+    this.bones[`foot${side}`].quaternion.copy(shin.quaternion).invert().multiply(this.q).multiply(foot);
+  }
+  private pole = v(0, 0, 0);
+
+  /** Where a leg turned like this puts the knee and ankle, in the body's own metres, and how the foot lies. */
+  legAt(side: Side, thigh: number, shin: number, foot: number, out: number) {
+    const way = side === "L" ? out : -out, upper = new Quaternion().setFromEuler(new Euler(thigh, 0, way)), lower = upper.clone().multiply(new Quaternion().setFromAxisAngle(ACROSS, shin));
+    const hip = this.rest[`thigh${side}`], mid = this.rest[`shin${side}`], end = this.rest[`foot${side}`];
+    const knee = mid.clone().sub(hip).applyQuaternion(upper).add(hip);
+    return { knee, ankle: end.clone().sub(mid).applyQuaternion(lower).add(knee), foot: lower.multiply(new Quaternion().setFromAxisAngle(ACROSS, foot)) };
   }
 
   /** How far the hips sink when the legs bend like this, so the feet or knees stay on the ground. */

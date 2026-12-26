@@ -173,6 +173,32 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - Never play a sudden sound louder than the tale. Shouts are level-matched.
 - Say on screen that the voices are AI-generated.
 
+## The home screen
+
+On 26 December Manish asked for a home screen that feels like a game's title screen, not a slide. The 3D forest is the picture, and the interface is only words over its dark side. `lib/home.ts` holds the menu's choices and says what the world shows for each. The world reads that as `moment.home`.
+
+1. **Loading.** Black, with the name and three torches that light with the real progress.
+2. **The gate.** When everything is ready, the torches stay lit and the screen invites the player in: "Put on headphones, then touch anywhere or press any key." Browsers allow no sound before a tap, so this one starts it. The black lifts over 1.5 seconds. Someone coming back from a tale doesn't see the gate again.
+3. **The menu.** Begin, Quick Play, The second night, Chapters, Settings and About. A small flame marks one choice and a few words beside it say what it is. The mouse, the arrow keys, Tab and Enter all work, and a finger needs one tap. The world answers whatever the player points at and rests when they stop. Until the first night is won, the second is shown closed, with the reason. Chapters appear once one is reached.
+4. **Leaving.** The menu fades and the scene goes black over 1.2 seconds, then the tale starts from the black. If the browser asks for the microphone, that step waits over the scene first, and "Play without it" is always there.
+
+**What the player is told, and where.**
+
+| Fact | Where |
+|---|---|
+| The voices are AI-generated | on the menu at all times, and in About |
+| The game saves which words and figures they touch, never who they are | on the menu at all times, and in About |
+| Only clips with a voice leave the device, Sarvam turns them into words, and the game doesn't store them | when the browser asks for the microphone, and in About |
+| Wear headphones | at the gate, and in About |
+
+**Sound.** Quiet wind and the music begin at the gate, at the volumes in the settings. Betaal laughs once as his eyes light, 3.8 seconds after the first tap, or sooner if another tap hurries him down. That is the end of the approved line `r1`, played from the pause after his words, so no new audio was made. A soft ember sound, made in code, marks each move of the flame. Everything stops while the page is hidden.
+
+**Loading ahead.** While the player looks at the menu, the browser fetches the first lines in the chosen language and the speech detector's files, unless it has been asked to save data.
+
+If 3D doesn't work, the same gate and menu appear on black.
+
+**Credits.** Manish asked for his name in the game on 26 December. It comes from one line in `lib/brand.ts`, so changing that line changes every credit. "Manish presents" stands above the title while the game loads. "A game by Manish" is on the menu, under both endings and on the picture players share. About says who made the game and links to its code, and the page's own details name him as the author. There's no logo, only type.
+
 ## Languages
 
 Betaal speaks Hindi, English or Telugu, chosen on the first screen. Manish asked for Telugu on 26 December. The scenes, timing and staging are shared, and players may answer in any language.

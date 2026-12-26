@@ -76,11 +76,6 @@ body {
   text-shadow: 0 1px 2px #000, 0 0 12px #000;
   cursor: pointer;
 }
-/* The title has the left side of the opening screen. */
-.stage:not([data-words]) .gear {
-  left: auto;
-  right: 1.25rem;
-}
 .gear:hover {
   color: var(--flame);
 }
@@ -99,6 +94,7 @@ body {
   overflow-y: auto;
   color: #fff;
   text-align: left;
+  text-shadow: none;
   background: #0a0d10;
   border-radius: 0.25rem;
   border-top: 3px solid var(--flame);
@@ -111,12 +107,21 @@ body {
   gap: 1.1rem;
   padding: 1.25rem 1.5rem 1.5rem;
 }
+.settings h3 {
+  margin-bottom: -0.9rem;
+  font-size: 1.25rem;
+  color: var(--flame);
+}
 .settings h2 {
   font-size: 1.75rem;
   line-height: 1.2;
 }
 .settings :is(.slider, legend) {
   font-size: 1.125rem;
+}
+.settings > div > p {
+  font-size: 1.125rem;
+  line-height: 1.5;
 }
 .settings fieldset p {
   margin-top: 0.35rem;
@@ -205,10 +210,6 @@ body {
   margin: 0;
 }
 
-.opening h1 {
-  font-size: clamp(4.5rem, 3rem + 9vw, 9rem);
-  line-height: 1;
-}
 .premise {
   max-width: 34rem;
   text-wrap: balance;
@@ -216,14 +217,7 @@ body {
   font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   line-height: 1.5;
 }
-.starts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: stretch;
-  gap: 0.75rem;
-}
-:is(.starts button, .done) {
+.done {
   min-width: 11rem;
   padding: 0.75rem 2rem;
   font-size: 1.5rem;
@@ -232,25 +226,8 @@ body {
   border-radius: 0.25rem;
   cursor: pointer;
 }
-.starts button:disabled {
-  background: none;
-  color: var(--flame);
-  cursor: default;
-}
-:is(.starts button, .done):enabled:hover {
+.done:enabled:hover {
   background: var(--core);
-}
-.starts small {
-  display: block;
-  font-size: 1rem;
-}
-.starts .other {
-  color: var(--flame);
-  background: rgb(0 0 0 / 0.5);
-  box-shadow: inset 0 0 0 1px var(--flame);
-}
-.starts .other:enabled:hover {
-  color: #000;
 }
 .done:disabled {
   color: var(--flame);
@@ -261,16 +238,6 @@ body {
 .done {
   margin-top: 2rem;
 }
-.opening ul {
-  max-width: 36rem;
-  margin: 2rem auto;
-  line-height: 1.5;
-  text-wrap: balance;
-}
-.opening li + li {
-  margin-top: 0.5rem;
-}
-
 /* A place to type an answer. */
 .answer {
   display: grid;
@@ -590,12 +557,6 @@ body {
   .flame, .torch[data-lit="false"] .smoke { animation: none; }
   .glow, .flame { transition: none; }
 }
-@media (max-height: 640px) {
-  .opening h1 { font-size: 3.5rem; }
-  .premise { margin: 0.75rem auto 1rem; }
-  .opening ul { margin: 1rem auto; }
-}
-
 /* The 3D world fills the page. The words sit below the actors, like subtitles. */
 .theatre {
   position: absolute;
@@ -620,7 +581,7 @@ body {
   align-self: end;
   max-width: 54rem;
 }
-.stage[data-flat="false"] :is(.said, .english, .rule, .ending, .opening) {
+.stage[data-flat="false"] :is(.said, .english, .rule, .ending) {
   text-shadow: 0 1px 2px #000, 0 0 18px rgb(0 0 0 / 0.8);
 }
 .stage[data-flat="false"] .said {
@@ -706,92 +667,6 @@ body {
   text-underline-offset: 0.3em;
 }
 
-/* The title shares the screen with Betaal in his tree. */
-.stage[data-flat="false"] .opening {
-  padding-bottom: 1.25rem;
-}
-.stage[data-flat="false"] .opening ul {
-  margin: 1.25rem auto 0;
-}
-.stage[data-flat="false"] .opening .premise {
-  margin: 0.75rem auto 1.25rem;
-}
-@media (min-aspect-ratio: 11/10) {
-  .stage[data-flat="false"]:has(.opening) {
-    justify-items: start;
-    padding-left: clamp(1.5rem, 6vw, 7rem);
-    text-align: left;
-  }
-  .stage[data-flat="false"]:has(.opening)::after {
-    inset: 0;
-    background:
-      linear-gradient(90deg, rgb(3 6 9 / 0.82), rgb(3 6 9 / 0.5) 32%, transparent 52%),
-      linear-gradient(transparent 68%, rgb(3 6 9 / 0.88) 90%);
-  }
-  .stage[data-flat="false"] .opening {
-    align-self: center;
-    max-width: 31rem;
-    padding-bottom: 6.5rem;
-  }
-  /* The small print runs along the ground, clear of the picture. */
-  .stage[data-flat="false"] .opening ul {
-    position: absolute;
-    inset: auto clamp(1.5rem, 6vw, 7rem) 1.5rem;
-    display: grid;
-    grid-template-columns: 1fr 1.35fr 1.1fr;
-    gap: 2.5rem;
-    max-width: none;
-    margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.45;
-    text-wrap: pretty;
-  }
-  .stage[data-flat="false"] .opening li {
-    margin: 0;
-  }
-  .stage[data-flat="false"] .starts {
-    display: grid;
-    grid-template-columns: 19rem;
-    justify-content: start;
-  }
-  .stage[data-flat="false"] .opening .premise {
-    margin: 1rem 0 1.75rem;
-  }
-}
-@media (max-aspect-ratio: 11/10) {
-  .stage[data-flat="false"]:has(.opening)::after {
-    inset: 28% 0 0;
-  }
-  .stage[data-flat="false"] .opening h1 {
-    font-size: 4rem;
-  }
-  .stage[data-flat="false"] .opening .premise {
-    margin: 0.5rem auto 1rem;
-    font-size: 1.125rem;
-    line-height: 1.4;
-  }
-  /* Side by side and smaller, so the words stay below the two faces. */
-  .stage[data-flat="false"] .starts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    max-width: 30rem;
-    margin: 0 auto;
-  }
-  .stage[data-flat="false"] .starts button {
-    min-width: 0;
-    padding: 0.6rem 0.75rem;
-    font-size: 1.375rem;
-  }
-  .stage[data-flat="false"] .starts small {
-    font-size: 0.875rem;
-    line-height: 1.3;
-  }
-  .stage[data-flat="false"] .opening ul {
-    margin-top: 1rem;
-    font-size: 0.875rem;
-    line-height: 1.4;
-  }
-}
 .stage[data-large="true"] .words > .said {
   font-size: clamp(1.9rem, 1.4rem + 2.2vw, 3.25rem);
 }
@@ -806,42 +681,470 @@ body {
 .stage[data-large="true"] .english[data-spoken="true"] {
   font-size: clamp(1.75rem, 1.3rem + 2vw, 3rem);
 }
-.opening fieldset {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  font-size: 1.125rem;
-}
-.opening legend {
-  float: left; /* so that it can sit beside its choices */
-  white-space: nowrap;
-}
-.opening .picks {
-  flex: 0 1 13rem;
-  margin: 0;
-}
-.opening .picks span {
-  text-shadow: none;
-}
-/* Three languages need less room each, to stay as wide as the buttons below. */
-.opening fieldset:has(label:nth-child(3)) {
-  gap: 0.75rem;
-  font-size: 1rem;
-}
-.opening .picks input:not(:checked) + span {
-  background: rgb(0 0 0 / 0.5);
-}
-@media (min-aspect-ratio: 11/10) {
-  .stage[data-flat="false"] .opening fieldset {
-    width: 19rem;
-    justify-content: space-between;
-  }
-  .stage[data-flat="false"] .opening .picks {
-    flex: 1;
-  }
-}
 .stage[data-large="true"] .rule {
   font-size: 1.5rem;
+}
+
+/* The loading screen. Its torches light one by one, then it waits for a tap and lifts off the forest. */
+.loading {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(0.75rem, 3dvh, 1.5rem);
+  padding: 1rem 1.5rem;
+  text-align: center;
+  background: #000;
+  transition: opacity 1.5s ease, visibility 0s 1.5s;
+}
+.loading[data-ready="true"] {
+  cursor: pointer;
+}
+.loading[data-done="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.loading .name {
+  font-size: clamp(3.25rem, 2rem + 9dvh, 7rem);
+  line-height: 1;
+}
+.presents {
+  margin-bottom: 0.6rem;
+  font-size: 1.125rem;
+  color: #c9c1b4;
+  animation: appear 1.6s ease-out 0.3s backwards;
+}
+.invite {
+  min-height: 5.5rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.invite button {
+  display: block;
+  margin: 0 auto;
+  padding: 0.25rem 1rem;
+  font-size: 1.75rem;
+  color: var(--flame);
+  cursor: pointer;
+  animation: arrive 0.8s ease-out backwards;
+}
+.invite button + p {
+  margin-top: 0.35rem;
+  animation: arrive 0.8s ease-out 0.25s backwards;
+}
+.stage .loading .torches {
+  position: static;
+  width: 15rem;
+  height: clamp(5rem, 19dvh, 8rem);
+}
+.stage .loading .glow {
+  display: block;
+  z-index: 0;
+  width: 26rem;
+  height: 26rem;
+}
+.stage .loading .smoke {
+  animation: none;
+}
+
+/* Between the home screen and a tale, the forest goes black and comes back. */
+.curtain {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+.curtain[data-down="true"] {
+  opacity: 1;
+  transition: opacity 0.4s ease-in 0.75s; /* after he has dropped at the lens */
+}
+
+/* The home screen. The scene is the picture, so the menu is only words, on the dark side of it. */
+.stage[data-home] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+  padding: 0;
+  text-align: left;
+  justify-items: start;
+  text-shadow: 0 1px 2px #000, 0 0 14px rgb(0 0 0 / 0.85);
+}
+.stage[data-home="gate"] {
+  text-shadow: none;
+}
+.stage[data-home]::after {
+  inset: 0;
+  background: linear-gradient(90deg, rgb(3 6 9 / 0.9), rgb(3 6 9 / 0.68) 26%, rgb(3 6 9 / 0.25) 42%, transparent 56%);
+}
+:is(.menu, .asking) {
+  --side: clamp(3rem, 6vw, 7rem);
+  grid-area: 1 / 1;
+  align-self: center;
+  width: min(44rem, 50vw);
+  max-height: 100%;
+  padding: 1.5rem 0.75rem 1.5rem var(--side);
+  overflow-y: auto; /* only when the words are too large for the screen */
+  scrollbar-width: none;
+  font-size: clamp(1rem, 0.375rem + 1.39dvh, 1.6rem);
+  transition: opacity 0.35s ease;
+}
+.stage[data-home] > .torches {
+  justify-self: center;
+}
+.menu[data-gone="true"] {
+  opacity: 0;
+}
+.menu > *, .entries li {
+  animation: arrive 0.7s ease-out calc(0.45s + var(--n, 0) * 0.07s) backwards;
+}
+.menu header h1 {
+  font-size: 3.4em;
+  line-height: 1;
+}
+.menu header p {
+  max-width: 19.5em;
+  margin-top: 0.6rem;
+  font-size: 1.125em;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.menu nav {
+  margin: clamp(0.75rem, 3.5dvh, 2.25rem) 0 clamp(0.6rem, 2.5dvh, 1.5rem);
+}
+.entries button {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  padding: 0.3rem 0;
+  text-align: left;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.entries button[aria-disabled="true"] {
+  color: #a79f93;
+  cursor: default;
+}
+.entries span {
+  display: inline-block;
+  font-size: 1.5em;
+  transition: color 0.18s, transform 0.22s ease-out;
+}
+/* Nights are the game. The rest is help. */
+.entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) span {
+  font-size: 2.05em;
+}
+.entries [data-marked="true"] span {
+  transform: translateX(0.12em);
+}
+.entries [data-marked="true"] button:not([aria-disabled="true"]) {
+  color: var(--flame);
+}
+/* The flame already marks the choice, so the keyboard's focus underlines it and draws no box. */
+.entries button:focus-visible {
+  outline: 3px solid transparent; /* seen only with the system's high contrast colours */
+}
+.entries button:focus-visible span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+/* What the marked choice is, beside it. */
+.entries small {
+  width: 0; /* it takes no room, so a pointer beside the word isn't on it */
+  margin-left: 1em;
+  white-space: nowrap;
+  font-size: 1.0625em;
+  color: #ddd5c8;
+  opacity: 0;
+  transform: translateX(-0.4em);
+  pointer-events: none;
+  transition: opacity 0.12s, transform 0.12s;
+}
+.entries [data-marked="true"] small {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.25s 0.06s, transform 0.25s ease-out 0.06s;
+}
+.mark {
+  position: absolute;
+  left: -1.75em;
+  top: 50%;
+  width: 1.05em;
+  overflow: visible;
+  filter: drop-shadow(0 0 0.5em rgb(217 72 15 / 0.9));
+  opacity: 0;
+  transform: translateY(-50%) scale(0.3, 0);
+  transform-origin: 50% 100%;
+  transition: transform 0.2s ease-in, opacity 0.2s;
+}
+[data-marked="true"] .mark {
+  opacity: 1;
+  transform: translateY(-58%) scale(1.15);
+  transition: transform 0.28s cubic-bezier(0.2, 1.5, 0.5, 1), opacity 0.1s;
+}
+.mark .flame {
+  transform-origin: 30px 75px;
+}
+.menu fieldset {
+  --n: 7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.1rem;
+  font-size: 1.0625em;
+}
+.menu legend {
+  float: left; /* so that it can sit beside its choices */
+  color: #ddd5c8;
+}
+.menu .picks {
+  gap: 1.1rem;
+  margin: 0;
+}
+.menu .picks span {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0.55rem 0;
+  box-shadow: none;
+}
+.menu .picks :checked + span {
+  color: var(--flame);
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+.menu .picks label:hover span {
+  color: var(--core);
+}
+.fine {
+  --n: 8;
+  max-width: 27em;
+  margin-top: 0.35rem;
+  font-size: 0.9375em;
+  line-height: 1.4;
+  color: #ddd5c8;
+  text-wrap: pretty;
+}
+/* Who made it, on the menu and under the endings. */
+.signature {
+  --n: 9;
+  font-size: 0.9375em;
+  color: #c9c1b4;
+}
+.signature a {
+  display: inline-block;
+  padding: 0.35em 0;
+}
+.menu .signature {
+  margin-top: 0.25rem;
+}
+.ending .signature {
+  margin-bottom: 1rem;
+}
+:is(.signature a, .settings p a) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+:is(.signature a, .settings p a):hover {
+  color: var(--flame);
+}
+.asking {
+  animation: arrive 0.6s ease-out 0.4s backwards; /* never seen if the browser already has the answer */
+}
+.asking h2 {
+  font-size: 2.1em;
+  line-height: 1.15;
+  color: var(--flame);
+}
+.asking p {
+  max-width: 24em;
+  margin-top: 0.9rem;
+  font-size: 1.125em;
+  line-height: 1.5;
+}
+.asking button {
+  margin-top: 1.25rem;
+  padding: 0.35rem 0;
+  font-size: 1.4em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.asking button:hover {
+  color: var(--flame);
+}
+.stage[data-large="true"] :is(.menu, .asking) {
+  font-size: clamp(1.2rem, 0.45rem + 1.67dvh, 1.9rem);
+}
+
+/* On the home screen a panel takes the menu's place, so the forest beside it stays in view. */
+.stage[data-home] .settings {
+  max-height: 100dvh;
+  margin: auto auto auto clamp(1.5rem, 4.5vw, 5.5rem);
+  background: none;
+  border: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4038 transparent;
+}
+.stage[data-home] .settings::backdrop {
+  background: linear-gradient(90deg, rgb(3 6 9 / 0.94), rgb(3 6 9 / 0.88) 38%, transparent 68%);
+}
+.stage[data-home]:has(dialog[open]) .menu {
+  opacity: 0;
+}
+.stage[data-home] .settings h2 {
+  font-size: 2.25rem;
+}
+.stage[data-home] .settings .ends .done {
+  min-width: 0;
+  padding: 0.35rem 0;
+  color: var(--flame);
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+.stage[data-home] .settings .ends .done:hover {
+  color: var(--core);
+}
+.stage[data-home] .chapters button {
+  min-height: 2.75rem;
+  padding: 0.3rem 0;
+  font-size: 1.375rem;
+  color: #fff;
+  box-shadow: none;
+}
+.stage[data-home] .chapters button:disabled {
+  color: #a79f93;
+}
+.stage[data-home] .chapters button small {
+  font-size: 1rem;
+}
+.stage[data-home] .chapters button:enabled:is(:hover, :focus-visible) {
+  color: var(--flame);
+  background: none;
+}
+
+/* A short, wide screen, such as a phone on its side or a page at 200%: nights in a list, the rest in a row. */
+@media (min-aspect-ratio: 11/10) and (max-height: 600px) {
+  :is(.menu, .asking) {
+    --side: 3rem;
+    width: 58vw;
+    padding-block: 0.75rem;
+  }
+  .menu header h1 { font-size: 2rem; }
+  .menu header p { margin-top: 0.25rem; font-size: 0.9375em; line-height: 1.35; }
+  .menu nav { margin: 0.4rem 0 0.25rem; }
+  .fine { margin-top: 0; font-size: 0.8125em; }
+  .signature { font-size: 0.8125em; }
+  .menu .signature { margin-top: 0; }
+  .signature a { padding: 0.1em 0; }
+  .menu fieldset { font-size: 0.9375em; }
+  .asking h2 { font-size: 1.75rem; }
+  .asking p { margin-top: 0.5rem; font-size: 1em; line-height: 1.4; }
+  .asking button { margin-top: 0.5rem; font-size: 1.25rem; }
+}
+@media (max-height: 600px), (max-aspect-ratio: 11/10) {
+  .entries {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2.4rem; /* room for the flame */
+  }
+  .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) {
+    flex-basis: 100%;
+  }
+  .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) span {
+    font-size: 1.625em;
+  }
+  .entries span { font-size: 1.25em; }
+  .entries :is([data-item="chapters"], [data-item="settings"], [data-item="about"]) small {
+    display: none;
+  }
+}
+
+/* A phone held upright: he has the top of the screen, and the menu the bottom. */
+@media (max-aspect-ratio: 11/10) {
+  .stage[data-home]::after {
+    background: linear-gradient(transparent 40%, rgb(3 6 9 / 0.75) 58%, rgb(3 6 9 / 0.94) 76%);
+  }
+  :is(.menu, .asking) {
+    --side: 2.25rem;
+    align-self: end;
+    justify-self: center;
+    width: min(100%, 34rem);
+    padding: 0.5rem 1.25rem max(0.75rem, env(safe-area-inset-bottom)) var(--side);
+    font-size: 1rem;
+  }
+  .stage[data-large="true"] :is(.menu, .asking) { font-size: 1.15rem; }
+  .menu header h1 { font-size: 2em; }
+  .menu header p { max-width: none; margin-top: 0.2rem; font-size: 1em; line-height: 1.35; }
+  .menu nav { margin: 0.35rem 0 0; }
+  .stage[data-home] .settings {
+    width: min(100%, 34rem);
+    max-height: 82dvh;
+    margin: auto auto 0;
+  }
+  .stage[data-home] .settings::backdrop {
+    background: linear-gradient(transparent, rgb(3 6 9 / 0.88) 26%, rgb(3 6 9 / 0.95) 60%);
+  }
+  .asking h2 { font-size: 1.75em; }
+  .asking p { margin-top: 0.6rem; font-size: 1em; line-height: 1.45; }
+  .asking button { margin-top: 0.75rem; }
+  .entries button {
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+    min-height: 2.75rem;
+    align-content: center;
+  }
+  /* A finger can't point without choosing, so every night says what it is. */
+  .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) small {
+    width: auto;
+    margin: 0;
+    white-space: normal;
+    opacity: 1;
+    transform: none;
+    font-size: 0.8125em;
+  }
+  .entries :is([data-item="begin"], [data-item="quick"], [data-item="second"]) span { font-size: 1.4em; }
+  .menu fieldset { font-size: 1em; }
+  .menu .picks span { padding: 0.45rem 0; }
+  .fine, .menu .signature { margin-top: 0; font-size: 0.8125em; }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu > *, .entries li, .asking, .invite button, .invite button + p { animation-name: appear; }
+  .entries :is(span, small), [data-marked="true"] small, .mark, [data-marked="true"] .mark { transition: opacity 0.2s; }
+  .entries [data-marked="true"] span, .entries small { transform: none; }
+}
+
+/* An ending with a picture can be taller than the screen, so it scrolls over the still forest. */
+.stage[data-flat="false"]:has(.ending) {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+.stage[data-flat="false"] .words:has(.ending) {
+  max-width: none;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4038 transparent;
+}
+.stage[data-flat="false"] .ending {
+  max-width: 54rem;
+  margin: 0 auto;
 }

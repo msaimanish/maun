@@ -1,16 +1,19 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, SphereGeometry, type SkinnedMesh, TorusGeometry, Vector2, Vector3, type BufferGeometry, type Texture,
+  BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, type Material, type SkinnedMesh, TorusGeometry, Vector2, Vector3, type BufferGeometry, type Texture,
 } from "three";
 import type { Doll as Name, Held, Pose } from "../../lib/staging";
 import { belt, beneath, folding, hem, inside, KNEEL, once, sash, skirt, top, woven, type Top } from "./cloth";
 import { crown, turban } from "./hats";
 import { LOOKS, SUITOR, type Look } from "./looks";
 import { clothTexture, eyeTexture, sheenTexture, type Cloth } from "./paint";
+import { between, drift, FALL, hump, limit, Pull, smooth, Sometimes, Spring } from "./motion";
 import { skinColour, type Move, type People, type Shape } from "./people";
 import { damp, Person, turn, type Reach, type Side } from "./person";
 import { dice, limb, mesh, points, sculpt, v, type Path } from "./shape";
 import { GOLD, group, joined, lacquer, locks, tube, turned } from "./stuff";
+import { Walker, type Gait, type Goal } from "./steps";
 import { bumps, fabric, type Surfaces } from "./surfaces";
+import { cover, veil } from "./veil";
 
 export { damp, GOLD, lacquer, locks, mesh, tube, turn };
 
@@ -43,7 +46,7 @@ const SLOPE = 1.12;
 
 type HandName = keyof typeof HANDS;
 type Angles = {
-  lean: number; sink: number; kneel: number; nod: number; flat: number; left: HandName; right: HandName;
+  lean: number; sink: number; kneel: number; nod: number; flat: number; /** How far the right shoulder is forward. */ twist: number; left: HandName; right: HandName;
   /** What the face does. */ sad: number; frown: number; worry: number; shut: number; mouth: number;
 };
 const hand = (at: Path[number], elbow: Path[number], fingers: Path[number], palm: Path[number], middle?: number): Reach => ({ at: v(...at), elbow: v(...elbow), fingers: v(...fingers), palm: v(...palm), middle });
@@ -64,10 +67,13 @@ const HANDS = {
   hook: hand([0.36, -0.88, 0.17], [1, 0, -0.8], [-1, -0.12, 0.12], [-0.1, 0, -1]),
   hip: hand([0.3, -0.72, 0.42], [1, -0.2, -0.8], [-0.1, -0.35, 1], [-1, -0.15, -0.1]),
   under: hand([0, -0.5, 0.52], [0.6, -1, -0.3], [-0.8, 0.05, 0.8], [-0.1, 1, 0.1], 0.1),
+  // For someone talking: an open hand, or a hand on the heart.
+  tell: hand([0.2, -0.46, 0.56], [0.7, -1, -0.5], [-0.05, 0.25, 1], [-0.5, 0.9, 0.15]),
+  heart: hand([-0.2, -0.42, 0.42], [1, -0.7, 0.1], [-0.95, 0.35, 0.1], [0, 0, -1]),
 };
 /** How straight and close together the fingers are. Hands that hold something keep their own shape. */
-const FLAT: Partial<Record<HandName, number>> = { palms: 1, face: 1, down: 0.45, give: 0.6, out: 0.6, high: 0.45, laid: 0.45 };
-const CALM = { lean: 0, sink: 0, kneel: 0, nod: 0, flat: 0, sad: 0, frown: 0, worry: 0, shut: 0, mouth: 0 };
+const FLAT: Partial<Record<HandName, number>> = { palms: 1, face: 1, down: 0.45, give: 0.6, out: 0.6, high: 0.45, laid: 0.45, tell: 0.5, heart: 0.7 };
+const CALM = { lean: 0, sink: 0, kneel: 0, nod: 0, flat: 0, twist: 0, sad: 0, frown: 0, worry: 0, shut: 0, mouth: 0 };
 const POSES: Record<Pose, Angles> = {
   stand: { ...CALM, left: "down", right: "down" },
   weep: { ...CALM, lean: 0.16, sink: 0.32, nod: 0.3, left: "face", right: "face", sad: 1, worry: 1, shut: 0.8, mouth: 0.25 },
@@ -75,15 +81,52 @@ const POSES: Record<Pose, Angles> = {
   raise: { ...CALM, lean: -0.05, nod: -0.12, left: "high", right: "high", worry: 0.6, mouth: 0.4 },
   bow: { ...CALM, lean: 0.5, nod: 0.22, left: "palms", right: "palms", shut: 0.45 },
   fallen: { ...CALM, flat: 1, left: "laid", right: "laid", shut: 1 },
-  strike: { ...CALM, lean: 0.22, sink: 0.3, nod: 0, left: "guard", right: "chop", frown: 1, mouth: 0.45 },
-  point: { ...CALM, lean: 0.04, left: "down", right: "out", frown: 0.6 },
+  strike: { ...CALM, lean: 0.22, sink: 0.3, twist: 0.3, left: "guard", right: "chop", frown: 1, mouth: 0.45 },
+  point: { ...CALM, lean: 0.04, twist: 0.12, left: "down", right: "out", frown: 0.6 },
   offer: { ...CALM, lean: 0.03, nod: 0.04, left: "give", right: "give", worry: 0.5 },
   kneel: { ...CALM, lean: 0.1, kneel: 1, nod: 0.26, left: "palms", right: "palms", sad: 0.6, worry: 0.8, shut: 0.35 },
 };
+/** How a pose is taken up. The parts of the body start one after another, in seconds, so that it never moves all at once. */
+type Rhythm = { quick: number; firm: number; hips: number; chest: number; head: number; hands: number; /** How far it goes the other way first. */ wind: number };
+const RHYTHM: Record<Pose, Rhythm> = {
+  stand: { quick: 5, firm: 0.9, hips: 0, chest: 0.06, head: 0.14, hands: 0.1, wind: 0 },
+  // The hands fly to the face, and then the knees and back give way.
+  weep: { quick: 6, firm: 0.9, hips: 0.34, chest: 0.2, head: 0.1, hands: 0, wind: 0.12 },
+  pray: { quick: 4.6, firm: 1, hips: 0, chest: 0.2, head: 0.4, hands: 0.04, wind: 0 },
+  raise: { quick: 8.5, firm: 0.62, hips: 0, chest: 0.05, head: 0.1, hands: 0.1, wind: 0.14 },
+  bow: { quick: 3.8, firm: 0.95, hips: 0.22, chest: 0.3, head: 0.46, hands: 0, wind: 0.1 },
+  fallen: { quick: 6, firm: 0.6, hips: 0, chest: 0, head: 0.12, hands: 0.1, wind: 0 },
+  strike: { quick: 15, firm: 0.6, hips: 0.04, chest: 0.08, head: 0.04, hands: 0.13, wind: 0.22 },
+  point: { quick: 8, firm: 0.68, hips: 0, chest: 0.05, head: 0, hands: 0.12, wind: 0.1 },
+  offer: { quick: 4.8, firm: 0.85, hips: 0, chest: 0.08, head: 0.2, hands: 0.1, wind: 0.05 },
+  kneel: { quick: 4.4, firm: 1, hips: 0.16, chest: 0.1, head: 0.75, hands: 0.55, wind: 0.05 },
+};
+/** Seconds to burn into view, and out of it. */
+const COMES = 0.6, GOES = 0.65;
+const SIDES = ["L", "R"] as const, ACROSS = v(1, 0, 0), UP = v(0, 1, 0), AHEAD = v(0, 0, 1), STILL = new Quaternion();
+/** How far back a body lies, in radians. */
+const LIES = -1.52;
+const SHARED = new Set<Material>([GOLD]);
 /** Those who kneel or fall in the tales. Their skirts are folded before the story starts, so that it never stops to do it. */
 const FOLDS = new Set<Name>(["suraj", "chandan", "maya", "suitor1", "suitor2", "suitor3"]);
-const NUMBERS = Object.keys(CALM) as (keyof typeof CALM)[];
+const FACE = ["sad", "frown", "worry", "shut", "mouth"] as const;
 const copyOf = (r: Reach): Reach => ({ at: r.at.clone(), elbow: r.elbow.clone(), fingers: r.fingers.clone(), palm: r.palm.clone() });
+/** The three numbers of each direction, each on its own spring. */
+const PARTS = ["at", "elbow", "fingers", "palm"] as const, AXES = ["x", "y", "z"] as const;
+
+/** One arm: where it is, and what it is doing. */
+class Arm {
+  readonly springs = PARTS.map(() => AXES.map(() => new Spring()));
+  aim: HandName = "down";
+  was: HandName = "down";
+  /** Seconds since it was given something else to do. */
+  since = 9;
+  flat = 0;
+  /** How much it swings with the steps, floats a little, and stresses the words. */
+  swings = 1;
+  floats = 1;
+  stress = 0;
+}
 
 const textures = new Map<Cloth, { map: Texture; sheen: Texture }>();
 /** People dressed alike share one cloth. */
@@ -105,20 +148,24 @@ export class Doll {
   private armed: "club" | "sword" | null = null;
   private eyes: Object3D[] = [];
   private spare: ReturnType<Person["spare"]> | null = null;
-  private now = { ...CALM };
+  /** What the body is doing now. The staging only says what it should be doing. */
+  readonly now = { ...CALM };
   private skins: SkinnedMesh[] = [];
   /** Shapes the skirt for kneeling and for lying down, each from 0 to 1. */
   private fold!: (kneel: number, lie: number) => void;
-  private flat = { L: 0, R: 0 };
   private hands!: Record<HandName, Reach>;
-  private have = { L: copyOf(HANDS.down), R: copyOf(HANDS.down) };
-  private step = 0;
-  private walk = 0;
-  /** 0 is under the ground, 1 is standing on it. */
+  private arms = { L: new Arm(), R: new Arm() };
+  /** 0 is nobody, 1 is all there. */
   presence = 0;
   target: { x: number; z: number; face: number; pose: Pose; here: boolean; holds?: Held } = { x: 0, z: 0, face: 0, pose: "stand", here: false };
   /** Someone is on his back. */
   carries = false;
+  /** The one everybody listens to or hears about. This one glances there now and then. */
+  watch: Vector3 | null = null;
+  /** The story is about this one right now, so he moves as if he were telling it. */
+  tells = false;
+  /** Fewer small movements, for players who asked for that. */
+  calm = false;
   private seed = Math.random() * 10;
 
   constructor(readonly name: Name, private surfaces: Surfaces, private people: People) {
@@ -137,6 +184,8 @@ export class Doll {
     this.body.scale.setScalar(this.size);
     this.root.add(this.body);
     this.root.visible = this.head.visible = false;
+    cover([this.root, this.head], this.veil, SHARED, this.dye, this.hangs);
+    this.measure();
   }
 
   /** Two hands that just touch: palm to palm, or over the face. How far apart the wrists are depends on the hand. */
@@ -184,7 +233,8 @@ export class Doll {
     }
 
     const { map, sheen } = dyed(cloth);
-    const dye = this.mine(new MeshStandardMaterial({ map, roughnessMap: sheen, metalnessMap: sheen, roughness: 1, metalness: 1, normalMap: bumps(s.weave, 30), normalScale: new Vector2(0.25, 0.25), side: 2 }));
+    const dye = (this.dye = this.mine(new MeshStandardMaterial({ map, roughnessMap: sheen, metalnessMap: sheen, roughness: 1, metalness: 1, normalMap: bumps(s.weave, 30), normalScale: new Vector2(0.25, 0.25), side: 2 })));
+    this.hangs = [waist, low];
     // The inside of the cloth is in its own shade.
     dye.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= vec3(.4, .34, .32);"); };
     const cutSkirt = { kind: woman ? "sari" : "dhoti", top: waist, hem: low } as const, worn = person.wear(skirt(people, shape, cutSkirt), dye);
@@ -311,10 +361,16 @@ export class Doll {
       }
       if (look.style === "plait") {
         const down = (t: number) => v(Math.sin(t * 5) * 0.008, middle + 0.006 - t * 0.496, back - 0.004 - Math.sin(Math.min(1, t * 1.7) * 2.2) * 0.05);
-        person.crown(mesh(joined([0, 1, 2].map(k => limb(Array.from({ length: 34 }, (_, i) => {
+        // It swings from the back of the head.
+        const plait = (this.plait = new Group()), root = down(0);
+        const tail = mesh(joined([0, 1, 2].map(k => limb(Array.from({ length: 34 }, (_, i) => {
           const t = i / 33, a = t * 27 + (k * Math.PI * 2) / 3;
           return down(t).add(v(Math.sin(a) * 0.013, 0, Math.cos(a) * 0.008).multiplyScalar(1 - t * 0.55));
-        }), t => 0.0125 * (1 - t * 0.6), { sides: 7, rings: 70, tile: 0.06 }))), strands));
+        }), t => 0.0125 * (1 - t * 0.6), { sides: 7, rings: 70, tile: 0.06 }))), strands);
+        tail.position.sub(root);
+        plait.position.copy(root);
+        plait.add(tail);
+        person.crown(plait);
         person.crown(mesh(joined(Array.from({ length: 11 }, (_, i) => new SphereGeometry(0.0095, 8, 6).translate(Math.sin(i * 0.6 - 3) * 0.05, middle + 0.006 + Math.cos(i * 0.6 - 3) * 0.018, back - 0.012))), new MeshStandardMaterial({ color: "#d9861a", roughness: 0.8 })));
       }
     }
@@ -421,6 +477,44 @@ export class Doll {
     }
   }
 
+  private veil = veil();
+  private dye!: Material;
+  private hangs!: [top: number, hem: number];
+  private plait: Group | null = null;
+  private walker!: Walker;
+  private goal: Goal = { x: 0, z: 0, face: 0 };
+  private gait: Gait = { tread: false, stay: false, tuck: { L: false, R: false } };
+  /** The pose being taken up, the one before it, and for how many seconds. */
+  private pose: Pose = "stand";
+  private was: Pose = "stand";
+  private since = 9;
+  private leaving: { x: number; z: number; face: number; drops: boolean } | null = null;
+  /** From the ankle to the toes and to the heel, in the body's own metres. */
+  private toe = 0.13;
+  private heel = 0.05;
+  private folded!: Record<Side, ReturnType<Person["legAt"]>>;
+  private kneels = 0;
+  /** Everybody stands a little differently. */
+  private stance = { L: { z: 0, yaw: 0 }, R: { z: 0, yaw: 0 } };
+
+  /** What walking and kneeling need to know about this body. */
+  private measure() {
+    const { person, people } = this, { shape } = person, at = people.at(shape), ankle = person.joint("footL");
+    for (const i of new Set(people.index("legs"))) if (at[i * 3] > 0 && at[i * 3 + 1] < 0.04) {
+      this.toe = Math.max(this.toe, at[i * 3 + 2] - ankle.z - 0.03);
+      this.heel = Math.max(this.heel, ankle.z - at[i * 3 + 2] - 0.012);
+    }
+    this.walker = new Walker(this.size, FEMALE.includes(shape));
+    this.kneels = person.sink(KNEEL.thigh, KNEEL.shin);
+    const legs = (side: Side) => person.legAt(side, KNEEL.thigh, KNEEL.shin, KNEEL.foot, KNEEL.out);
+    this.folded = { L: legs("L"), R: legs("R") };
+    this.reach = (person.joint("thighL").distanceTo(person.joint("shinL")) + person.joint("shinL").distanceTo(ankle)) * 0.99;
+    const ahead = (Math.random() - 0.5) * 0.09;
+    this.stance.L = { z: ahead, yaw: 0.04 + Math.random() * 0.12 };
+    this.stance.R = { z: -ahead, yaw: -0.04 - Math.random() * 0.12 };
+    for (const side of SIDES) this.setArm(side, "down");
+  }
+
   get moving() {
     return Math.hypot(this.target.x - this.root.position.x, this.target.z - this.root.position.z) > 0.04;
   }
@@ -428,105 +522,446 @@ export class Doll {
   /** Puts it straight where it should be, for a cut to another place. */
   place() {
     const { x, z, face, here } = this.target;
-    this.root.position.set(x, this.root.position.y, z);
+    this.root.position.set(x, 0, z);
     this.root.rotation.y = face;
     this.presence = here ? 1 : 0;
+    this.leaving = null;
+    this.settle();
+  }
+
+  /** Comes into the story. He burns into view a few steps back and walks to his place, unless he starts on the ground. */
+  enter() {
+    const { x, z, face, pose } = this.target, low = pose === "fallen" || pose === "kneel", { root } = this;
+    if (this.presence > 0.25 && !this.leaving?.drops) { // he had only just started to go
+      this.leaving = null;
+      return;
+    }
+    this.leaving = null;
+    this.presence = 0;
+    const far = Math.hypot(x, z - 2.4) || 1, back = low || this.name === "goddess" ? 0 : 0.62;
+    root.position.set(x + (x / far) * back, 0, z + ((z - 2.4) / far) * back);
+    root.rotation.y = face;
+    this.settle(!low);
+  }
+
+  /** Turns away and is gone after two steps. Whoever is on the ground burns away there. */
+  private leave() {
+    const { x, z } = this.root.position, { now } = this, low = now.flat > 0.1 || now.kneel > 0.3, drops = this.name === "yogi" && this.pose === "bow";
+    const far = Math.hypot(x, z - 2.4) || 1, go = low || drops || this.name === "goddess" ? 0 : 0.85, ax = x / far, az = (z - 2.4) / far;
+    this.leaving = { x: x + ax * go, z: z + az * go, face: go ? Math.atan2(ax, az) : this.walker.yaw, drops };
+  }
+
+  /** A head has just landed on this neck. */
+  bump() {
+    this.springs.accent.speed += 1.6;
+    this.springs.bob.speed -= 0.25;
+  }
+
+  /** Takes up the pose at once. */
+  private settle(standing = false) {
+    const { walker, root, target, now, springs } = this, pose = standing ? "stand" : target.pose, angles = POSES[pose];
+    this.pose = this.was = pose;
+    this.since = 9;
+    this.walking = this.ahead = this.aside = 0;
+    walker.place(root.position.x, root.position.z, root.rotation.y, angles.kneel);
+    Object.assign(now, { lean: angles.lean, sink: angles.sink, kneel: angles.kneel, nod: angles.nod, flat: angles.flat, twist: angles.twist });
+    for (const key of FACE) now[key] = angles[key];
+    for (const key of ["lean", "sink", "kneel", "nod", "twist"] as const) springs[key].set(now[key]);
+    for (const key of ["bob", "sway", "stride", "pace", "side", "skirtX", "skirtZ", "skirtTurn", "plaitX", "plaitZ", "look", "tilt", "accent", "rise"] as const) springs[key].set(0);
+    for (const side of SIDES) this.setArm(side, this.wanted(side));
+    this.fresh = true;
+  }
+  /** The hips have no height yet to move from. */
+  private fresh = true;
+
+  private setArm(side: Side, name: HandName) {
+    const arm = this.arms[side], reach = this.hands[name];
+    arm.aim = arm.was = name;
+    arm.since = 9;
+    arm.flat = FLAT[name] ?? 0;
+    PARTS.forEach((part, i) => AXES.forEach((axis, k) => arm.springs[i][k].set(reach[part][axis])));
   }
 
   /** Which way each hand goes in this pose, given what it carries. */
   private wanted(side: Side): HandName {
-    const { pose, holds } = this.target;
+    const { pose, target: { holds } } = this;
     if (holds && !(pose === "raise" && side === "R")) return "under";
     if (this.armed === "club" && side === "R" && (pose === "raise" || pose === "strike")) return pose === "raise" ? "lift" : "blow";
     if (this.armed && side === "R") return pose === "raise" ? "over" : pose === "strike" ? "chop" : pose === "fallen" ? "laid" : this.carries ? "hip" : "guard";
     if (this.carries && side === "L" && (pose === "stand" || pose === "offer")) return "hook";
+    if (pose === "stand" && side === this.gesture && !this.armed) return this.toHeart ? "heart" : "tell";
     return POSES[pose][side === "L" ? "left" : "right"];
   }
 
-  private swing = copyOf(HANDS.down);
+  private springs = {
+    lean: new Spring(), sink: new Spring(), kneel: new Spring(), nod: new Spring(), twist: new Spring(),
+    /** The height of the hips, how far they are over one foot, and how far the left foot is in front. */
+    bob: new Spring(), sway: new Spring(), stride: new Spring(),
+    /** His speed as his body feels it: a little late. */
+    pace: new Spring(), side: new Spring(),
+    skirtX: new Spring(), skirtZ: new Spring(), skirtTurn: new Spring(), plaitX: new Spring(), plaitZ: new Spring(),
+    look: new Spring(), tilt: new Spring(), accent: new Spring(), rise: new Spring(),
+  };
 
-  update(dt: number, time: number, treading: boolean) {
-    const { target, root, person, now } = this;
-    this.presence = damp(this.presence, target.here ? 1 : 0, target.here ? 4.5 : 6, dt);
-    root.visible = this.presence > 0.02;
-    if (!root.visible) return;
-
-    const dx = target.x - root.position.x, dz = target.z - root.position.z, gap = Math.hypot(dx, dz);
-    const walking = treading || gap > 0.04;
-    if (gap > 0.001) {
-      const stride = Math.min(gap, Math.max(1.5, gap * 1.6) * dt);
-      root.position.x += (dx / gap) * stride;
-      root.position.z += (dz / gap) * stride;
-    }
-    root.rotation.y = turn(root.rotation.y, gap > 0.25 ? Math.atan2(dx, dz) : target.face, 7, dt);
-
-    const pose = POSES[target.pose];
-    for (const key of NUMBERS) now[key] = damp(now[key], pose[key], key === "shut" ? 9 : 5, dt);
-    this.walk = damp(this.walk, walking ? 1 : 0, 8, dt);
-    this.step += dt * (treading ? 6.4 : 8.5) * (walking ? 1 : 0);
-    const { walk, step } = this, breath = Math.sin(time * 1.7 + this.seed), sob = target.pose === "weep" ? Math.sin(time * 9) * 0.5 + Math.sin(time * 5.3) * 0.5 : 0;
-
-    // Legs: walking, bending or kneeling. The hips drop by just enough to keep the feet on the ground.
-    let sink = 0;
-    for (const side of ["L", "R"] as const) {
-      const way = side === "L" ? 1 : -1, forward = Math.sin(step) * way, lift = Math.max(0, Math.cos(step) * way), bend = now.sink * (1 - now.kneel);
-      const thigh = -forward * 0.42 * walk - lift * 0.2 * walk - bend * 1.05 + now.kneel * KNEEL.thigh, shin = (lift * 0.75 + 0.1) * walk + bend * 1.95 + now.kneel * KNEEL.shin;
-      person.leg(side, thigh, shin, forward * 0.16 * walk - bend * 0.9 + now.kneel * KNEEL.foot, now.kneel * KNEEL.out);
-      sink = side === "L" ? person.sink(thigh, shin) : Math.min(sink, person.sink(thigh, shin));
-    }
-    this.fold(...([now.kneel, now.flat].map(n => (n < 1e-3 ? 0 : n)) as [number, number]));
-    this.body.rotation.set(-now.flat * 1.52, 0, Math.sin(step) * 0.018 * walk);
-    this.body.position.set(0, now.flat * 0.13 * this.size, now.flat * 0.8 * this.size);
-    root.position.y = (this.presence - 1) * 2.4 * this.size - sink * this.size * (1 - now.flat);
-
-    const { bones } = person, bend = now.lean + (this.load = damp(this.load, this.carries ? 0.13 : 0, 4, dt)) + breath * 0.006 + sob * 0.012;
-    bones.hips.rotation.y = Math.sin(step) * 0.07 * walk;
-    bones.spine.rotation.set(bend * 0.6, -Math.sin(step) * 0.05 * walk, breath * 0.004);
-    bones.chest.rotation.set(bend * 0.4 + breath * 0.008, -Math.sin(step) * 0.06 * walk, 0);
-    bones.neck.rotation.set(now.nod - now.flat * 0.05 + breath * 0.01 + sob * 0.02, 0, Math.sin(time * 0.5 + this.seed) * 0.025 + this.load * 1.1);
-
-    person.face("nod", bones.neck.rotation.x);
-
-    for (const side of ["L", "R"] as const) {
-      const name = this.wanted(side), want = this.hands[name], have = this.have[side], s = this.swing, t = 1 - Math.exp(-6 * dt);
-      for (const key of ["at", "elbow", "fingers", "palm"] as const) s[key].copy(have[key].lerp(want[key], t));
-      s.at.z += Math.sin(step) * (side === "L" ? -0.26 : 0.26) * walk * (name === "down" ? 1 : 0.2);
-      s.at.y += breath * 0.006 + sob * 0.01;
-      person.reach(side, s);
-      const holding = side === "R" && this.armed !== null, touching = name === "palms" || name === "face";
-      person.grip(side, holding ? 1 : name === "down" ? 0.28 : touching ? 0 : 0.08);
-      this.flat[side] = damp(this.flat[side], holding ? 0 : FLAT[name] ?? 0, 6, dt);
-      for (const m of this.skins) m.morphTargetInfluences![m.morphTargetDictionary![`flat${side}`]] = this.flat[side];
-      if (this.spare) {
-        const lift = target.pose === "raise" ? 0.25 : 0;
-        s.at.set(0.78, 0.36 + lift + breath * 0.02, 0.22);
-        s.elbow.set(0.4, -1, -0.2);
-        s.fingers.set(0.15, 1, 0.12);
-        s.palm.set(-0.1, 0, 1);
-        this.spare.bones[`collar${side}`].rotation.set(0, (side === "L" ? 1 : -1) * 0.35, (side === "L" ? 1 : -1) * -0.12);
-        person.reach(side, s, this.spare.bones);
-      }
-    }
-    for (const [key, thing] of Object.entries(this.held)) thing.visible = key === target.holds;
-
-    this.feel(dt, time, sob);
+  /** What a part of the body should do now. It waits its turn, and first moves a little the other way. */
+  private due(key: "lean" | "sink" | "nod" | "twist", wait: number): number {
+    const to = POSES[this.pose][key], from = POSES[this.was][key];
+    return this.since >= wait ? to : from + (from - to) * RHYTHM[this.pose].wind * hump(this.since / wait);
   }
 
-  private feel(dt: number, time: number, sob: number) {
-    const { now, person } = this, blink = Math.sin(time * 0.9 + this.seed * 3) > 0.985;
-    this.shut = damp(this.shut, blink ? 1 : 0, 24, dt);
-    person.face("blink", Math.max(this.shut, now.shut));
-    person.face("open", now.mouth * (0.35 + sob * 0.2));
+  update(dt: number, time: number, treading: boolean) {
+    const { target, root, walker, goal, gait, now, springs } = this;
+    if (target.here) this.leaving = null;
+    else if (!this.leaving && this.presence > 0) this.leave();
+    // They only start to fade once they have turned to go.
+    this.gone = this.leaving ? this.gone + dt : 0;
+    this.presence = target.here ? Math.min(1, this.presence + dt / COMES) : this.gone < 0.22 ? this.presence : Math.max(0, this.presence - dt / GOES);
+    root.visible = this.presence > 0;
+    if (!root.visible) return;
+    this.veil.shown.value = this.presence;
+
+    // The world can move him along itself, as it does on the path.
+    const ax = root.position.x - walker.x, az = root.position.z - walker.z;
+    gait.tread = treading && Math.abs(ax) < 1;
+    if (gait.tread) {
+      walker.vx = ax / dt;
+      walker.vz = az / dt;
+    } else if (ax || az) {
+      walker.shift(ax, az);
+    }
+    const going = this.leaving ?? target;
+    goal.x = going.x;
+    goal.z = going.z;
+    goal.face = going.face;
+
+    const near = Math.hypot(goal.x - walker.x, goal.z - walker.z) < 0.16, wants = this.leaving ? (this.leaving.drops ? "fallen" : now.flat > 0.5 ? "fallen" : now.kneel > 0.3 ? "kneel" : "stand") : target.pose;
+    // Nobody kneels on the way. First he gets there.
+    const pose = wants === "kneel" && !near ? "stand" : wants;
+    if (pose !== this.pose) {
+      this.was = this.pose;
+      this.pose = pose;
+      this.since = 0;
+    }
+    this.since += dt;
+    this.fall(dt);
+    this.genuflect(dt);
+    gait.stay = !treading && (now.flat > 0.06 || now.kneel > 0.2 || (pose === "kneel" && near));
+    gait.twist = pose === "fallen" && !this.leaving;
+    walker.update(dt, goal, gait);
+    root.position.set(walker.x, this.hover(dt), walker.z);
+    root.rotation.y = walker.yaw;
+
+    const { quick, firm, hips, chest, head } = RHYTHM[pose];
+    now.sink = Math.max(0, springs.sink.to(this.due("sink", hips), quick * 0.8, 1, dt));
+    now.lean = springs.lean.to(this.due("lean", chest), quick, firm, dt);
+    now.twist = springs.twist.to(this.due("twist", chest), quick, firm, dt);
+    now.nod = springs.nod.to(this.due("nod", head), quick * 0.9, firm, dt);
+    for (const key of FACE) now[key] = damp(now[key], POSES[pose][key], key === "shut" ? 9 : 5, dt);
+
+    this.live(dt, time);
+    this.stand(dt, time);
+    this.bend(dt, time);
+    this.swingArms(dt, time);
+    this.trail(dt);
+    this.feel(dt, time);
+  }
+  private gone = 0;
+
+  /** Falls down at the speed a body falls, and gets up more slowly. */
+  private fall(dt: number) {
+    const { now, springs } = this;
+    if (this.pose === "fallen") {
+      now.flat = Math.min(1, now.flat + dt / FALL.seconds);
+      springs.rise.set(now.flat);
+    } else if (now.flat > 0) {
+      now.flat = Math.max(0, springs.rise.to(-0.02, 2.9, 1, dt));
+    }
+  }
+
+  /** One knee goes down, then the other. Getting up, one foot comes forward first. */
+  private genuflect(dt: number) {
+    const { now, springs, gait: { tuck }, walker: { feet } } = this, down = this.pose === "kneel", { hips } = RHYTHM.kneel;
+    tuck.L = down || (tuck.L && now.kneel > 0.45);
+    tuck.R = down && (tuck.R || now.kneel > 0.5);
+    now.kneel = Math.max(0, springs.kneel.to(down ? (this.since > hips ? 1 : 0) : feet.R.tuck > 0.4 ? now.kneel : 0, 4.4, 1, dt));
+    if (now.kneel < 1e-3 && !down) now.kneel = 0;
+  }
+
+  /** The goddess comes down out of the air. */
+  private hover(dt: number) {
+    if (this.name !== "goddess") return 0;
+    this.height = this.presence === 1 && !this.leaving ? damp(this.height, 0, 2.6, dt) : this.leaving ? this.height + dt * 0.5 : 0.42;
+    return this.height;
+  }
+  private height = 0;
+
+  private idle = new Sometimes(Math.random, 2.6, 7);
+  private glance = new Sometimes(Math.random, 1.3, 4.4);
+  private speak = new Sometimes(Math.random, 0.9, 2.4);
+  private beat = new Sometimes(Math.random, 0.45, 1.2);
+  private blinks = new Sometimes(Math.random, 1.4, 6);
+  private dart = new Sometimes(Math.random, 0.5, 2.8);
+  private leg = Math.random() < 0.5 ? -1 : 1;
+  private watching = false;
+  private wander = 0;
+  private gesture: Side | null = null;
+  private toHeart = false;
+  private pitch = 0;
+
+  /** The small things that show somebody is alive, each at its own uneven pace. */
+  private live(dt: number, time: number) {
+    const { walker, springs, watch, now } = this, { accent } = springs;
+    if (this.idle.due(time)) this.leg = -this.leg;
+    if (this.glance.due(time)) {
+      this.watching = Math.random() < 0.68;
+      this.wander = (Math.random() - 0.5) * (this.calm ? 0.1 : 0.34);
+    }
+    const talks = this.tells && !this.calm && walker.speed < 0.3;
+    if (this.speak.due(time)) {
+      this.gesture = !talks || Math.random() < 0.3 ? null : Math.random() < 0.6 ? "R" : "L";
+      this.toHeart = Math.random() < 0.3;
+    }
+    if (!talks) this.gesture = null;
+    if (this.beat.due(time) && talks) accent.speed += 0.5 + Math.random() * 0.7;
+    accent.to(0, 9, 0.5, dt);
+
+    // The head turns before the body does.
+    let yaw = limit(between(walker.yaw, walker.heading), 0.7), pitch = 0;
+    if (Math.abs(yaw) < 0.25 && walker.speed < 0.5) {
+      yaw += this.wander;
+      if (watch && this.watching) {
+        const dx = watch.x - walker.x, dz = watch.z - walker.z, there = between(walker.yaw, Math.atan2(dx, dz)), far = Math.hypot(dx, dz);
+        if (far > 0.3 && Math.abs(there) < 2) {
+          yaw = limit(there, 0.62);
+          pitch = -limit(Math.atan2(watch.y - this.eyeLine(), far), 0.3);
+        }
+      }
+    }
+    // A hidden or bowed face stays where it is, and the King has someone's head beside his own.
+    const free = (1 - now.flat) * (1 - now.sad * 0.95) * (1 - 0.6 * now.kneel) * (this.pose === "bow" || this.pose === "pray" ? 0.3 : 1) * (this.carries ? 0.16 : 1);
+    this.pitch = pitch * free;
+    springs.look.to(yaw * free, 7, 0.88, dt);
+    springs.tilt.to(this.pitch, 7, 0.88, dt);
+  }
+  private eyeLine() {
+    return (this.people.person(this.person.shape).eye[1] - this.now.kneel * this.kneels) * this.size;
+  }
+
+  private hip = v(0, 0, 0);
+  private spin = new Quaternion();
+  private part = new Quaternion();
+  private undo = new Quaternion();
+  private spot = v(0, 0, 0);
+  private knee = v(0, 0, 0);
+  private ankles = { L: v(0, 0, 0), R: v(0, 0, 0) };
+  private soles = { L: new Quaternion(), R: new Quaternion() };
+
+  /** Where a foot is, seen from the body, in the body's own metres. */
+  private footing(side: Side) {
+    const { walker, size, person, folded, now } = this, f = walker.feet[side], at = this.ankles[side], turned = this.soles[side], rest = person.joint(`foot${side}`), { ankle, foot } = folded[side], own = this.stance[side];
+    const cos = Math.cos(f.roll), sin = Math.sin(f.roll), still = (1 - f.tuck) * (1 - now.kneel) * smooth(0.7, 1, f.wide);
+    // It rolls over the toes when the heel is up, and over the heel when the toes are up.
+    const pivot = f.roll > 0 ? this.toe : -this.heel;
+    at.set(rest.x * f.wide * (1 - 0.14 * still), rest.y * cos + pivot * sin + f.up / size, rest.z + pivot + rest.y * sin - pivot * cos + own.z * still);
+    turned.setFromAxisAngle(UP, own.yaw * still).multiply(this.part.setFromAxisAngle(ACROSS, f.roll));
+    if (f.tuck > 0) {
+      const up = at.y;
+      at.lerp(ankle, f.tuck);
+      at.y = up + (ankle.y - this.kneels - rest.y) * f.tuck;
+      turned.slerp(foot, f.tuck);
+    }
+    const yaw = f.yaw - walker.yaw, dx = (f.x - walker.x) / size, dz = (f.z - walker.z) / size, c = Math.cos(walker.yaw), s = Math.sin(walker.yaw);
+    at.applyAxisAngle(UP, yaw);
+    at.x += dx * c - dz * s;
+    at.z += dx * s + dz * c;
+    turned.premultiply(this.part.setFromAxisAngle(UP, yaw));
+    return at;
+  }
+
+  /** Puts the hips over the feet, and bends the legs to reach the ground. */
+  private stand(dt: number, time: number) {
+    const { walker, person, now, springs, size, hip, body, carries } = this, { feet } = walker, rest = person.joint("hips"), u = now.flat, up = 1 - smooth(0, 0.3, u);
+    const left = this.footing("L"), right = this.footing("R"), walking = (this.walking = damp(this.walking, Math.min(1, walker.speed / 0.7), 14, dt));
+    const c = Math.cos(walker.yaw), s = Math.sin(walker.yaw), ahead = (this.ahead = damp(this.ahead, walker.vx * s + walker.vz * c, 14, dt)), aside = (this.aside = damp(this.aside, walker.vx * c - walker.vz * s, 14, dt));
+    const felt = springs.pace.to(ahead, 5, 1, dt), feltSide = springs.side.to(aside, 5, 1, dt);
+
+    // The weight goes over whichever foot is on the ground, and shifts now and then when he only stands.
+    const over = feet.L.step < 1 ? -1 : feet.R.step < 1 ? 1 : 0, low = Math.max(now.kneel, now.sink);
+    const sway = springs.sway.to(over ? over * (carries ? 0.042 : 0.03) : walking > 0.3 ? 0 : this.leg * 0.02 * (1 - low), over ? 8 : 3.2, 0.9, dt) * up;
+    const stride = springs.stride.to((left.z - right.z) * walking * (1 - now.kneel), 11, 1, dt);
+
+    const burden = carries ? 0.05 + 0.03 * walking : 0;
+    const pitch = up * (0.035 * felt + 0.1 * (ahead - felt) + now.lean * 0.3 + burden * 0.6 - now.kneel * now.lean * 0.3);
+    const back = LIES * FALL.back(u) + 0.3 * FALL.fold(u), roll = up * (sway * 1.05 - 0.05 * (aside - feltSide));
+    this.spin.setFromAxisAngle(UP, -stride * 0.17 * up).multiply(this.part.setFromAxisAngle(ACROSS, pitch + back)).multiply(this.part.setFromAxisAngle(AHEAD, roll));
+
+    hip.set(sway, 0, rest.z - now.lean * 0.1 * up);
+    const bent = person.sink(-now.sink * 1.05, now.sink * 1.95), high = rest.y - 0.013 - burden * 0.5 - (bent + (this.kneels - bent) * now.kneel) + Math.sin(time * 1.7 + this.seed) * 0.0015 * up;
+    let most = high;
+    for (const side of SIDES) {
+      const f = feet[side], at = this.ankles[side];
+      if (f.tuck > 0.02 || u > 0) continue;
+      const o = this.spot.copy(person.joint(`thigh${side}`)).sub(rest).applyQuaternion(this.spin), dx = at.x - hip.x - o.x, dz = at.z - hip.z - o.z;
+      // A foot in the air holds nothing back.
+      most = Math.min(most, at.y - o.y + Math.sqrt(Math.max(0.01, this.reach ** 2 - dx * dx - dz * dz)) + Math.min(f.step, 1 - f.step) * 0.4);
+    }
+    if (this.fresh) springs.bob.set(most);
+    this.fresh = false;
+    if (walker.landed !== this.heard) springs.bob.speed -= (carries ? 0.2 : 0.07) * walking;
+    this.heard = walker.landed;
+    hip.y = Math.min(springs.bob.to(most, carries ? 15 : 20, 1, dt), most + 0.045);
+
+    if (u > 0) {
+      // Lying down, the hips are where the whole body would be if it had tipped over like a plank.
+      const drop = FALL.hips(u), cos = Math.cos(LIES), sin = Math.sin(LIES);
+      hip.y += (rest.y * cos - rest.z * sin + 0.13 - hip.y) * drop;
+      hip.z += (rest.y * sin + rest.z * cos + 0.8 - hip.z) * drop;
+    }
+    body.quaternion.copy(this.spin);
+    body.position.copy(this.spot.copy(rest).applyQuaternion(this.spin).negate().add(hip)).multiplyScalar(size);
+
+    this.undo.copy(this.spin).invert();
+    const out = FALL.feet(u);
+    for (const side of SIDES) {
+      const at = this.spot.copy(this.ankles[side]).sub(hip).applyQuaternion(this.undo).add(rest), turned = this.part.copy(this.undo).multiply(this.soles[side]), { tuck, yaw } = feet[side], { knee } = this, way = side === "L" ? 1 : -1;
+      if (out > 0) {
+        at.lerp(person.joint(`foot${side}`), out);
+        turned.slerp(STILL, out);
+      }
+      const turnedOut = limit(between(walker.yaw, yaw), 0.6) * (1 - tuck);
+      knee.set(0.1 * way * (1 - tuck) + Math.sin(turnedOut * 0.4), 0, Math.cos(turnedOut * 0.4)); // the skirt follows the knees
+      if (tuck > 0) knee.lerp(this.spot2.copy(this.folded[side].knee).sub(person.joint(`thigh${side}`)), tuck * 0.5);
+      person.plant(side, at, turned, knee);
+    }
+    this.fold(now.kneel, smooth(0.35, 0.95, u));
+  }
+  private spot2 = v(0, 0, 0);
+  /** How fast he goes, without the sudden first moment. */
+  private walking = 0;
+  private ahead = 0;
+  private aside = 0;
+  private heard = 0;
+  /** The length of a leg, nearly straight. */
+  private reach = 0;
+
+  /** The back, chest and head follow the hips, a little later each. */
+  private bend(dt: number, time: number) {
+    const { now, springs, person: { bones }, person, carries } = this, alive = 1 - smooth(0.2, 0.9, now.flat), { seed } = this;
+    const breath = (this.breath = Math.sin(time * (1.55 + (seed % 1) * 0.35) + seed) * alive);
+    // Sobs come in fits, and nobody cries in time with anybody else.
+    const fit = 0.6 + 0.4 * Math.sin(time * 1.3 + seed * 5);
+    this.sob = damp(this.sob, this.pose === "weep" && this.since > 0.5 ? 1 : 0, 3, dt);
+    const sob = (this.shake = (Math.sin(time * 9 + seed * 3) * 0.5 + Math.sin(time * 5.3 + seed) * 0.5) * fit * this.sob);
+    const load = (this.load = damp(this.load, carries ? 0.13 : 0, 4, dt)), sway = springs.sway.at, stride = springs.stride.at, quiet = (1 - now.flat) * (carries ? 0.3 : 1);
+    const bent = now.lean * (0.7 + 0.3 * now.kneel) + load + breath * 0.006 + sob * 0.022, twist = now.twist + (stride * 0.36 + springs.look.at * 0.2) * quiet + drift(time * 0.6, seed) * 0.02 * alive * quiet, side = -sway * 1.5 * quiet;
+    bones.spine.rotation.set(bent * 0.6, twist * 0.45, side * 0.5 + breath * 0.004);
+    bones.chest.rotation.set(bent * 0.4 + breath * 0.01, twist * 0.55, side * 0.5);
+    const level = -limit(springs.pace.at * 0.03 * quiet, 0.05);
+    bones.neck.rotation.set(
+      now.nod - now.flat * 0.05 + breath * 0.008 + sob * 0.025 + springs.tilt.at + springs.accent.at + level,
+      springs.look.at * 0.85 - now.twist * 0.7 - stride * 0.19 * quiet,
+      drift(time * 0.8, seed + 2) * 0.03 * alive * (1 - now.sad) + load * 1.1,
+    );
+    person.face("nod", bones.neck.rotation.x);
+  }
+  private breath = 0;
+  private shake = 0;
+  private sob = 0;
+  private load = 0;
+
+  private swing = copyOf(HANDS.down);
+  private pull = new Pull();
+
+  private swingArms(dt: number, time: number) {
+    const { person, now, springs, swing: s, arms, target } = this, alive = 1 - now.flat, { quick, firm, hands, wind } = RHYTHM[this.pose], stride = springs.stride.at;
+    for (const side of SIDES) {
+      const arm = arms[side], name = this.wanted(side), way = side === "L" ? 1 : -1;
+      if (name !== arm.aim) {
+        arm.was = arm.aim;
+        arm.aim = name;
+        arm.since = 0;
+      }
+      arm.since += dt;
+      // Two hands that touch move together. Otherwise one is always a little ahead.
+      const touching = name === "palms" || name === "face", wait = hands + (touching || this.since > 2 ? 0 : side === "R" ? 0 : 0.07);
+      const waits = arm.since < wait, to = this.hands[name], from = this.hands[arm.was], other = waits ? wind * hump(arm.since / wait) : 0;
+      this.pull.set(quick * (this.since > 2 ? 0.9 : 1.15), touching ? 1 : firm, dt);
+      for (let i = 0; i < PARTS.length; i++) {
+        const part = PARTS[i], values = arm.springs[i];
+        for (let k = 0; k < 3; k++) {
+          const axis = AXES[k], goal = waits ? from[part][axis] + (from[part][axis] - to[part][axis]) * (i ? 0 : other) : to[part][axis];
+          s[part][axis] = this.pull.move(values[k], goal);
+        }
+      }
+      // Halfway between pointing up and down, the fingers point forwards.
+      s.fingers.z += Math.max(0, 0.6 - s.fingers.length());
+      arm.swings = damp(arm.swings, name === "down" ? 1 : touching ? 0 : 0.12, 7, dt);
+      arm.floats = damp(arm.floats, touching || this.carries || target.holds ? 0 : 1, 7, dt);
+      arm.stress = damp(arm.stress, name === "tell" || name === "heart" || name === "give" ? 1 : 0, 7, dt);
+      const floats = arm.floats * alive;
+      s.at.z += floats * drift(time * 0.8, this.seed + way * 3) * 0.014 - way * stride * 0.42 * arm.swings;
+      s.at.x += floats * drift(time * 0.9, this.seed + way) * 0.012;
+      s.at.y += Math.abs(stride) * 0.05 * arm.swings + this.breath * 0.006 + this.shake * 0.012 + springs.accent.at * (side === "L" ? 0.8 : 1) * arm.stress;
+      person.reach(side, s);
+      const holding = side === "R" && this.armed !== null;
+      person.grip(side, holding ? 1 : name === "down" ? 0.28 + 0.1 * drift(time * 0.7, this.seed - way) : touching ? 0 : 0.08);
+      arm.flat = damp(arm.flat, holding ? 0 : FLAT[name] ?? 0, 6, dt);
+      for (const m of this.skins) m.morphTargetInfluences![m.morphTargetDictionary![side === "L" ? "flatL" : "flatR"]] = arm.flat;
+      if (this.spare) this.spareArm(side, way, time, dt);
+    }
+    for (const key in this.held) {
+      const thing = this.held[key as Held]!, size = damp(thing.scale.x, key === target.holds ? 1 : 0.001, 9, dt);
+      thing.visible = size > 0.02;
+      thing.scale.setScalar(this.presence < 0.1 && key === target.holds ? 1 : size);
+    }
+  }
+
+  private lifted = 0;
+  /** The goddess's upper arms float, one a little behind the other. */
+  private spareArm(side: Side, way: number, time: number, dt: number) {
+    const { swing: s, spare } = this;
+    if (side === "L") this.lifted = damp(this.lifted, this.pose === "raise" ? 0.25 : 0, 3, dt);
+    s.at.set(0.78 + Math.sin(time * 0.8 + way) * 0.02, 0.36 + this.lifted + Math.sin(time * 1.1 + way * 0.7) * 0.03, 0.22);
+    s.elbow.set(0.4, -1, -0.2);
+    s.fingers.set(0.15, 1, 0.12);
+    s.palm.set(-0.1, 0, 1);
+    spare!.bones[`collar${side}`].rotation.set(0, way * 0.35, way * -0.12);
+    this.person.reach(side, s, spare!.bones);
+  }
+
+  /** The skirt and the plait come after the body, and swing on when it stops. */
+  private trail(dt: number) {
+    const { walker, springs, plait, veil: { sway } } = this, c = Math.cos(walker.yaw), s = Math.sin(walker.yaw), still = (1 - this.now.flat) * (1 - this.now.kneel);
+    const ahead = walker.vx * s + walker.vz * c, aside = walker.vx * c - walker.vz * s, turning = walker.turning;
+    sway.value.set(springs.skirtX.to(-aside * 0.03, 7.5, 0.35, dt) * still, springs.skirtTurn.to(-turning * 0.035, 7, 0.35, dt) * still, springs.skirtZ.to(-ahead * 0.028, 7.5, 0.35, dt) * still);
+    if (!plait) return;
+    const looks = springs.look.speed + turning;
+    plait.rotation.x = springs.plaitX.to(limit(ahead * 0.14, 0.3), 6, 0.3, dt) * still - 0.6 * springs.tilt.at;
+    plait.rotation.z = springs.plaitZ.to(limit(-aside * 0.16 + looks * 0.07, 0.35), 5.5, 0.28, dt) * still;
+  }
+
+  private feel(dt: number, time: number) {
+    const { now, person, springs } = this;
+    // A blink closes faster than it opens, and some come in pairs.
+    if (this.blinks.due(time)) this.blinked = Math.random() < 0.2 ? -0.26 : 0;
+    this.blinked += dt;
+    const lid = (t: number) => smooth(0, 0.07, t) * (1 - smooth(0.09, 0.22, t));
+    person.face("blink", Math.max(lid(this.blinked), lid(this.blinked + 0.26), now.shut));
+    person.face("open", now.mouth * (0.35 + this.shake * 0.25));
     person.face("part", now.mouth * 0.5);
     person.face("sad", now.sad * 0.8);
     person.face("frown", now.frown);
     person.face("worry", now.worry);
-    // Small darting looks, as living eyes make.
-    const glance = Math.sin(Math.floor(time * 0.7 + this.seed) * 12.9) * 0.16;
-    for (const eye of this.eyes) eye.rotation.y = damp(eye.rotation.y, glance, 16, dt);
+    // Eyes dart, and get to a place before the head does.
+    if (this.dart.due(time)) this.darted = (Math.random() - 0.5) * (this.calm ? 0.12 : 0.3);
+    const ahead = limit(springs.look.speed * 0.12, 0.3);
+    for (const eye of this.eyes) {
+      eye.rotation.y = damp(eye.rotation.y, this.darted + ahead, 26, dt);
+      eye.rotation.x = damp(eye.rotation.x, this.pitch * 0.4, 20, dt);
+    }
   }
-  private shut = 0;
-  private load = 0;
+  private blinked = 9;
+  private darted = 0;
 
   /** Lights up the one the player is pointing at, or the one speaking. */
   glow(amount: number) {

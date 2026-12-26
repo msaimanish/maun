@@ -4,17 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { progress } from "../lib/chapters";
+import { homeView, LEAVING, onEyes, type HomeView, type Item } from "../lib/home";
 import { ruleFor, type Mode, type Scene } from "../lib/game";
 import { keepsake } from "../lib/keepsake";
 import { hasMusic } from "../lib/music";
+import { fetchDetector, saving, whenIdle } from "../lib/preload";
 import { named, type Language } from "../lib/story";
 import { CLOSED } from "../lib/lips";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
+import { About } from "./About";
 import { AnswerBox, TemptingBox } from "./AnswerBox";
+import { Asking } from "./Asking";
+import { Chapters } from "./Chapters";
 import { Ending } from "./Ending";
 import { Grief } from "./Grief";
+import { Loading } from "./Loading";
 import { listenFor, Mic, readAnswer } from "./Mic";
 import { Opening } from "./Opening";
+import { openPanel } from "./Panel";
 import { QuickEnding } from "./Quick";
 import { Settings, useSettings } from "./Settings";
 import { Theatre } from "./Theatre";
@@ -22,6 +29,8 @@ import { Torches } from "./Torches";
 import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
 
+const LONGEST_LOAD = 25_000; // after this, the player can start while the world is still loading
+const LAUGH = "r1"; // "You spoke!", and then the laugh, which is all the home screen plays
 const DEVELOPING = process.env.NODE_ENV === "development";
 const ENDINGS: Partial<Record<Scene, string>> = {
   won: "Your silence won", lost: "Betaal flew back to his tree", freed: "Betaal walks beside you now",
@@ -30,7 +39,7 @@ const ENDINGS: Partial<Record<Scene, string>> = {
 /** Null means today's plays are used up, or we couldn't ask. The game still runs, but he can't hear. */
 async function startPlay(mode: Mode): Promise<string | null> {
   try {
-    const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify({ mode }) });
+    const reply = await fetch("/api/play", { method: "POST", body: JSON.stringify({ mode }), signal: AbortSignal.timeout(10_000) });
     return ((await reply.json()) as { playId?: string }).playId ?? null;
   } catch {
     return null;
@@ -55,6 +64,9 @@ async function findAttack(playId: string, first: Answer | null, second: Answer, 
     return null;
   }
 }
+
+/** The lines that open the first night and Quick Play. */
+const FIRST_LINES = ["i1", "i2", "i4"];
 
 const RIDDLES: Partial<Record<Scene, Riddle>> = {
   headsRiddle: "heads", suitorsRiddle: "suitors", defence: "defence", quickHeads: "quickHeads", quickSuitors: "quickSuitors",
@@ -83,21 +95,52 @@ export function Stage() {
   const [echoIn, setEchoIn] = useState<Scene | null>(null); // where he last heard himself through the speakers
   const [offline, setOffline] = useState(false);
   const [flat, setFlat] = useState(false); // this browser can't draw the 3D world
+  const [share, setShare] = useState(0); // how much of the 3D world is ready
+  const [entered, setEntered] = useState(false); // they've touched the loading screen, so there may be sound
+  const [looked, setLooked] = useState<HomeView>("menu"); // the choice they're pointing at
+  const [panel, setPanel] = useState<HomeView | null>(null); // the panel that is open on the home screen
+  const [night, setNight] = useState<HomeView>("begin"); // the night they chose
+  const [leaving, setLeaving] = useState(false); // the home screen is going black
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const [beliefs, setBeliefs] = useState<string[]>([]); // what he has learned, for the ending card
   const game = useRef<Game | null>(null);
+  const homeVoice = useRef<Voice | null>(null); // the wind, music and laugh of the home screen. A tale takes it over
+  const quiet = useRef(() => {}); // cancels the laugh that is still to come
+  const settingsBox = useRef<HTMLDialogElement>(null), chaptersBox = useRef<HTMLDialogElement>(null), aboutBox = useRef<HTMLDialogElement>(null);
   const choosing = useRef(false); // the settings are open
   const remembered = useRef<Answer | null>(null); // the last belief they gave, which he brings up on the second night
   const [language, setLanguage] = useState<Language>("hi"); // what he speaks in this game
   const { voices, forest, music, words: shown, large, language: wanted } = useSettings();
+
+  /** Fills the home screen with sound. Call it inside a tap, because phones only allow sound then. */
+  function soundHome() {
+    const voice = (homeVoice.current = new Voice(wanted));
+    voice.setVolume(voices, forest, music);
+    voice.breeze(true);
+    voice.playMusic(true);
+    return voice;
+  }
+
+  /** The first tap. The black lifts, and he laughs as his eyes light. */
+  function enter() {
+    if (homeVoice.current) return;
+    setEntered(true);
+    const voice = soundHome();
+    voice.prepare(LAUGH);
+    quiet.current = onEyes(() => void voice.laugh(LAUGH));
+  }
 
   /** Starts a night, or a chapter of one. */
   async function begin(mode: Mode, language: Language = wanted, from?: Scene) {
     if (game.current) return;
     setLanguage(language);
     if (mode !== "second" || from) setBeliefs([]); // the second night adds to what he learned on the first
-    const voice = new Voice(language); // before any waiting, because phones only allow sound during the tap
+    quiet.current();
+    const voice = homeVoice.current ?? new Voice(language); // before any waiting, because phones only allow sound during the tap
+    homeVoice.current = null;
+    voice.speakIn(language);
     voice.setVolume(voices, forest, music);
+    setNight(mode === "second" ? "second" : "begin");
     const play = startPlay(mode);
     let saved = 0;
     const tale = new Tale(voice, now => {
@@ -169,6 +212,16 @@ export function Stage() {
         setStirred(false); // the rest of this sentence can't cost another torch
         tale.heard(from);
       };
+      /** A voice that began just before he finished his attack is their answer to it. */
+      const carryOver = () => {
+        const turned = judging ? null : tale.carriedOver(mark);
+        if (answerMark !== null || turned === null) return;
+        mark = null;
+        setStirred(false);
+        answerMark = turned;
+        overHim = true;
+        answer.voiceStarted();
+      };
       const lose = () => {
         if (!current()) return;
         answer.clear();
@@ -194,11 +247,13 @@ export function Stage() {
           answer.voiceStarted();
         },
         onEarly: samples => {
+          carryOver();
           if (answerMark !== null) setAnswering(true);
           void check(samples);
         },
         onEnd: samples => {
           setStirred(false);
+          carryOver();
           if (answerMark !== null) answer.voiceEnded(samples);
           else if (samples) void check(samples);
         },
@@ -232,7 +287,14 @@ export function Stage() {
     // Quick Play never asks for the microphone. The player can turn it on when he wants an answer.
     if (mode === "quick") setMic("off");
     else await mine.hear();
-    if (current()) void tale.run();
+    if (!current()) return;
+    setLeaving(true);
+    await new Promise(r => setTimeout(r, LEAVING));
+    if (!current()) return;
+    setLeaving(false);
+    voice.stop();
+    voice.breeze(false);
+    void tale.run();
   }
 
   function end() {
@@ -251,6 +313,28 @@ export function Stage() {
     setAnswering(false);
     setTypedScene(null);
     setMic("unasked");
+    setLooked("menu");
+    soundHome();
+  }
+
+  function choose(item: Item) {
+    setLooked("menu");
+    if (item === "begin") void begin("full");
+    if (item === "quick") void begin("quick");
+    if (item === "second") void begin("second", wanted, "secondIntro");
+    if (item === "settings") openSettings();
+    if (item === "chapters") {
+      setPanel("chapters");
+      openPanel(chaptersBox.current);
+    }
+    if (item === "about") openPanel(aboutBox.current);
+  }
+
+  function openSettings() {
+    choosing.current = true;
+    if (!view) setPanel("settings");
+    game.current?.tale.pause();
+    openPanel(settingsBox.current);
   }
 
   /** From Quick Play into the full tale, or from the first night into the second. */
@@ -262,13 +346,35 @@ export function Stage() {
     void begin(mode, language);
   }
 
-  useEffect(() => end, []);
-  useEffect(() => game.current?.voice.setVolume(voices, forest, music), [voices, forest, music]);
+  useEffect(() => () => {
+    end();
+    quiet.current();
+    homeVoice.current?.close();
+    homeVoice.current = null;
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => setShare(1), LONGEST_LOAD);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => (game.current?.voice ?? homeVoice.current)?.setVolume(voices, forest, music), [voices, forest, music]);
   const playing = view !== null && hasMusic(view);
   useEffect(() => game.current?.voice.playMusic(playing), [playing, view?.state.mode]);
 
+  // While the player looks at the menu, fetch what a tale needs first.
+  const choosingNight = entered && view === null;
+  useEffect(() => {
+    if (!choosingNight || saving()) return;
+    return whenIdle(() => {
+      homeVoice.current?.speakIn(wanted);
+      FIRST_LINES.forEach(id => homeVoice.current?.prepare(id));
+      void fetchDetector();
+    });
+  }, [choosingNight, wanted]);
+
   useEffect(() => {
     const onHide = () => {
+      if (document.hidden) homeVoice.current?.pause();
+      else homeVoice.current?.resume();
       if (document.hidden) game.current?.tale.pause();
       else if (!choosing.current) game.current?.tale.resume();
     };
@@ -303,39 +409,44 @@ export function Stage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const asking = mic === "asking" ? night : null;
+  const atHome = view ? null : homeView({ entered, looked, panel, asking, leaving });
   const speaking = view !== null && view.line !== null && !view.waiting && !view.musing && !view.over;
   const theatre = !flat && (
     <Theatre
       moment={{
-        line: view?.line ?? null, torches: view?.state.torches ?? 3, stirred: stirred && !view?.reacting, speaking,
+        home: atHome, line: view?.line ?? null, torches: view?.state.torches ?? 3, stirred: stirred && !view?.reacting, speaking,
         lit: view?.cards?.test !== "grief" ? null : speaking ? view.cards.shown.indexOf(view.line!) : pointed,
       }}
-      mouth={() => game.current?.voice.mouth() ?? CLOSED}
+      mouth={() => (game.current?.voice ?? homeVoice.current)?.mouth() ?? CLOSED}
       onFail={() => setFlat(true)}
+      onShare={now => setShare(was => Math.max(was, now))}
     />
   );
 
-  const options = (
-    <Settings
-      flat={flat}
-      onOpen={() => {
-        choosing.current = true;
-        game.current?.tale.pause();
-      }}
-      onClose={() => {
-        choosing.current = false;
-        game.current?.tale.resume();
-      }}
-    />
+  const closed = () => {
+    choosing.current = false;
+    setPanel(null);
+    game.current?.tale.resume();
+  };
+  const behind = (
+    <>
+      {theatre}
+      <Settings box={settingsBox} flat={flat} gear={view !== null} onOpen={openSettings} onClose={closed} />
+      <div className="curtain" data-down={leaving} />
+    </>
   );
 
   if (!view) {
     return (
-      <main className="stage" data-torches={3} data-flat={flat} data-large={large}>
-        {theatre}
-        {options}
-        <Opening onBegin={mode => void begin(mode)} onChapter={({ mode, from }) => void begin(mode, wanted, from)} asking={mic === "asking"} onSkipMic={() => game.current?.skipMic?.()} />
+      <main className="stage" data-home={atHome} data-flat={flat} data-large={large}>
+        {behind}
+        {entered && <Opening gone={leaving || asking !== null} onChoose={choose} onLook={setLooked} onMove={() => homeVoice.current?.tick()} />}
+        {asking && <Asking onSkip={() => game.current?.skipMic?.()} />}
+        <Chapters box={chaptersBox} onClose={() => setPanel(null)} onPick={({ mode, from }) => void begin(mode, wanted, from)} />
+        <About box={aboutBox} onClose={() => setPanel(null)} />
         {flat && <Torches lit={3} />}
+        <Loading share={flat ? 1 : share} entered={entered} onEnter={enter} />
       </main>
     );
   }
@@ -357,15 +468,14 @@ export function Stage() {
     : view.over || quick ? ""
     : scene === "finalRiddle" && mic !== "on" ? "He can't hear you, but he sees what you type."
     : rule === "silent" && mic !== "on" ? "Your microphone is off, so you're free to speak"
-    : rule === "silent" && full ? "He has heard enough voices today, so you're free to speak"
+    : rule === "silent" && full ? "He can't hear you right now, so you're free to speak"
     : rule === "silent" && echoIn === scene ? "Put on headphones. He can hear himself."
     : scene === "grief" && view.waiting ? "Touch the one whose grief is real."
     : "";
 
   return (
     <main className="stage" data-torches={view.state.torches} data-flat={flat} data-large={large} data-words={shown}>
-      {theatre}
-      {options}
+      {behind}
       <div className="words">
         {view.over && (quick
           ? <QuickEnding words={words} own={view.attack !== null} language={language} keep={keep} onFull={() => goOn("full")} />
@@ -381,7 +491,7 @@ export function Stage() {
         )}
         {typing && rule === "speak" && (
           <AnswerBox
-            key={scene} busy={thinking || mic === "asking"} onAnswer={text => game.current?.type?.(text)}
+            key={scene} busy={thinking} asking={mic === "asking"} onAnswer={text => game.current?.type?.(text)}
             onSpeak={mic === "on" ? () => setTypedScene(null) : quick ? () => void game.current?.hear?.() : undefined}
           />
         )}

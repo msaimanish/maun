@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Mouth } from "../lib/lips";
+import { FILES, shareOf } from "../lib/loading";
 import { useSettings } from "./Settings";
 import type { Moment, World } from "./world/World";
 
@@ -11,10 +12,12 @@ type Props = {
   mouth: () => Mouth;
   /** This browser can't draw the 3D world, so the plain screen has to do. */
   onFail: () => void;
+  /** How much of the world is ready, from 0 to 1. */
+  onShare?: (share: number) => void;
 };
 
 /** The 3D story behind the words. It loads by itself, so the page opens before it does. */
-export function Theatre({ moment, mouth, onFail }: Props) {
+export function Theatre({ moment, mouth, onFail, onShare }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
   const latest = useRef(moment);
@@ -22,6 +25,7 @@ export function Theatre({ moment, mouth, onFail }: Props) {
   const picture = useRef({ graphics, brightness, calm: false });
   const fail = useRef(onFail);
   const speaker = useRef(mouth);
+  const share = useRef(onShare);
   useEffect(() => { speaker.current = mouth; }, [mouth]);
 
   useEffect(() => {
@@ -29,12 +33,16 @@ export function Theatre({ moment, mouth, onFail }: Props) {
     let gone = false;
     const lost = () => fail.current();
     here.addEventListener("webglcontextlost", lost);
-    Promise.all([import("./world/World"), import("./world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
+    let files = 0;
+    const step = () => { if (!gone) share.current?.(shareOf(++files, 0)); };
+    const code = import("./world/World").then(world => (step(), world));
+    Promise.all([code, import("./world/people").then(p => p.loadPeople(step))]).then(([{ World }, people]) => {
       if (gone) return;
       world.current = new World(here, {
         people,
         mouth: () => speaker.current(),
         picture: picture.current,
+        onPeople: made => share.current?.(shareOf(FILES, made)),
         // The grief buttons sit over the three men, wherever the camera puts them.
         onMen: places => places.forEach((x, i) => here.parentElement?.style.setProperty(`--man-${i}`, x.toFixed(4))),
       });
@@ -57,11 +65,11 @@ export function Theatre({ moment, mouth, onFail }: Props) {
     world.current?.adjust(picture.current);
   }, [graphics, brightness, camera]);
 
-  const { line, torches, stirred, speaking, lit } = moment;
+  const { line, torches, stirred, speaking, lit, home } = moment;
   useEffect(() => {
-    latest.current = { line, torches, stirred, speaking, lit };
+    latest.current = { line, torches, stirred, speaking, lit, home };
     world.current?.show(latest.current);
-  }, [line, torches, stirred, speaking, lit]);
+  }, [line, torches, stirred, speaking, lit, home]);
 
   return <canvas ref={canvas} className="theatre" aria-hidden="true" />;
 }

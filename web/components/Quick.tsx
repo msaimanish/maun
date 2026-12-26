@@ -1,6 +1,7 @@
 import type { Keepsake } from "../lib/keepsake";
 import type { Language } from "../lib/story";
 import { Card } from "./Card";
+import { Signature } from "./Signature";
 
 type Props = { words: { said: string; en: string } | null; own: boolean; language: Language; keep: Keepsake | null; onFull: () => void };
 
@@ -18,6 +19,7 @@ export function QuickEnding({ words, own, language, keep, onFull }: Props) {
       <p className="premise">In the full tale you can answer him back, and he&apos;ll do his best to break your silence.</p>
       <button type="button" className="done" onClick={onFull}>Play the full tale</button>
       {keep && <Card keep={keep} />}
+      <Signature />
     </div>
   );
 }

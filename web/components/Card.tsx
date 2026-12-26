@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CARD_LINE, SITE } from "../lib/brand";
 import { wrap, type Keepsake } from "../lib/keepsake";
 
 const WIDE = 1200, HIGH = 675, LEFT = 64, COLUMN = 640;
-const SITE = "maun-five.vercel.app";
 
 async function picture(url: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -58,7 +58,7 @@ async function draw({ title, beliefs, reply }: Keepsake): Promise<Blob | null> {
     }
   }
   y = HIGH - 72;
-  write(`Maun, a voice game. ${SITE}`, 23, "#d8cdb8", 0, 1);
+  write(CARD_LINE, 23, "#d8cdb8", 0, 1);
   return new Promise(done => canvas.toBlob(done, "image/jpeg", 0.92));
 }
 

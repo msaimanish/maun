@@ -1,4 +1,4 @@
-import { BufferAttribute, Euler, Float32BufferAttribute, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshStandardMaterialParameters, type Vector3 } from "three";
+import { BufferAttribute, Euler, Float32BufferAttribute, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshStandardMaterialParameters, Vector2, type Vector3 } from "three";
 import { CLOTH_HEIGHT } from "./paint";
 import type { Part, People, Shape } from "./people";
 import { limb, v, wrap } from "./shape";
@@ -301,8 +301,7 @@ export function top(people: People, shape: Shape, cut: Top, sleeves = false): Bu
 /** Cloth that ends exactly at its hem, however rough the shape under it, with a woven border. */
 export function woven(s: Surfaces, colour: string, border: string, more: MeshStandardMaterialParameters & { across?: number; band?: number; metal?: number; /** Drawn as if it were this many metres nearer, so what is under it never pokes through. */ over?: number } = {}): MeshStandardMaterial {
   const { across = 60, band = 0.02, metal = 0.75, over = 0, ...rest } = more;
-  const m = new MeshStandardMaterial({ color: colour, roughness: 0.82, normalMap: bumps(s.weave, across), normalScale: rest.normalScale, side: 2, ...rest });
-  if (!rest.normalScale) m.normalScale.setScalar(0.14);
+  const m = new MeshStandardMaterial({ color: colour, roughness: 0.82, normalMap: bumps(s.weave, across), normalScale: new Vector2(0.14, 0.14), side: 2, ...rest });
   return hem(m, `
     float rib = smoothstep(${(band * 0.22).toFixed(4)}, ${(band * 0.3).toFixed(4)}, vEdge) * (1. - smoothstep(${band.toFixed(4)}, ${(band * 1.08).toFixed(4)}, vEdge));
     vec3 trim = vec3(${new MeshStandardMaterial({ color: border }).color.toArray().map(n => n.toFixed(4)).join(",")});

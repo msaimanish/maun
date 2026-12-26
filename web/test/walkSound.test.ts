@@ -14,3 +14,7 @@ test("it loops without a click", () => {
   const jumps = sound.slice(1).map((x, i) => Math.abs(x - sound[i]));
   expect(Math.abs(sound[0] - sound[sound.length - 1])).toBeLessThanOrEqual(jumps.reduce((a, b) => Math.max(a, b), 0));
 });
+test("the home screen has the wind without the footsteps", () => {
+  const loudest = (steps: boolean) => walkSound(RATE, () => 0.9, steps).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+  expect(loudest(false)).toBeLessThan(loudest(true));
+});

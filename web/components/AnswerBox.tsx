@@ -2,8 +2,16 @@ import { useState } from "react";
 
 const LONGEST = 300; // the server cuts answers here too
 
+type Props = {
+  onAnswer: (text: string) => void;
+  busy: boolean;
+  onSpeak?: () => void;
+  /** The browser is asking about the microphone. The player may ignore it, so they can still type. */
+  asking?: boolean;
+};
+
 /** For typing an answer. It's sent with the button or the Enter key. */
-export function AnswerBox({ onAnswer, busy, onSpeak }: { onAnswer: (text: string) => void; busy: boolean; onSpeak?: () => void }) {
+export function AnswerBox({ onAnswer, busy, onSpeak, asking = false }: Props) {
   const [text, setText] = useState("");
   const ready = text.trim() !== "" && !busy;
   const send = () => { if (ready) onAnswer(text.trim()); };
@@ -20,7 +28,7 @@ export function AnswerBox({ onAnswer, busy, onSpeak }: { onAnswer: (text: string
         }}
       />
       <button type="submit" className="done" disabled={!ready}>Answer</button>
-      {onSpeak && <button type="button" className="again" onClick={onSpeak} disabled={busy}>Speak instead</button>}
+      {onSpeak && <button type="button" className="again" onClick={onSpeak} disabled={busy || asking}>{asking ? "Allow the microphone, or type" : "Speak instead"}</button>}
     </form>
   );
 }

@@ -1,3 +1,5 @@
+import { ember } from "../lib/ember";
+import { afterPause } from "../lib/laugh";
 import { music, MUSIC_RATE } from "../lib/music";
 import { place } from "../lib/place";
 import { CLOSED, isTestClip, lips, type Mouth } from "../lib/lips";
@@ -9,6 +11,10 @@ import { walkSound } from "../lib/walkSound";
 
 /** How loud the echo is beside his voice. */
 const ECHO = 0.16;
+
+/** The music takes a moment to make, so the home screen and every tale share it. */
+let made: ReturnType<typeof music> | null = null;
+const theMusic = () => (made ??= music(() => new Promise(r => setTimeout(r))));
 
 /** Plays Betaal's voice around the player's head. Create it inside a tap, because phones require one. */
 export class Voice implements Player {
@@ -27,6 +33,8 @@ export class Voice implements Player {
   private spoken: { text: string; ended: number }[] = []; // ended is Infinity while it plays
   private end = () => {};
   private steps: GainNode | null = null; // wind and footsteps, always running but usually silent
+  private wind: GainNode | null = null; // wind alone, for the home screen
+  private snap: AudioBuffer | null = null;
 
   constructor(private language: Language = "hi") {
     this.voices.connect(this.context.destination);
@@ -39,17 +47,31 @@ export class Voice implements Player {
     void this.context.resume();
   }
 
+  /** The player chose another language on the home screen. */
+  speakIn(language: Language) {
+    if (language === this.language) return;
+    this.language = language;
+    this.clips.clear();
+  }
+
   prepare(lineId: string) {
     if (this.clips.has(lineId)) return;
     const clip = this.load(clipFor(lineId, this.language));
     this.clips.set(lineId, clip);
-    void clip.then(sound => sound || this.clips.delete(lineId)); // so it can be tried again
+    void clip.then(sound => sound || this.clips.get(lineId) !== clip || this.clips.delete(lineId)); // so it can be tried again
   }
 
-  async play(lineId: string, pos?: string): Promise<void> {
+  async play(lineId: string, pos?: string): Promise<boolean> {
     const line = lineById(lineId);
     this.prepare(lineId);
     await this.start(this.clips.get(lineId)!, pos ?? line.pos, saidIn(lineId, this.language), { test: isTestClip(lineId) });
+    return (await Promise.race([this.clips.get(lineId), null])) instanceof AudioBuffer; // a clip still on its way was never heard
+  }
+
+  /** The laugh at the end of a line, without the words before it. */
+  async laugh(lineId: string): Promise<void> {
+    this.prepare(lineId);
+    await this.start(this.clips.get(lineId)!, lineById(lineId).pos, "", { laugh: true });
   }
 
   async playData(base64Mp3: string, pos: string, text = ""): Promise<void> {
@@ -69,7 +91,7 @@ export class Voice implements Player {
   playMusic(on: boolean) {
     if (!on && !this.tune) return;
     this.tuneOn = on;
-    this.tune ??= music(() => new Promise(r => setTimeout(r))).then(sides => this.loop(sides, MUSIC_RATE, this.band));
+    this.tune ??= theMusic().then(sides => this.loop(sides, MUSIC_RATE, this.band));
     void this.tune.then(({ gain }) => {
       if (this.context.state === "closed") return;
       gain.cancelScheduledValues(this.context.currentTime);
@@ -88,6 +110,26 @@ export class Voice implements Player {
     if (!on && !this.steps) return;
     this.steps ??= this.walking();
     this.steps.gain.setTargetAtTime(on ? 1 : 0, this.context.currentTime, 0.4);
+  }
+
+  /** Wind with no footsteps, for the home screen. */
+  breeze(on: boolean) {
+    if (!on && !this.wind) return;
+    this.wind ??= this.loop([walkSound(this.context.sampleRate, Math.random, false)], this.context.sampleRate, this.forest);
+    this.wind.gain.setTargetAtTime(on ? 1 : 0, this.context.currentTime, on ? 1.2 : 0.4);
+  }
+
+  /** A soft snap as the flame moves to another choice. */
+  tick() {
+    const { sampleRate } = this.context;
+    if (!this.snap) {
+      const sound = ember(sampleRate);
+      this.snap = this.context.createBuffer(1, sound.length, sampleRate);
+      this.snap.copyToChannel(sound, 0);
+    }
+    const source = new AudioBufferSourceNode(this.context, { buffer: this.snap, playbackRate: 0.9 + Math.random() * 0.25 });
+    source.connect(this.forest);
+    source.start();
   }
 
   stop() {
@@ -131,7 +173,7 @@ export class Voice implements Player {
 
   private async load(url: string): Promise<AudioBuffer | null> {
     try {
-      const reply = await fetch(url);
+      const reply = await fetch(url, { signal: AbortSignal.timeout(15_000) }); // after that he goes on without it
       return reply.ok ? await this.context.decodeAudioData(await reply.arrayBuffer()) : null;
     } catch {
       if (navigator.onLine) return null;
@@ -140,17 +182,15 @@ export class Voice implements Player {
     }
   }
 
-  private start(clip: Promise<AudioBuffer | null>, pos: string, text: string, { level = false, test = false } = {}): Promise<void> {
+  private start(clip: Promise<AudioBuffer | null>, pos: string, text: string, { level = false, test = false, laugh = false } = {}): Promise<void> {
     this.stop();
     return new Promise(resolve => {
       const entry = { text, ended: Infinity };
       let source: AudioBufferSourceNode | undefined;
-      let timer: ReturnType<typeof setTimeout> | undefined;
       let over = false;
       const end = (this.end = () => {
         if (over) return;
         over = true;
-        clearTimeout(timer);
         source?.stop();
         this.moving = false;
         entry.ended = performance.now();
@@ -161,10 +201,17 @@ export class Voice implements Player {
         if (over) return;
         if (!buffer) {
           // A missing clip must never stop the story, so leave the words up long enough to read.
-          timer = setTimeout(end, 1500 + text.length * 60);
+          // Silence plays instead of a timer running, so this waits too when the player pauses him.
+          const { sampleRate } = this.context;
+          source = new AudioBufferSourceNode(this.context, {
+            buffer: new AudioBuffer({ length: Math.ceil((1.5 + text.length * 0.06) * sampleRate), sampleRate }),
+          });
+          source.connect(this.voices);
+          source.onended = end;
+          source.start();
           return;
         }
-        this.spoken = [...this.spoken.slice(-9), entry];
+        if (text) this.spoken = [...this.spoken.slice(-9), entry];
         const [x, y, z] = place(pos);
         const panner = new PannerNode(this.context, { panningModel: "HRTF", positionX: x, positionY: y, positionZ: z });
         source = new AudioBufferSourceNode(this.context, { buffer });
@@ -183,7 +230,7 @@ export class Voice implements Player {
           this.moving = true;
         }
         source.onended = end;
-        source.start();
+        source.start(0, laugh ? afterPause(samples, buffer.sampleRate) : 0);
       });
     });
   }

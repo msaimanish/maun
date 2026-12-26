@@ -9,17 +9,23 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Mouth } from "../../lib/lips";
-import { cueOf, isReaction, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
-import { BetaalDoll, HOLD } from "./betaal";
+import { cueOf, HOME, isReaction, leadAt, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
+import type { HomeView } from "../../lib/home";
+import { middle, sharper } from "../../lib/speed";
+import { BetaalDoll, HOLD, type Acting } from "./betaal";
 import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
 import { Embers, Flames } from "./fire";
+import { carry, FALLS, RISES, tumble, type Flight } from "./flight";
 import { BRANCH, forest, sky, type Forest } from "./forest";
 import { Lens } from "./lens";
+import { drift, Pull, Spring } from "./motion";
 import { mugguTexture, softTexture } from "./paint";
 import type { People } from "./people";
 import { PROPS, pyre, type Thing } from "./props";
 import { limb, points } from "./shape";
 import { bake, fabric, type Surfaces } from "./surfaces";
+import { blinkAt, FOV, glanceAt, Home, WORD_Z } from "./home";
+import { HomeSet } from "./homeSet";
 
 export type Moment = {
   line: string | null;
@@ -30,6 +36,8 @@ export type Moment = {
   speaking: boolean;
   /** In the grief scene: the man who is speaking, or the one being pointed at. */
   lit: number | null;
+  /** What the home screen is showing, or nothing during a tale. */
+  home?: HomeView | null;
 };
 export type Picture = { graphics: "auto" | "best" | "fast"; brightness: number; calm: boolean };
 type Options = {
@@ -38,6 +46,8 @@ type Options = {
   /** The shape of Betaal's mouth right now, read from the sound. */
   mouth(): Mouth;
   onMen(places: number[]): void;
+  /** How many of the people are made, from 0 to 1. Called until they all are. */
+  onPeople(share: number): void;
 };
 
 const SUITORS: Name[] = ["suitor1", "suitor2", "suitor3"];
@@ -54,10 +64,14 @@ const MOON: Record<Place, [number, number, number]> = { tree: [-0.045, 0.045, -1
 /** How wide the moon is, as the cosine of half its angle. It is huge behind his tree. */
 const RIM: Record<Place, number> = { tree: 0.984, path: 0.996, clearing: 0.996 };
 const FIRES: [x: number, z: number][] = [[-11, -14], [10.5, -16], [21, -11], [31, -13], [47, -12], [-6, 21]];
-const LAMPS = 18, FOV = 32, rad = MathUtils.degToRad;
-const NIGHT = new Color("#0a1c24"), MORNING = new Color("#c9764a");
+const LAMPS = 18, rad = MathUtils.degToRad;
+/** On the home screen the torches stand clear of the word. */
+const HOME_TORCHES: [x: number, z: number][] = [[TREE[0] + 3, -0.1], [TREE[0] + 3.7, -1.9], [TREE[0] - 3.4, -1.6]];
+const HOME_MOON = new Vector3(0.34, 0.23, -1).normalize(), HOME_RIM = 0.991;
+const STALE = 5; // after this long without moving, the pointer is forgotten
+const NIGHT = new Color("#0a1c24"), ICE = new Color("#6aa9e6"), MORNING = new Color("#c9764a");
 
-type Travelling = { from: Vector3; turn: Quaternion; progress: number; key: string };
+type Travelling = Flight & { spot: HeadSpot | undefined; lands: boolean };
 
 /** The whole 3D scene. It is told which line is being spoken, and works out the rest from the staging. */
 export class World {
@@ -88,6 +102,10 @@ export class World {
   private mist: Sprite[] = [];
 
   private moment: Moment = { line: null, torches: 3, stirred: false, speaking: false, lit: null };
+  private home = new Home();
+  private homeSet: HomeSet;
+  private atHome = false;
+  private held = 0; // for this long the screen stays black, waiting for the tale's first line
   private interrupted: string | null = null;
   private lineBegan = 0;
   private walked = 0;
@@ -103,8 +121,7 @@ export class World {
   private time = 0;
   private last = 0;
   private frame = 0;
-  private slow = 0;
-  private counted = 0;
+  private frames: number[] = []; // how long the last few took, in milliseconds
   private ratio = 1;
   private picture: Picture;
   private size = new Vector2(1, 1);
@@ -182,6 +199,9 @@ export class World {
     this.muggu.position.y = 0.022;
     this.muggu.renderOrder = 1;
     this.scene.add(this.muggu);
+    this.homeSet = new HomeSet(this.surfaces, this.muggu);
+    this.homeSet.root.visible = false;
+    this.scene.add(this.homeSet.root);
     const clay = lacquer("#9a4a22"), dish = new SphereGeometry(0.1, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.55, 1);
     for (let i = 0; i < LAMPS; i++) {
       const [x, z] = this.lamp(i);
@@ -212,6 +232,8 @@ export class World {
     this.scene.add(halo);
 
     window.addEventListener("pointermove", this.follow);
+    window.addEventListener("pointerdown", this.hurry);
+    window.addEventListener("keydown", this.hurry);
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
     this.adjust(options.picture);
@@ -224,9 +246,10 @@ export class World {
     this.ratio = Math.min(devicePixelRatio, fast ? 1 : graphics === "best" ? 2 : touch ? 1.25 : 1.5);
     this.lens.enabled = this.bloom.enabled = !fast;
     this.key.castShadow = !fast;
+    this.homeSet.thin(fast);
     this.forest.thin(fast || (graphics === "auto" && touch));
     this.grade.uniforms.brightness.value = picture.brightness;
-    this.slow = this.counted = 0;
+    this.frames = [];
     this.resize();
   }
 
@@ -241,6 +264,9 @@ export class World {
   dispose() {
     cancelAnimationFrame(this.frame);
     window.removeEventListener("pointermove", this.follow);
+    window.removeEventListener("pointerdown", this.hurry);
+    window.removeEventListener("keydown", this.hurry);
+    this.homeSet.dispose();
     this.watcher.disconnect();
     this.scene.traverse(o => {
       if (!(o instanceof Mesh)) return;
@@ -270,9 +296,13 @@ export class World {
   }
 
   private pointer = new Vector2();
+  private pointed = -99; // when the pointer last moved
   private follow = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") this.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    if (e.pointerType !== "mouse") return;
+    this.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    this.pointed = this.time;
   };
+  private hurry = () => this.home.skip();
 
   private lamp(i: number): [x: number, z: number] {
     const a = ((i + 0.5) / LAMPS) * Math.PI * 2;
@@ -320,15 +350,14 @@ export class World {
 
   /** If the screen isn't smooth, draw fewer pixels. If that isn't enough, drop the camera effects and then the glow. */
   private watchSpeed(ms: number) {
-    if (ms > 250 || this.picture.graphics === "best") return; // the tab was in the background, or they asked for the best
-    this.slow += ms;
-    if (++this.counted < 70) return;
-    const average = this.slow / this.counted;
-    this.slow = this.counted = 0;
-    if (average < 20 || this.time < 4) return;
-    const verySlow = average > 27, least = verySlow ? 0.8 : 1;
+    if (ms > 250 || this.picture.graphics === "best" || this.dolls.size < EVERYONE.length) return; // in the background, asked for the best, or still loading
+    if (this.frames.push(ms) < 45) return;
+    const typical = middle(this.frames);
+    this.frames = [];
+    if (typical < 20) return;
+    const verySlow = typical > 27, least = verySlow ? 0.8 : 1;
     if (this.ratio > least) {
-      this.ratio = Math.max(least, this.ratio * 0.8);
+      this.ratio = sharper(this.ratio, typical, least);
       this.resize();
     } else if (verySlow) {
       if (this.lens.enabled) this.lens.enabled = false;
@@ -338,15 +367,25 @@ export class World {
 
   private step(dt: number) {
     this.time += dt;
-    const { time, moment } = this, scene = tableauAt(moment.line, time - this.lineBegan, this.interrupted);
-    const cut = scene.place !== this.place;
-    if (cut) this.fade = this.place ? 1 : this.fade;
+    const { time, moment } = this, home = moment.home ?? null, scene = home ? HOME : tableauAt(moment.line, time - this.lineBegan, this.interrupted);
+    const cut = scene.place !== this.place || Boolean(home) !== this.atHome;
+    if (cut) {
+      this.fade = this.place ? 1 : this.fade;
+      this.held = this.atHome && !home ? 1.5 : 0;
+      this.atHome = Boolean(home);
+      this.homeSet.root.visible = this.atHome;
+    }
     this.place = scene.place;
-    this.fade = damp(this.fade, 0, cut ? 0 : 2.6, dt);
+    this.held = moment.line ? 0 : this.held - dt;
+    this.fade = damp(this.fade, 0, cut || this.held > 0 ? 0 : 2.6, dt);
+    if (home) this.goHome(home, dt, cut);
 
     // One doll is made each frame until everybody is ready, so nothing stutters later.
     const missing = EVERYONE.find(name => !this.dolls.has(name));
-    if (missing) this.doll(missing);
+    if (missing) {
+      this.doll(missing);
+      this.options.onPeople(this.dolls.size / EVERYONE.length);
+    }
 
     this.cast(scene, dt, cut);
     this.moveBetaal(scene, dt, cut);
@@ -356,23 +395,50 @@ export class World {
     this.film(scene.shot, dt, cut);
   }
 
+  /** The home screen has its own choreography, in home.ts. Here it only meets the scene. */
+  private goHome(view: HomeView, dt: number, cut: boolean) {
+    const { home, time, size, pointer } = this, aspect = size.x / size.y, { calm } = this.picture, fresh = this.pointed > -99;
+    const seen = { view, aspect, calm, pointer: fresh ? ([pointer.x, pointer.y] as [number, number]) : null };
+    if (cut) home.enter(view, seen);
+    home.step(dt, seen);
+    this.homeSet.fit(aspect);
+    this.homeSet.update(dt, time, home.mood, home.lightning, home.bat);
+    this.fade = home.black;
+  }
+
   private cast(scene: Tableau, dt: number, cut: boolean) {
-    const grieving = cueOf(this.moment.line ?? "") === "grief";
+    const { line, speaking } = this.moment, grieving = cueOf(line ?? "") === "grief", lead = speaking ? leadAt(line, this.time - this.lineBegan) : null;
+    const heard = lead && scene.cast[lead] ? this.dolls.get(lead)?.head.position : null;
     for (const [name, doll] of this.dolls) {
       const spot = scene.cast[name], was = doll.target.here;
       if (spot) {
         const walks = Boolean(spot.walks);
-        if (walks) this.walked = cut ? 0 : (this.walked + dt * 0.95) % 22;
+        if (walks) this.walked = cut ? 0 : this.walked + dt * 0.95;
+        if (this.walked >= 22) {
+          // The path starts again. He takes his rider along, and the dark hides the join.
+          this.walked -= 22;
+          this.betaal.root.position.x += 22;
+          this.fade = Math.max(this.fade, 0.75);
+        }
         const x = spot.at[0] - (walks ? this.walked : 0);
-        if (!was) doll.root.position.set(x, doll.root.position.y, spot.at[1]);
-        doll.target = { x, z: spot.at[1], face: rad(spot.face ?? 0), pose: spot.pose ?? "stand", here: true, holds: spot.holds };
+        const { target } = doll;
+        target.x = x;
+        target.z = spot.at[1];
+        target.face = rad(spot.face ?? 0);
+        target.pose = spot.pose ?? "stand";
+        target.here = true;
+        target.holds = spot.holds;
+        if (!was && !cut) doll.enter();
         if (walks) doll.root.position.x = x;
       } else {
-        doll.target = { ...doll.target, here: false };
+        doll.target.here = false;
       }
+      if (name === "king") doll.carries = scene.betaal.mode === "ride";
       if (cut) doll.place();
       else if (was !== doll.target.here) this.puff(doll.root.position.x, doll.root.position.z, doll.size);
-      if (name === "king") doll.carries = scene.betaal.mode === "ride";
+      doll.watch = name === lead ? null : heard ?? null;
+      doll.tells = name === lead;
+      doll.calm = this.picture.calm;
       doll.update(dt, this.time, Boolean(spot?.walks));
       const man = SUITORS.indexOf(name);
       if (man >= 0) {
@@ -386,7 +452,43 @@ export class World {
   private anchor = new Vector3();
   private facing = new Quaternion();
 
+  private target = new Vector3();
+  private acting: Acting = { fold: 0, reach: 0, tilt: 0, smile: 0, eyes: 1, gape: 0, wind: 1, blink: 0, target: this.target };
+  private wanders = new Vector2();
+
+  /** He hangs by his feet and swings from the ankles, always turned towards the player. */
+  private hangAtHome(dt: number, cut: boolean) {
+    const { betaal, home, time, camera, pointer, target, acting } = this, { root } = betaal, { mood } = home, { calm } = this.picture;
+    const eye = this.anchor.set(home.eye[0].at, home.eye[1].at, home.eye[2].at), sway = calm ? 0.25 : 1, drop = Math.max(0, mood.drop.at);
+    root.position.copy(BRANCH).lerp(this.to.copy(eye).add(this.lunge), drop);
+    root.scale.setScalar(1.26);
+    root.rotation.set(
+      Math.PI + mood.swing.at + Math.sin(time * 1.13) * 0.022 * sway + (mood.wind.at - 1) * 0.01 * Math.sin(time * 2.7),
+      Math.PI + Math.atan2(eye.x - BRANCH.x, eye.z - BRANCH.z) * 0.85 + Math.sin(time * 0.37) * 0.09 * sway,
+      Math.sin(time * 1.1) * 0.05 * sway + (mood.wind.at - 1) * 0.02 * Math.sin(time * 1.9), "YXZ");
+
+    // Where the player points, or a glance of his own.
+    const idle = time - this.pointed, glance = glanceAt(time), busy = idle < STALE;
+    this.wanders.set(busy ? pointer.x : glance[0], busy ? pointer.y : glance[1]);
+    const near = this.gazeAt.set(this.wanders.x, -this.wanders.y, 0.5).unproject(camera).sub(camera.position).normalize();
+    near.multiplyScalar(eye.distanceTo(BRANCH) * 0.45).add(camera.position);
+    if (home.stares || (!busy && Math.abs(glance[0]) < 0.06)) near.copy(camera.position);
+    target.lerp(near, cut ? 1 : 1 - Math.exp(-16 * dt));
+
+    for (const key of ["fold", "reach", "tilt", "smile", "eyes", "gape", "wind"] as const) acting[key] = mood[key].at;
+    acting.blink = home.arrives ? 0 : blinkAt(time);
+    betaal.acting = acting;
+    Object.assign(betaal.speech, this.options.mouth());
+    betaal.gaze.set(0, 0);
+    betaal.update(dt, time, "hang");
+    betaal.eyes.color.setRGB(3.4, 1.6 - mood.cold.at * 1.1, 0.3 - mood.cold.at * 0.2).multiplyScalar(Math.max(0, mood.eyes.at) * (0.9 + 0.1 * Math.sin(time * 3)));
+  }
+  private lunge = new Vector3(0, 2.08, -0.72);
+  private gazeAt = new Vector3();
+
   private moveBetaal(scene: Tableau, dt: number, cut: boolean) {
+    if (this.atHome) return this.hangAtHome(dt, cut);
+    this.betaal.acting = null;
     const { betaal, anchor, facing } = this, { root } = betaal, how = scene.betaal, king = this.doll("king");
     let size = 0.9;
     if (how.mode === "ride") {
@@ -415,44 +517,68 @@ export class World {
     betaal.gaze.set(damp(betaal.gaze.x, watching ? this.pointer.x : 0, 3, dt), damp(betaal.gaze.y, watching ? this.pointer.y : 0, 3, dt));
     Object.assign(betaal.speech, this.options.mouth());
     betaal.update(dt, this.time, how.mode);
+    this.whisper(dt, how.mode === "ride");
     betaal.eyes.color.setRGB(3.4, 1.6, 0.3).multiplyScalar(0.85 + 0.15 * Math.sin(this.time * 3) + (this.moment.stirred ? 1 : 0));
   }
+
+  private closer = new Spring();
+  private cocked = new Spring();
+  /** On the King's back he leans in to speak, draws back to listen, and starts when somebody makes a sound. */
+  private whisper(dt: number, riding: boolean) {
+    const { betaal, closer, cocked, time, picture, moment: { stirred } } = this, { open, round, wide } = betaal.speech, talks = Math.min(1, (open + round + wide) * 3);
+    this.talked = damp(this.talked, talks, talks > this.talked ? 6 : 1.2, dt);
+    const much = riding && !picture.calm ? 1 : 0;
+    this.pull.set(5, 0.75, dt);
+    this.pull.move(closer, much * (stirred ? -0.13 : this.talked * 0.12 - 0.03));
+    this.pull.move(cocked, much * (stirred ? 0.12 : this.talked * drift(time * 0.9, 5) * 0.09));
+    betaal.head.rotation.set(closer.at, cocked.at * 0.6, cocked.at);
+  }
+  private talked = 0;
 
   private to = new Vector3();
   private toTurn = new Quaternion();
 
+  private seated = new Set<Name>();
+  private lying = new Euler();
+
   /** Heads are separate from bodies, because in this story they come off. */
   private moveHeads(scene: Tableau, dt: number, cut: boolean) {
-    const seated = new Set<Name>();
+    const { to, toTurn, seated } = this;
+    seated.clear();
     for (const [name, doll] of this.dolls) {
-      const spot: HeadSpot = scene.heads[name] ?? { on: name };
-      const holder = "on" in spot ? this.dolls.get(spot.on) : undefined;
-      const { to, toTurn } = this;
+      const spot = scene.heads[name], onto = !spot ? name : "on" in spot ? spot.on : null, holder = onto && this.dolls.get(onto), way = name === "suraj" ? 1 : -1;
       if (holder) {
         holder.neck.updateWorldMatrix(true, false);
         holder.neck.getWorldPosition(to);
         holder.neck.getWorldQuaternion(toTurn);
-      } else if ("ground" in spot) {
+      } else if (spot && "ground" in spot) {
         to.set(spot.ground[0], 0.05 * doll.size, spot.ground[1]);
-        toTurn.setFromEuler(new Euler(0.1, name === "suraj" ? 0.5 : -0.5, name === "suraj" ? 0.35 : -0.3));
+        toTurn.setFromEuler(this.lying.set(0.1, way * 0.5, way * 0.33));
       }
-      const key = JSON.stringify(spot);
       let trip = this.heads.get(name);
-      if (!trip || cut || !doll.root.visible) this.heads.set(name, (trip = { from: to.clone(), turn: toTurn.clone(), progress: 1, key }));
-      else if (trip.key !== key) this.heads.set(name, (trip = { from: doll.head.position.clone(), turn: doll.head.quaternion.clone(), progress: 0, key }));
-      trip.progress = Math.min(1, trip.progress + dt / ("on" in spot ? 1.5 : 0.75));
-      const p = trip.progress, ease = p * p * (3 - 2 * p), high = "on" in spot ? 1.15 : 0.5;
-      doll.head.position.lerpVectors(trip.from, to, ease);
-      doll.head.position.y += Math.sin(p * Math.PI) * high;
-      if (p < 1 && "on" in spot) doll.head.position.z += Math.sin(p * Math.PI) * (name === "suraj" ? 0.7 : -0.5);
-      doll.head.quaternion.slerpQuaternions(trip.turn, toTurn, ease);
-      if (p < 1) doll.head.rotateY(Math.sin(p * Math.PI) * 1.5);
+      if (!trip) this.heads.set(name, (trip = { from: new Vector3(), turn: new Quaternion(), gone: 99, spot, lands: false }));
+      if (cut || !doll.root.visible) trip.gone = 99;
+      else if (trip.spot !== spot) {
+        trip.from.copy(doll.head.position);
+        trip.turn.copy(doll.head.quaternion);
+        // One head goes first, so they don't move like a pair of puppets.
+        trip.gone = holder && name === "chandan" ? -0.2 : 0;
+        trip.lands = true;
+      }
+      trip.spot = spot;
+      trip.gone += dt;
+      const { position, quaternion } = doll.head, flying = trip.gone < (holder ? RISES : FALLS);
+      if (!flying) {
+        position.copy(to);
+        quaternion.copy(toTurn);
+        if (trip.lands && holder) holder.bump();
+        trip.lands = false;
+      } else if (holder) carry(trip, to, toTurn, way > 0 ? 3 : 2.2, position, quaternion);
+      else tumble(trip, to, toTurn, position, quaternion);
       doll.head.visible = doll.root.visible;
-      if (p === 1 && "on" in spot) seated.add(spot.on);
+      if (!flying && onto) seated.add(onto);
     }
-    for (const [name, doll] of this.dolls) {
-      doll.open(this.heads.get(name)!.progress < 1 || "ground" in (scene.heads[name] ?? {}), !seated.has(name));
-    }
+    for (const [name, doll] of this.dolls) doll.open(this.heads.get(name)!.gone < RISES || Boolean(scene.heads[name] && "ground" in scene.heads[name]), !seated.has(name));
   }
 
   private dress(scene: Tableau, dt: number, cut: boolean) {
@@ -493,7 +619,7 @@ export class World {
     this.dawn = damp(this.dawn, scene.dawn, 0.7, dt);
     let burning = 0;
     this.torches.forEach((torch, i) => {
-      const [x, z] = TORCHES[scene.place][i], walks = scene.place === "path";
+      const [x, z] = (this.atHome ? HOME_TORCHES : TORCHES[scene.place])[i], walks = scene.place === "path";
       torch.root.position.set(x + (walks ? king.x : 0), walks ? 0.25 + Math.sin(time * 1.3 + i * 2) * 0.08 : 0, z + (walks ? king.z : 0));
       const wanted = i < moment.torches ? (moment.stirred ? 0.45 + Math.sin(time * 34 + i) * 0.16 : 1) : 0;
       torch.power = damp(torch.power, wanted, cut ? 999 : wanted ? 9 : 5, dt);
@@ -530,6 +656,9 @@ export class World {
     const front = this.to.copy(this.eye).sub(this.look).setY(0).normalize();
     this.key.position.set(this.look.x + front.x * 6 + front.z * 3.4, 5.4, this.look.z + front.z * 6 - front.x * 3.4);
     this.key.target.position.copy(this.look);
+    this.key.color.set("#ffc182");
+    this.key.angle = 0.62;
+    this.key.decay = 1.4;
     this.key.intensity = (26 + 96 * burning) * this.light * (0.95 + Math.sin(time * 9) * 0.035) * (moment.stirred ? 0.62 : 1);
     this.moon.position.set(this.look.x + 5, 9.5, this.look.z - 9);
     this.moon.target.position.set(this.look.x, 0.6, this.look.z);
@@ -542,7 +671,9 @@ export class World {
     if (cut) {
       this.sky.material.uniforms.moon.value.set(...MOON[scene.place]).normalize();
       this.sky.material.uniforms.rim.value = RIM[scene.place];
+      this.sky.material.uniforms.flash.value = 0;
     }
+    if (this.atHome) this.lightHome();
     this.sky.material.uniforms.dawn.value = this.dawn;
     this.sky.material.uniforms.time.value = time;
     const fog = this.scene.fog as FogExp2;
@@ -556,9 +687,58 @@ export class World {
     this.grade.uniforms.dawn.value = this.dawn;
   }
 
+  /** Low fire from one side, a hard cold moon from behind, and the rest left dark. */
+  private lightHome() {
+    const { mood, lightning } = this.home, cold = mood.cold.at, fire = mood.fire.at, eyes = Math.min(1, Math.max(0, mood.eyes.at));
+    this.key.position.set(BRANCH.x + 1.9, 1.35, 0.55);
+    this.key.target.position.set(BRANCH.x, 2.1, -0.4);
+    this.key.color.set("#ffb47c").lerp(ICE, cold);
+    this.key.decay = 2;
+    this.key.angle = 0.75;
+    this.key.intensity = 26 * fire * (0.12 + 0.88 * eyes) * (0.95 + Math.sin(this.time * 9) * 0.05);
+    this.moon.position.set(BRANCH.x - 3.2, 5, -5.5);
+    this.moon.target.position.set(BRANCH.x, 1.6, -0.4);
+    this.moon.color.lerp(ICE, cold);
+    this.moon.intensity = 7 + lightning * 16;
+    this.hemi.intensity = 0.26 + cold * 0.15 + lightning * 3;
+    this.torches.forEach(({ light }) => { light.intensity *= 0.4 * mood.torches.at; });
+    this.flash.position.set(BRANCH.x + 0.1, 0.55, 0.7); // the rangoli lights him from below
+    this.flash.intensity = Math.max(0, mood.rangoli.at) * 2.2;
+    this.sky.material.uniforms.moon.value.copy(HOME_MOON);
+    this.sky.material.uniforms.rim.value = HOME_RIM;
+    this.sky.material.uniforms.flash.value = lightning;
+  }
+
+  /** On the home screen the camera is already on its springs, so it only has to be put there. */
+  private filmHome() {
+    const { camera, size, home } = this;
+    this.eye.set(home.eye[0].at, Math.max(0.22, home.eye[1].at), home.eye[2].at);
+    this.look.set(home.look[0].at, home.look[1].at, home.look[2].at);
+    camera.position.copy(this.eye);
+    // The tale's camera sets off from here.
+    for (let i = 0; i < 3; i++) {
+      this.lookSprings[i].set(this.look.getComponent(i));
+      this.eyeSprings[i].set(this.eye.getComponent(i));
+    }
+    this.kingWas.copy(this.doll("king").root.position);
+    camera.lookAt(this.look);
+    camera.rotateZ(home.roll.at);
+    this.lens.focus = Math.max(this.eye.distanceTo(this.look), (this.eye.z - WORD_Z) / 1.35);
+    this.shift.set(0.5 - home.at[0].at, 0.5 - home.at[1].at);
+    camera.setViewOffset(size.x, size.y, this.shift.x * size.x, this.shift.y * size.y, size.x, size.y);
+    camera.updateMatrixWorld();
+  }
+
+  /** The camera has weight, so it starts and stops gently. */
+  private lookSprings = [new Spring(), new Spring(), new Spring()];
+  private eyeSprings = [new Spring(), new Spring(), new Spring()];
+  private pull = new Pull();
+  private kingWas = new Vector3();
+
   private film(shot: Shot, dt: number, cut: boolean) {
+    if (this.atHome) return this.filmHome();
     const { camera, size } = this, king = this.doll("king");
-    const look = this.to.set(...shot.look);
+    const look = this.to.set(shot.look[0], shot.look[1], shot.look[2]);
     if (shot.follow === "king") look.add(this.anchor.set(king.root.position.x, 0, king.root.position.z));
     if (shot.follow === "face") look.add(this.betaal.head.getWorldPosition(this.anchor));
     // In the clearing, his face is seen from the side away from the dolls, so none of them block it.
@@ -575,10 +755,26 @@ export class World {
 
     // A big change of direction is a cut. Anything smaller is one smooth move.
     const swing = cut || this.picture.calm ? 9 : this.facingWas.copy(this.eye).sub(this.look).setY(0).angleTo(this.turnTo.copy(eye).sub(look).setY(0));
-    const jump = swing > 0.95, part = jump ? 1 : 1 - Math.exp(-(shot.follow ? 4.5 : 2.4) * dt);
-    this.look.lerp(look, part);
-    this.eye.lerp(eye, part);
+    const jump = swing > 0.95, part = jump ? 1 : 1 - Math.exp(-(shot.follow ? 4.5 : 2.4) * dt), pull = this.pull.set(shot.follow ? 4.4 : 3.3, 1, dt);
+    // It keeps up with the King as if it walked beside him, even when the path starts again.
+    const along = this.kingWas.subVectors(king.root.position, this.kingWas);
+    for (let i = 0; i < 6; i++) {
+      const axis = i % 3, looks = i < 3, spring = (looks ? this.lookSprings : this.eyeSprings)[axis], goal = (looks ? look : eye).getComponent(axis);
+      if (jump) spring.set(goal);
+      else {
+        if (shot.follow) spring.at += along.getComponent(axis);
+        pull.move(spring, goal);
+      }
+      (looks ? this.look : this.eye).setComponent(axis, spring.at);
+    }
+    this.kingWas.copy(king.root.position);
     camera.position.copy(this.eye);
+    // As if somebody held it, breathing.
+    if (!this.picture.calm) {
+      const { time } = this, hand = far * 0.0035;
+      camera.position.x += drift(time * 0.8, 1) * hand;
+      camera.position.y += drift(time * 0.9, 2) * hand;
+    }
     this.lens.focus = this.eye.distanceTo(this.look);
     camera.lookAt(this.look);
     this.shift.lerp(this.offset.set(title ? -0.2 : 0, title ? 0 : tallTitle ? 0.27 : words && aspect < 1 ? 0.2 : 0.115), jump ? 1 : part);

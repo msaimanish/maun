@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Vector3, type Texture } from "three";
+import { Euler, Quaternion, Vector3, type Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { inside, sash, skirt } from "../components/world/cloth";
+import { inside, KNEEL, sash, skirt } from "../components/world/cloth";
 import { LOOKS } from "../components/world/looks";
 import { open, type Shape } from "../components/world/people";
 import { Person } from "../components/world/person";
@@ -49,6 +49,28 @@ describe("a body", () => {
       const way = side === "L" ? 1 : -1;
       expect(hand.distanceTo(new Vector3(to[0] * way, to[1], to[2]).multiplyScalar(long))).toBeLessThan(0.002);
     }
+  });
+
+  it("puts its foot where it is told, and turns it", () => {
+    const person = new Person(people, "strong"), turned = new Quaternion().setFromEuler(new Euler(0.4, 0.3, 0)), ankle = new Vector3(), way = new Quaternion();
+    for (const side of ["L", "R"] as const) for (const [x, y, z] of [[0.15, 0.17, 0.3], [0.2, 0.2, -0.3], [0.1, 0.35, 0]]) {
+      const to = new Vector3(side === "L" ? x : -x, y, z);
+      person.plant(side, to, turned, new Vector3(0, 0, 1));
+      person.body.updateMatrixWorld(true);
+      expect(ankle.setFromMatrixPosition(person.bones[`foot${side}`].matrixWorld).distanceTo(to)).toBeLessThan(0.002);
+      expect(person.bones[`foot${side}`].getWorldQuaternion(way).angleTo(turned)).toBeLessThan(0.01);
+      expect(person.bones[`shin${side}`].getWorldPosition(ankle).z).toBeGreaterThan(z / 2 - 0.02); // the knee bends forwards
+    }
+  });
+
+  it("kneels exactly where the folded skirt expects it", () => {
+    const person = new Person(people, "man"), { ankle, foot, knee } = person.legAt("L", KNEEL.thigh, KNEEL.shin, KNEEL.foot, KNEEL.out);
+    person.plant("L", ankle, foot, new Vector3(0, 0, 1));
+    const planted = ["thighL", "shinL", "footL"].map(name => person.bones[name].quaternion.clone());
+    person.leg("L", KNEEL.thigh, KNEEL.shin, KNEEL.foot, KNEEL.out);
+    ["thighL", "shinL", "footL"].forEach((name, i) => expect(person.bones[name].quaternion.angleTo(planted[i]), name).toBeLessThan(0.12));
+    person.body.updateMatrixWorld(true);
+    expect(person.bones.shinL.getWorldPosition(new Vector3()).distanceTo(knee)).toBeLessThan(0.001);
   });
 
   it("keeps its feet on the ground when the knees bend", () => {
