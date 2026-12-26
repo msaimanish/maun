@@ -476,7 +476,7 @@ export function Stage() {
   return (
     <main className="stage" data-torches={view.state.torches} data-flat={flat} data-large={large} data-words={shown}>
       {behind}
-      <div className="words">
+      <div className="words" data-long={(words?.said || words?.en || "").length > 100}>
         {view.over && (quick
           ? <QuickEnding words={words} own={view.attack !== null} language={language} keep={keep} onFull={() => goOn("full")} />
           : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} keep={keep} onHome={home} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}

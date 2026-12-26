@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { TREE } from "../../lib/staging";
 import { deadLeafTexture, leafTexture } from "./paint";
 import { dice, limb, taper, v } from "./shape";
+import { strips } from "./strips";
 import type { Surfaces } from "./surfaces";
 
 const UP = v(0, 1, 0);
@@ -100,16 +101,26 @@ export function forest(surfaces: Surfaces): Forest {
   const g = new Group(), roll = dice(11), time = { value: 0 };
   const bark = new MeshStandardMaterial({ map: surfaces.bark.map, normalMap: surfaces.bark.normalMap, normalScale: new Vector2(1.3, 1.3), roughness: 0.96 });
   const leafy = windy(new MeshStandardMaterial({ map: leafTexture(), color: "#b9beb4", alphaTest: 0.4, roughness: 0.75, side: DoubleSide }), time, "transformed += vec3(gust*.05, gust*.03, gust*.04);");
-  const scatter = (geometry: BufferGeometry, material: Material, count: number, place: (i: number) => { at: Vector3; turn: Quaternion; size: Vector3 }) => {
-    const many = new InstancedMesh(geometry, material, count);
-    for (let i = 0; i < count; i++) {
-      const { at, turn, size } = place(i);
-      many.setMatrixAt(i, new Matrix4().compose(at, turn, size));
-    }
-    many.frustumCulled = false;
-    g.add(many);
-    return many;
+  type Placed = { at: Vector3; turn: Quaternion; size: Vector3 };
+  /** Many copies of one thing, in strips along the path so that only those in view are drawn. */
+  const scatter = (geometry: BufferGeometry, material: Material, count: number, place: (i: number) => Placed, wide = 5, colour?: (i: number) => Color) => {
+    const items = Array.from({ length: count }, (_, i) => place(i)), colours = colour && items.map((_, i) => colour(i).clone());
+    return strips(items, wide).map(strip => {
+      const many = new InstancedMesh(geometry, material, strip.length);
+      strip.forEach((from, i) => {
+        const { at, turn, size } = items[from];
+        many.setMatrixAt(i, new Matrix4().compose(at, turn, size));
+        if (colours) many.setColorAt(i, colours[from]);
+      });
+      many.computeBoundingSphere();
+      many.boundingSphere!.radius += 0.3; // the wind moves them a little
+      g.add(many);
+      return many;
+    });
   };
+  const shade = (all: InstancedMesh[], casts: boolean) => all.forEach(m => { m.receiveShadow = true; m.castShadow = casts; });
+  /** Draws only a part of them. */
+  const some = (all: InstancedMesh[], part: number) => all.forEach(m => { m.count = Math.ceil(m.instanceMatrix.count * part); });
   const spin = (a: number) => new Quaternion().setFromAxisAngle(UP, a);
 
   // Trees stand behind the action, and in a far row behind the camera for the shots that look back.
@@ -130,7 +141,7 @@ export function forest(surfaces: Surfaces): Forest {
       scatter(geometry, material, mine.length, i => {
         const [x, z, s] = mine[i];
         return { at: v(x, 0, z), turn: spin((x * 7 + z * 3) % 6.28), size: v(s, s, s) };
-      });
+      }, 1);
     }
   });
 
@@ -139,8 +150,7 @@ export function forest(surfaces: Surfaces): Forest {
     v(-0.1, 2.6, 0), v(0.9, 3.5, 0.5), v(BRANCH.x - tx + 0.1, BRANCH.y + 0.03, BRANCH.z - tz), v(3.9, 4.3, 1.9),
   ]);
   for (const [geometry, material] of [[own.wood, bark], [own.leaf, leafy]] as const) {
-    const m = scatter(geometry, material, 1, () => ({ at: v(tx - 0.6, 0, tz), turn: spin(0), size: v(1, 1, 1) }));
-    m.castShadow = m.receiveShadow = true;
+    shade(scatter(geometry, material, 1, () => ({ at: v(tx - 0.6, 0, tz), turn: spin(0), size: v(1, 1, 1) })), true);
   }
 
   const land = new PlaneGeometry(130, 90, 200, 140).rotateX(-Math.PI / 2), at = land.attributes.position, uv = land.attributes.uv;
@@ -202,7 +212,7 @@ export function forest(surfaces: Surfaces): Forest {
     const s = 0.6 + roll() * 0.95;
     return { at: v(x, height(x, z).y - 0.01, z), turn: spin(roll() * 6.28), size: v(s, s * (0.75 + roll() * 0.5), s) };
   });
-  grass.receiveShadow = true;
+  shade(grass, false);
 
   const curled = new PlaneGeometry(0.1, 0.15, 2, 2).rotateX(-Math.PI / 2), curl = curled.attributes.position;
   for (let i = 0; i < curl.count; i++) curl.setY(i, Math.abs(curl.getX(i)) * 0.45 + curl.getZ(i) ** 2 * 1.6);
@@ -210,9 +220,8 @@ export function forest(surfaces: Surfaces): Forest {
   const litter = scatter(curled, new MeshStandardMaterial({ map: deadLeafTexture(), alphaTest: 0.4, roughness: 0.8, side: DoubleSide }), LITTER, () => {
     const [x, z] = wild(4.9), s = 0.6 + roll() * 0.8;
     return { at: v(x, height(x, z).y + 0.012, z), turn: spin(roll() * 6.28).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), roll() * 0.7 - 0.35)), size: v(s, s, s) };
-  });
-  litter.receiveShadow = true;
-  for (let i = 0; i < LITTER; i++) litter.setColorAt(i, c.setHSL(0.06 + roll() * 0.05, 0.35 + roll() * 0.3, 0.42 + roll() * 0.32));
+  }, 5, () => c.setHSL(0.06 + roll() * 0.05, 0.35 + roll() * 0.3, 0.42 + roll() * 0.32));
+  shade(litter, false);
 
   const rock = new IcosahedronGeometry(1, 3), rockAt = rock.attributes.position;
   for (let i = 0; i < rockAt.count; i++) {
@@ -224,14 +233,14 @@ export function forest(surfaces: Surfaces): Forest {
     const [x, z] = wild(5.6), s = i % 9 ? 0.03 + roll() * 0.08 : 0.15 + roll() * 0.24;
     return { at: v(x, height(x, z).y + s * 0.12, z), turn: spin(roll() * 6.28), size: v(s, s, s * (0.7 + roll() * 0.5)) };
   });
-  rocks.castShadow = rocks.receiveShadow = true;
+  shade(rocks, true);
 
   return {
     root: g,
     update(now) { time.value = now; },
     thin(on) {
-      grass.count = on ? TUFTS / 2 : TUFTS;
-      litter.count = on ? LITTER / 3 : LITTER;
+      some(grass, on ? 1 / 2 : 1);
+      some(litter, on ? 1 / 3 : 1);
     },
   };
 }

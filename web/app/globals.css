@@ -667,6 +667,14 @@ body {
   text-underline-offset: 0.3em;
 }
 
+/* The line he makes up from the player's answers can be long. It mustn't hide the two of them. */
+.stage:not([data-large="true"]) .words[data-long="true"] > :is(.said, .english[data-spoken="true"]) {
+  font-size: clamp(1.15rem, 0.95rem + 0.9vw, 1.6rem);
+  line-height: 1.35;
+}
+.stage:not([data-large="true"]) .words[data-long="true"] > .english:not([data-spoken="true"]) {
+  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+}
 .stage[data-large="true"] .words > .said {
   font-size: clamp(1.9rem, 1.4rem + 2.2vw, 3.25rem);
 }

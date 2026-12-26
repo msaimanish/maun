@@ -1,17 +1,16 @@
 import {
-  ACESFilmicToneMapping, AdditiveBlending, Color, DepthTexture, DirectionalLight, FogExp2, Group, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, AdditiveBlending, Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, CylinderGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, ShaderMaterial,
-  SphereGeometry, Sprite, SpriteMaterial, SpotLight, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, Euler,
+  SphereGeometry, Sprite, SpriteMaterial, SpotLight, Vector2, Vector3, WebGLRenderer, Euler,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Mouth } from "../../lib/lips";
 import { cueOf, HOME, isReaction, leadAt, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
 import type { HomeView } from "../../lib/home";
-import { middle, sharper } from "../../lib/speed";
+import { Sharpness } from "../../lib/speed";
 import { BetaalDoll, HOLD, type Acting } from "./betaal";
 import { damp, Doll, GOLD, lacquer, mesh } from "./dolls";
 import { Embers, Flames } from "./fire";
@@ -121,8 +120,7 @@ export class World {
   private time = 0;
   private last = 0;
   private frame = 0;
-  private frames: number[] = []; // how long the last few took, in milliseconds
-  private ratio = 1;
+  private sharpness = new Sharpness(1);
   private picture: Picture;
   private size = new Vector2(1, 1);
   private watcher: ResizeObserver;
@@ -134,13 +132,13 @@ export class World {
     this.surfaces = bake(this.renderer);
     this.betaal = new BetaalDoll(this.surfaces, options.people);
     this.forest = forest(this.surfaces);
-    this.lens = new Lens(this.camera);
+    this.lens = new Lens(this.scene, this.camera);
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 2, depthTexture: new DepthTexture(4, 4) }));
+    this.composer = new EffectComposer(this.renderer);
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.42, 0.65, 1);
     // The glow is blurry anyway, so it is drawn at half size.
     const { setSize } = this.bloom;
@@ -156,7 +154,7 @@ export class World {
           c += (fract(sin(dot(vUv*vec2(913.7,517.3)+fract(time)*7., vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
           gl_FragColor = vec4(c*(1.-fade), 1.); }`,
     });
-    for (const pass of [new RenderPass(this.scene, this.camera), this.lens, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(pass);
+    for (const pass of [this.lens, this.bloom, new OutputPass(), this.grade]) this.composer.addPass(pass);
 
     this.scene.fog = new FogExp2(NIGHT.clone(), 0.043);
     this.scene.environment = this.reflections();
@@ -243,13 +241,12 @@ export class World {
   /** Applies the player's settings. "auto" starts sharp, and watchSpeed eases it off if it has to. */
   adjust(picture: Picture) {
     const { graphics } = (this.picture = picture), fast = graphics === "fast", touch = matchMedia("(pointer: coarse)").matches;
-    this.ratio = Math.min(devicePixelRatio, fast ? 1 : graphics === "best" ? 2 : touch ? 1.25 : 1.5);
-    this.lens.enabled = this.bloom.enabled = !fast;
+    this.sharpness = new Sharpness(Math.min(devicePixelRatio, fast ? 1 : graphics === "best" ? 2 : touch ? 1.25 : 1.5));
+    this.lens.fine = this.bloom.enabled = !fast;
     this.key.castShadow = !fast;
     this.homeSet.thin(fast);
     this.forest.thin(fast || (graphics === "auto" && touch));
     this.grade.uniforms.brightness.value = picture.brightness;
-    this.frames = [];
     this.resize();
   }
 
@@ -313,9 +310,9 @@ export class World {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.size.set(w, h);
-    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setPixelRatio(this.sharpness.ratio);
     this.renderer.setSize(w, h, false);
-    this.composer.setPixelRatio(this.ratio);
+    this.composer.setPixelRatio(this.sharpness.ratio);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
   }
@@ -348,21 +345,13 @@ export class World {
     this.composer.render();
   };
 
-  /** If the screen isn't smooth, draw fewer pixels. If that isn't enough, drop the camera effects and then the glow. */
+  /** If the screen isn't smooth, draw fewer pixels, and more again once it is. If that isn't enough, drop the camera effects and then the glow. */
   private watchSpeed(ms: number) {
     if (ms > 250 || this.picture.graphics === "best" || this.dolls.size < EVERYONE.length) return; // in the background, asked for the best, or still loading
-    if (this.frames.push(ms) < 45) return;
-    const typical = middle(this.frames);
-    this.frames = [];
-    if (typical < 20) return;
-    const verySlow = typical > 27, least = verySlow ? 0.8 : 1;
-    if (this.ratio > least) {
-      this.ratio = sharper(this.ratio, typical, least);
-      this.resize();
-    } else if (verySlow) {
-      if (this.lens.enabled) this.lens.enabled = false;
-      else this.bloom.enabled = false;
-    }
+    const change = this.sharpness.frame(ms);
+    if (change === "size") this.resize();
+    else if (change && this.lens.fine) this.lens.fine = false;
+    else if (change) this.bloom.enabled = false;
   }
 
   private step(dt: number) {
