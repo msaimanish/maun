@@ -127,7 +127,7 @@ export class Tale {
 
   /** Call when a voice starts. Returns a mark for answered(), or null when no answer is wanted. */
   answering(): number | null {
-    return !this.view.reacting && ruleFor(this.view.state.scene) === "speak" ? this.turn : null;
+    return !this.paused && !this.view.reacting && ruleFor(this.view.state.scene) === "speak" ? this.turn : null;
   }
 
   /** Call when the answer has been judged. */
@@ -163,7 +163,7 @@ export class Tale {
     this.voice.stop();
   }
 
-  /** The player left the page. He waits, and nothing they say meanwhile counts. */
+  /** The player left the page or opened the settings. He waits, and nothing they say meanwhile counts. */
   pause() {
     if (this.paused || this.closed) return;
     this.paused = true;

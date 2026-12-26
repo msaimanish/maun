@@ -102,3 +102,12 @@ test("a late reply about an earlier moment is ignored", async () => {
   expect(tale.view.state).toMatchObject({ scene: "headsRiddle", torches: 2 });
   expect(tale.listening()).toBeNull(); // now he may speak
 });
+test("nothing said while the game is paused counts as an answer", async () => {
+  const { tale, finish } = await begin();
+  await finish(INTRO + HEADS + 1);
+  expect(tale.answering()).not.toBeNull();
+  tale.pause();
+  expect(tale.answering()).toBeNull();
+  tale.resume();
+  expect(tale.answering()).not.toBeNull();
+});
