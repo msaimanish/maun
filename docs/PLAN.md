@@ -286,8 +286,10 @@ Manish asked for a premium game and approved this list. Each piece is pushed whe
 - [x] 2. Lips that move with the real sound, live attacks included.
 - [ ] 3. One Betaal: record his eight loudest lines again, nearer his usual pitch, and give every story line the same tone and echo. The whisper, rhyme and grief clips stay untouched, so the results stay fair. Manish approves each new take first.
 - [x] 4. Low, quiet music made in code, with its own volume. It fades when he asks a riddle and is silent during the listening tests.
-- [ ] 5. About 150 harder test clips: numbers, names, mixed languages, long lines, odd tags and repeats. Some have no laugh or cry at all, to check the listener too. Then a better report.
-- [ ] 6. The whole game in English.
+- [x] 5. About 150 harder test clips: numbers, names, mixed languages, long lines, odd tags and repeats. Some have no laugh or cry at all, to check the listener too. Then a better report.
+- [ ] Manish does the blind listening test: `python studio/blind.py`.
+- [x] 6. The whole game in English.
+- [ ] Manish approves the English clips. Then set `ENGLISH_READY` to true.
 - [ ] 7. Replay any chapter, and an ending card to share.
 
 ---

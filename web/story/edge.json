@@ -1,0 +1,558 @@
+{
+ "lines": [
+  {
+   "group": "numbers",
+   "id": "price",
+   "lang": "en",
+   "text": "The ring costs ₹1,249.50, King.",
+   "must": [
+    [
+     "1249.50",
+     "1249.5",
+     "one thousand two hundred forty nine",
+     "one thousand two hundred and forty nine",
+     "twelve forty nine"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "date",
+   "lang": "en",
+   "text": "He died on 29/12/1857 at 6:45 pm.",
+   "must": [
+    [
+     "29",
+     "twenty nine",
+     "twenty ninth"
+    ],
+    [
+     "1857",
+     "eighteen fifty seven"
+    ],
+    [
+     "645",
+     "six forty five",
+     "6 45"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "phone",
+   "lang": "en",
+   "text": "Call me on 98765 43210.",
+   "must": [
+    [
+     "9876543210",
+     "nine eight seven six five"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "units",
+   "lang": "en",
+   "text": "The river is 3.5 km away, and 15% deeper tonight.",
+   "must": [
+    [
+     "35",
+     "three point five"
+    ],
+    [
+     "15",
+     "fifteen"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "price_hi",
+   "lang": "hi",
+   "text": "इस अँगूठी की क़ीमत ₹1,249 है।",
+   "must": [
+    [
+     "1249",
+     "एक हज़ार दो सौ उनचास",
+     "एक हजार दो सौ उनचास",
+     "बारह सौ उनचास"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "phone_hi",
+   "lang": "hi",
+   "text": "मेरा नंबर 98765 43210 है।",
+   "must": [
+    [
+     "9876543210",
+     "नौ आठ सात छह पाँच",
+     "नौ आठ सात छह पांच",
+     "नौ आठ सात छः पाँच"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "time_hi",
+   "lang": "hi",
+   "text": "वह रात 11:45 पर आया, 1857 में।",
+   "must": [
+    [
+     "1145",
+     "ग्यारह पैंतालीस",
+     "पौने बारह",
+     "ग्यारह बजकर पैंतालीस"
+    ],
+    [
+     "1857",
+     "अठारह सौ सत्तावन"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "numbers",
+   "id": "lakh_hi",
+   "lang": "hi",
+   "text": "राजा के पास 2,50,000 सिक्के थे।",
+   "must": [
+    [
+     "250000",
+     "दो लाख पचास हज़ार",
+     "दो लाख पचास हजार",
+     "ढाई लाख",
+     "25 लाख"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "south",
+   "lang": "en",
+   "text": "Krishnamurthy walked from Thiruvananthapuram to Visakhapatnam.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "north",
+   "lang": "en",
+   "text": "Aishwarya and Dhruv met in Bhubaneswar, near Dhauli.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "global",
+   "lang": "en",
+   "text": "Siobhan and Nguyen wrote to Joaquin.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "story",
+   "lang": "hi",
+   "text": "विक्रमादित्य ने वेताल को श्मशान से उठाया।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "hard",
+   "lang": "hi",
+   "text": "कार्तिकेय और ज्ञानेश्वरी मृत्युंजय के आश्रम गए।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "names",
+   "id": "south_hi",
+   "lang": "hi",
+   "text": "कृष्णमूर्ति तिरुवनंतपुरम से विशाखापत्तनम गए।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "latin",
+   "lang": "hi",
+   "text": "Kal subah meeting hai, please late mat hona.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "both",
+   "lang": "hi",
+   "text": "कल subah meeting है, please late मत होना।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "tech",
+   "lang": "hi",
+   "text": "मेरा laptop hang हो गया, और data भी delete हो गया।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "letters",
+   "lang": "en",
+   "text": "Send the OTP to the CEO of SBI, ASAP.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "hindi_in_en",
+   "lang": "en",
+   "text": "He said, chalo yaar, and walked into the jungle.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "mixed",
+   "id": "switch",
+   "lang": "hi",
+   "text": "मुझे डर लग रहा है। I think he is behind us. भागो!",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "long",
+   "id": "whisper_once",
+   "lang": "hi",
+   "text": "<whisper>धीरे बोलो, वह सुन रहा है। उसके हाथ में एक पुराना दीया है। दीया बुझते ही वह हमें ढूँढ लेगा। इसलिए साँस भी धीरे लेना।",
+   "takes": 2,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "long",
+   "id": "whisper_each",
+   "lang": "hi",
+   "text": "<whisper>धीरे बोलो, वह सुन रहा है। <whisper>उसके हाथ में एक पुराना दीया है। <whisper>दीया बुझते ही वह हमें ढूँढ लेगा। <whisper>इसलिए साँस भी धीरे लेना।",
+   "takes": 2,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "long",
+   "id": "shout_once",
+   "lang": "hi",
+   "text": "<shout>भागो, पुल टूट रहा है! पीछे मत देखो, बस दौड़ते रहो! नदी का पानी ऊपर आ रहा है! उस पेड़ को पकड़ लो!",
+   "takes": 2,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "long",
+   "id": "shout_each",
+   "lang": "hi",
+   "text": "<shout>भागो, पुल टूट रहा है! <shout>पीछे मत देखो, बस दौड़ते रहो! <shout>नदी का पानी ऊपर आ रहा है! <shout>उस पेड़ को पकड़ लो!",
+   "takes": 2,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "long",
+   "id": "full_length",
+   "lang": "hi",
+   "text": "एक समय की बात है। एक गाँव के बाहर एक बहुत पुराना बरगद का पेड़ था। लोग कहते थे कि उस पर एक बूढ़ा भूत रहता है। वह किसी को डराता नहीं था, बस हर राहगीर से एक सवाल पूछता था। जो सच बोलता, उसे वह रास्ता दिखाता। जो झूठ बोलता, वह सुबह तक उसी पेड़ के चक्कर काटता रहता। एक रात एक राजा वहाँ से गुज़रा। भूत ने पूछा, तुम्हें सबसे ज़्यादा डर किससे लगता है? राजा बहुत देर चुप रहा। फिर उसने कहा, अपने ही जवाब से।",
+   "takes": 2,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "unknown",
+   "lang": "en",
+   "text": "<giggle>You found me at last.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "lower_case",
+   "lang": "en",
+   "text": "Oh! [laugh] That is wonderful!",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "upper_case",
+   "lang": "en",
+   "text": "<SAD>He is gone. The house is so empty now.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "unclosed",
+   "lang": "en",
+   "text": "<sad He is gone. The house is so empty now.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "two_feelings",
+   "lang": "en",
+   "text": "<whisper><angry>Do not say my name.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "middle",
+   "lang": "en",
+   "text": "He opened the door, <fear>and nobody was there.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "end",
+   "lang": "en",
+   "text": "That is wonderful! [LAUGH]",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "twice",
+   "lang": "en",
+   "text": "[LAUGH] [LAUGH] You are a fool, King.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "odd tags",
+   "id": "brackets",
+   "lang": "en",
+   "text": "The sign said [closed] and nothing else.",
+   "must": [
+    [
+     "closed"
+    ]
+   ],
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "question",
+   "lang": "hi",
+   "text": "तुम घर जा रहे हो?",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "statement",
+   "lang": "hi",
+   "text": "तुम घर जा रहे हो।",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "capitals",
+   "lang": "en",
+   "text": "I said NO. Not today, not EVER.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "dots",
+   "lang": "en",
+   "text": "Wait... I... I know that voice...",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "marks",
+   "lang": "en",
+   "text": "What?! No!!! Never!!!",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "emoji",
+   "lang": "en",
+   "text": "You won the riddle 🎉 my King 👑.",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "punctuation",
+   "id": "no_stops",
+   "lang": "en",
+   "text": "he came he saw he left and nobody asked him why",
+   "takes": 1,
+   "voices": [
+    "mukul_hi_suspense",
+    "ishita_enhi_companion"
+   ]
+  },
+  {
+   "group": "repeats",
+   "id": "same_hi",
+   "lang": "hi",
+   "text": "बताओ राजा, इनमें से पति कौन है?",
+   "takes": 10,
+   "voices": [
+    "mukul_hi_suspense"
+   ]
+  },
+  {
+   "group": "repeats",
+   "id": "same_en",
+   "lang": "en",
+   "text": "Tell me, King. Which of them is the husband?",
+   "takes": 10,
+   "voices": [
+    "mukul_hi_suspense"
+   ]
+  }
+ ]
+}

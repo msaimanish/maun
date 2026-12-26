@@ -47,7 +47,7 @@ test("the right key shows every test", async () => {
   ]);
   const reply = await ask("right-key");
   expect(reply.headers.get("cache-control")).toBe("no-store");
-  expect(await reply.json()).toMatchObject({
+  expect((await reply.json()).hi).toMatchObject({
     whisper: [{ name: "word_0", right: 1, total: 1 }], grief: [],
     rhyme: [{ name: "rhyme_1", right: 0, total: 1, mistakenFor: { rhyme_0: 1 } }], // a harder test, so it is counted apart
   });

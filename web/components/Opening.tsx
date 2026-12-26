@@ -1,4 +1,8 @@
 import type { Mode } from "../lib/game";
+import { ENGLISH_READY } from "../lib/story";
+import { Pick } from "./Settings";
+
+const CHOOSE = ENGLISH_READY || process.env.NODE_ENV === "development";
 
 /** The first screen. Nobody gets stuck on the microphone question: they can always go on without one. */
 export function Opening({ onBegin, asking, onSkipMic }: { onBegin: (mode: Mode) => void; asking: boolean; onSkipMic: () => void }) {
@@ -8,6 +12,7 @@ export function Opening({ onBegin, asking, onSkipMic }: { onBegin: (mode: Mode) 
       <p className="premise">
         Maun means silence. You are King Vikram, and a ghost rides on your back. Stay silent while he tells his tales. Answer only when he asks.
       </p>
+      {CHOOSE && <Pick name="language" label="Betaal speaks" options={[["hi", "Hindi"], ["en", "English"]]} />}
       <div className="starts">
         <button type="button" onClick={() => onBegin("full")} disabled={asking}>
           {asking ? "Allow the microphone" : "Begin"}

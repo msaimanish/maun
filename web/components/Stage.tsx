@@ -5,6 +5,7 @@ import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { ruleFor, type Mode, type Scene } from "../lib/game";
 import { hasMusic } from "../lib/music";
+import { named, type Language } from "../lib/story";
 import { CLOSED } from "../lib/lips";
 import { Tale, wordsOf, type Attack, type Choice, type View } from "../lib/tale";
 import { AnswerBox, TemptingBox } from "./AnswerBox";
@@ -41,11 +42,11 @@ async function saveChoice(playId: string | null, choice: Choice) {
 }
 
 /** His attack, made from the player's two answers. Null if there's nothing to go on or it takes too long, so he uses a saved line. */
-async function findAttack(playId: string, first: Answer | null, second: Answer): Promise<Attack | null> {
+async function findAttack(playId: string, first: Answer | null, second: Answer, language: Language): Promise<Attack | null> {
   if (!first?.belief || !second.belief) return null;
   const answers = { earlier: first.belief, now: second.belief, saidEarlier: first.english, saidNow: second.english };
   try {
-    const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify({ playId, ...answers }), signal: AbortSignal.timeout(30_000) });
+    const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify({ playId, language, ...answers }), signal: AbortSignal.timeout(30_000) });
     const attack = (await reply.json()) as Partial<Attack>;
     return reply.ok && attack.audio ? (attack as Attack) : null;
   } catch {
@@ -84,11 +85,13 @@ export function Stage() {
   const game = useRef<Game | null>(null);
   const choosing = useRef(false); // the settings are open
   const remembered = useRef<Answer | null>(null); // the last belief they gave, which he brings up on the second night
-  const { voices, forest, music, words: shown, large } = useSettings();
+  const [language, setLanguage] = useState<Language>("hi"); // what he speaks in this game
+  const { voices, forest, music, words: shown, large, language: wanted } = useSettings();
 
-  async function begin(mode: Mode) {
+  async function begin(mode: Mode, language: Language = wanted) {
     if (game.current) return;
-    const voice = new Voice(); // before any waiting, because phones only allow sound during the tap
+    setLanguage(language);
+    const voice = new Voice(language); // before any waiting, because phones only allow sound during the tap
     voice.setVolume(voices, forest, music);
     const play = startPlay(mode);
     let saved = 0;
@@ -96,7 +99,7 @@ export function Stage() {
       setView(now);
       for (; saved < now.choices.length; saved++) {
         const choice = now.choices[saved];
-        void play.then(id => saveChoice(id, choice));
+        void play.then(id => saveChoice(id, named(choice, language)));
       }
     }, mode);
     const mine: Game = { tale, voice };
@@ -121,8 +124,8 @@ export function Stage() {
       if (!answer || (typeof said !== "string" && !answer.ok && !answer.english)) return setHearing("no answer in that");
       setHearing(`${answer.ok ? "a reason" : "no reason"}. "${answer.english}" Belief: ${answer.belief ?? "none"}`);
       if (riddle === "heads" || riddle === "quickHeads") first = answer;
-      if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first, answer));
-      if (riddle === "promise") tale.expect(findAttack(id, remembered.current, answer));
+      if (riddle === "suitors" || riddle === "quickSuitors") tale.expect(findAttack(id, first, answer, language));
+      if (riddle === "promise") tale.expect(findAttack(id, remembered.current, answer, language));
       else if (riddle !== "defence" && answer.belief) remembered.current = answer;
       tale.answered(from, answer.ok);
     };
@@ -138,7 +141,7 @@ export function Stage() {
         setAnswering(false);
         const recent = voice.recentLines(6 + samples.length / 16000);
         void judge(samples, answerMark, mayBeHim ? async id => {
-          const { spoke, failed, echo } = await listenFor(samples, recent, id);
+          const { spoke, failed, echo } = await listenFor(samples, recent, id, language);
           if (echo && current()) setEchoIn(tale.view.state.scene);
           return spoke || Boolean(failed);
         } : undefined);
@@ -149,7 +152,7 @@ export function Stage() {
         if (from === null || from !== tale.listening()) return;
         setHearing("asking Sarvam");
         const recent = voice.recentLines(6 + samples.length / 16000);
-        const { spoke, text, echo } = await listenFor(samples, recent, (await play) ?? "");
+        const { spoke, text, echo } = await listenFor(samples, recent, (await play) ?? "", language);
         if (!current()) return;
         if (echo) setEchoIn(tale.view.state.scene);
         setHearing(spoke ? `words: ${text}` : "no words from you");
@@ -238,7 +241,7 @@ export function Stage() {
     setView(null);
     setThinking(false);
     setAnswering(false);
-    void begin(mode);
+    void begin(mode, language);
   }
 
   useEffect(() => end, []);
@@ -346,16 +349,16 @@ export function Stage() {
       {options}
       <div className="words">
         {view.over && (quick
-          ? <QuickEnding words={words} own={view.attack !== null} onFull={() => goOn("full")} />
-          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
+          ? <QuickEnding words={words} own={view.attack !== null} language={language} onFull={() => goOn("full")} />
+          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
-            <p className="hindi" lang="hi">{words.hi}</p>
-            <p className="english">{words.en}</p>
+            {language === "hi" && <p className="hindi" lang="hi">{words.hi}</p>}
+            <p className="english" data-spoken={language === "en"}>{words.en}</p>
           </>
         )}
         {cards?.test === "whisper" && view.waiting && (
-          <Whisper cards={cards} onTouch={id => game.current?.tale.touch(id)} onRepeat={() => game.current?.tale.repeat()} />
+          <Whisper cards={cards} language={language} onTouch={id => game.current?.tale.touch(id)} onRepeat={() => game.current?.tale.repeat()} />
         )}
         {typing && rule === "speak" && (
           <AnswerBox

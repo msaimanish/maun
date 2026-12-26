@@ -1,12 +1,16 @@
+import type { Language } from "../lib/story";
+
+type Props = { words: { hi: string; en: string } | null; own: boolean; language: Language; onFull: () => void };
+
 /** The end of Quick Play: his last words to them, and a way into the full tale. */
-export function QuickEnding({ words, own, onFull }: { words: { hi: string; en: string } | null; own: boolean; onFull: () => void }) {
+export function QuickEnding({ words, own, language, onFull }: Props) {
   return (
     <div className="ending">
       <h1>{own ? "He used your own answer" : "He wants more from you"}</h1>
       {words && (
         <blockquote>
-          <p className="hindi" lang="hi">{words.hi}</p>
-          <p className="english">{words.en}</p>
+          {language === "hi" && <p className="hindi" lang="hi">{words.hi}</p>}
+          <p className="english" data-spoken={language === "en"}>{words.en}</p>
         </blockquote>
       )}
       <p className="premise">In the full tale you can answer him back, and he&apos;ll do his best to break your silence.</p>

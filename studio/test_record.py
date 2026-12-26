@@ -1,7 +1,7 @@
 import json
 import pytest
 import record
-from record import Take, estimate, record_line, to_record
+from record import STORY, Take, estimate, record_line, script, to_record
 
 LINE = {"id": "h8", "scene": "heads", "role": "betaal", "text": "<happy>हँस लो [LAUGH]", "en": "Laugh"}
 VOICES = {"betaal": "mukul"}
@@ -33,6 +33,13 @@ def test_a_changed_line_or_voice_is_recorded_again():
     assert needs([take(1, [], text="पुराना")], [review(1, "approve")])
     assert needs([take(1, [], voice="ratan")], [review(1, "approve")])
 
+def test_every_line_has_an_english_twin():
+    lines = script(STORY)
+    hindi, english = lines[:len(lines) // 2], lines[len(lines) // 2:]
+    assert [f"en_{l['id']}" for l in hindi] == [l["id"] for l in english]
+    assert not any("\u0900" <= c <= "\u097f" for l in english for c in l["text"])
+    assert all(l["role"] == e["role"] and l["scene"] == e["scene"] for l, e in zip(hindi, english))
+
 def test_estimate_counts_every_possible_take():
     lines, calls, rupees = estimate([LINE])
     assert (lines, calls) == (1, 6)
@@ -41,8 +48,9 @@ def test_estimate_counts_every_possible_take():
 class Fake:
     def __init__(self, heard):
         self.heard, self.performed = list(heard), 0
-    def perform(self, text, voice):
+    def perform(self, text, voice, language):
         self.performed += 1
+        self.language = language
         return Take(b"RIFF", 1.5, ["model secret-id is new"], "req-1")
     def transcribe(self, wav):
         reply = self.heard.pop(0)
@@ -88,3 +96,10 @@ def test_the_model_id_is_never_written(out):
     fake = Fake(["हँस लो"])
     record_line(LINE, "mukul", [], fake.perform, fake.transcribe)
     assert "secret-id" not in (out / "takes.jsonl").read_text("utf-8")
+
+def test_each_line_is_performed_in_its_own_language(out):
+    fake = Fake(["Go on", "हँस लो"])
+    record_line({**LINE, "id": "en_h8", "text": "<happy>Go on [LAUGH]"}, "mukul", [], fake.perform, fake.transcribe)
+    assert fake.language == "en-IN"
+    record_line(LINE, "mukul", [], fake.perform, fake.transcribe)
+    assert fake.language == "hi-IN"

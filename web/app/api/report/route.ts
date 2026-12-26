@@ -1,7 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getDb } from "../../../lib/server";
-import { summarise } from "../../../lib/stats";
-import { isRhyme } from "../../../lib/whisper";
+import { report } from "../../../lib/stats";
 
 /** Compares in constant time, so the reply's speed gives nothing away. */
 function rightKey(given: string): boolean {
@@ -16,15 +15,7 @@ export async function GET(request: Request) {
   const given = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
   if (!rightKey(given)) return new Response("Not found", { status: 404 });
   try {
-    const choices = await getDb().readChoices();
-    return Response.json(
-      {
-        whisper: summarise(choices.filter(c => !isRhyme(c.target)), "whisper"),
-        rhyme: summarise(choices.filter(c => isRhyme(c.target)), "whisper"),
-        grief: summarise(choices, "grief"),
-      },
-      { headers: { "cache-control": "no-store" } },
-    );
+    return Response.json(report(await getDb().readChoices()), { headers: { "cache-control": "no-store" } });
   } catch (e) {
     console.error("report:", e instanceof Error ? e.message : e);
     return new Response("The results couldn't be read", { status: 500 });

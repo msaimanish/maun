@@ -15,15 +15,16 @@ const readWords = (field: unknown) => (typeof field === "string" && field.trim()
 export async function POST(request: Request) {
   const began = performance.now();
   const spent = () => performance.now() - began;
-  const body = (await request.json().catch(() => null)) as { playId?: unknown } & { [K in keyof Beliefs]?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { playId?: unknown; language?: unknown } & { [K in keyof Beliefs]?: unknown } | null;
   const earlier = readBelief(body?.earlier), now = readBelief(body?.now);
   if (!earlier || !now) return Response.json({ error: "Send two beliefs" }, { status: 400 });
+  const language = body?.language === "en" ? "en" : "hi";
   const beliefs: Beliefs = { earlier, now, saidEarlier: readWords(body?.saidEarlier), saidNow: readWords(body?.saidNow) };
   try {
     if (!(await getDb().countCall(String(body?.playId ?? ""), CALLS))) return Response.json(SAVED);
     const sarvam = getSarvam();
     const kind = attackKind(await sarvam.yes({ belief_1: withWords(earlier, beliefs.saidEarlier), belief_2: withWords(now, beliefs.saidNow) }, CONFLICT));
-    const line = await writeAttack(sarvam, kind, beliefs, () => spent() < 10_000);
+    const line = await writeAttack(sarvam, kind, beliefs, () => spent() < 10_000, 3, language);
     // The browser gives up after 30 seconds, so leave the fast voice time to step in.
     const left = Math.min(20_000, 25_000 - spent());
     if (!line || left < 0) throw new Error(line ? "out of time" : "no line was good enough");
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       () => sarvam.speak(line, voices.betaal, "fast", AbortSignal.timeout(10_000)),
       left,
     );
-    return Response.json({ hi: line.plain, en: line.en, audio: clip, voice, kind });
+    return Response.json({ hi: language === "hi" ? line.plain : "", en: line.en, audio: clip, voice, kind });
   } catch (e) {
     console.error("attack:", e instanceof Error ? e.message : "failed");
     return Response.json(SAVED);

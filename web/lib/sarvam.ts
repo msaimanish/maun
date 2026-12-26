@@ -1,4 +1,6 @@
 // Every call to Sarvam goes through here. Only server code may import this file.
+import type { Language } from "./story";
+
 const BASE = "https://api.sarvam.ai";
 
 /** Carries the status only. Sarvam's own message may name the secret model, so it's left out. */
@@ -40,7 +42,7 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
   }
 
   return {
-    async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | "hi-IN" = "unknown"): Promise<string> {
+    async transcribe(audio: Blob, mode: "transcribe" | "translate", language: "unknown" | "hi-IN" | "en-IN" = "unknown"): Promise<string> {
       const form = new FormData();
       form.set("model", "saaras:v4");
       form.set("mode", mode);
@@ -75,11 +77,11 @@ export function makeSarvam({ key, performedModel, fastModel, fetch: send = fetch
     yesEach,
 
     /** Returns an MP3 in base64. The fast voice would read acting tags aloud, so it gets the plain words. */
-    async speak(line: { text: string; plain: string }, speaker: string, voice: "performed" | "fast", signal?: AbortSignal): Promise<string> {
+    async speak(line: { text: string; plain: string; language?: Language }, speaker: string, voice: "performed" | "fast", signal?: AbortSignal): Promise<string> {
       const performed = voice === "performed";
       const { audios } = await post<{ audios: string[] }>("/text-to-speech", {
         text: performed ? line.text : line.plain,
-        language_code: "hi-IN",
+        language_code: `${line.language ?? "hi"}-IN`,
         speaker,
         model: performed ? performedModel : fastModel,
         output_audio_codec: "mp3",

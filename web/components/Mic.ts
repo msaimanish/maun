@@ -1,6 +1,7 @@
 import type { MicVAD } from "@ricky0123/vad-web";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { EarlyClips } from "../lib/early";
+import type { Language } from "../lib/story";
 import { toWav } from "../lib/wav";
 
 const LONGEST = 28 * 16000; // Saaras takes at most 30 seconds
@@ -90,12 +91,13 @@ export class Mic {
 
 /** Asks whether a clip has the player's words in it. Any trouble counts as silence, and says it failed. */
 export async function listenFor(
-  samples: Float32Array, recentLines: string[], playId: string,
+  samples: Float32Array, recentLines: string[], playId: string, language: Language = "hi",
 ): Promise<{ spoke: boolean; text: string; echo?: boolean; failed?: boolean }> {
   const form = new FormData();
   form.set("audio", toWav(samples), "speech.wav");
   form.set("playId", playId);
   form.set("recent", JSON.stringify(recentLines));
+  form.set("language", language);
   try {
     const reply = await fetch("/api/listen", { method: "POST", body: form });
     if (reply.ok) return await reply.json();

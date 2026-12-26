@@ -22,7 +22,7 @@ export type Player = {
 export type Cards = { test: "whisper" | "grief"; shown: string[]; target: string; repeated: boolean };
 export type Choice = { test: Cards["test"]; shown: string[]; target: string; picked: string };
 
-/** A line made from the player's own two answers. */
+/** A line made from the player's own two answers. There is no Hindi when he's speaking English. */
 export type Attack = { hi: string; en: string; audio: string; voice: "performed" | "fast"; kind: Kind };
 
 export type View = {
@@ -273,7 +273,7 @@ export class Tale {
     const line = lineById(own ? SAVED_ATTACKS[0] : id);
     this.voice.walk(line.kind === "walk");
     this.show({ line: line.id });
-    if (own) await this.voice.playData(attack.audio, line.pos, attack.hi);
+    if (own) await this.voice.playData(attack.audio, line.pos, attack.hi || attack.en);
     else await this.voice.play(id, pos);
   }
 

@@ -116,6 +116,8 @@ The four `story/matrix.json` voices also perform 11 of the model's 12 tags in Hi
 - Show counts with a 95% range, such as "21 of 30 (52% to 83%)". With few players, the range is wide, and that's fine.
 - The report page needs a private key. Don't make results public unless Sarvam agrees.
 
+**The harder test.** `studio/edge.py` makes 152 clips from `web/story/edge.json`: numbers, names, mixed languages, long lines, odd tags, punctuation and repeats. 40 of them are "empty": words that suit a laugh or a cry, with no tag. `studio/measure.py` measures how long a tag lasts and how much ten readings differ. `studio/blind.py` mixes the empty clips with tagged ones, so a listener's yes can be trusted.
+
 ## Technical design
 
 One Next.js site on Vercel's free plan. No other server.
@@ -123,9 +125,9 @@ One Next.js site on Vercel's free plan. No other server.
 | Route | Takes | Returns |
 |---|---|---|
 | `POST /api/play` | JSON: `mode` (`full`, `quick` or `second`) | `{playId}` or `{full: true}` |
-| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds) | `{spoke, text}`, plus `failed` when it couldn't check |
+| `POST /api/listen` | form: `audio`, `playId`, `recent` (JSON list of lines from the last 6 seconds), `language` (`hi` or `en`) | `{spoke, text}`, plus `failed` when it couldn't check |
 | `POST /api/answer` | form: `audio` or `text`, `playId`, `riddle` (`heads`, `suitors`, `promise`, `defence` or Quick Play's two), and for a defence the `accusation` it answers | `{ok, belief, english}` |
-| `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow` | `{hi, en, audio, voice, kind}` or `{saved: true}` |
+| `POST /api/attack` | JSON: `playId`, `earlier`, `now`, `saidEarlier`, `saidNow`, `language` | `{hi, en, audio, voice, kind}`, with `hi` empty in English or `{saved: true}` |
 | `POST /api/choice` | JSON: `playId`, `test`, `shown`, `target`, `picked` | `{ok: true}` |
 | `GET /api/report` | private key in the `Authorization` header, which stays out of logs | rows for each test |
 
@@ -134,7 +136,7 @@ One Next.js site on Vercel's free plan. No other server.
 | Use | Request |
 |---|---|
 | Voice | `POST /text-to-speech`, JSON `{text, language_code, speaker, model, output_audio_codec}`. Audio is base64, in `audios[]`. |
-| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown` (`hi-IN` for the silence check), `file`. At most 30 seconds. |
+| Speech to text | `POST /speech-to-text`, form `model=saaras:v4`, `mode` (`transcribe` or `translate`), `language_code=unknown` (for the silence check, the language Betaal is speaking), `file`. At most 30 seconds. |
 | Writing | `POST /v1/chat/completions`, `model=sarvam-105b`, with `response_format` JSON schema |
 | Judging | `POST /v2/systemone`, `model=sarvam-prism`, `{state, questions}`. Read `answers.q.noul`. |
 
@@ -170,6 +172,10 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - **Music.** `lib/music.ts` makes a low drone with far temple bells. It has its own volume, leaves when he asks a riddle, and is silent in the listening tests.
 - Never play a sudden sound louder than the tale. Shouts are level-matched.
 - Say on screen that the voices are AI-generated.
+
+## Languages
+
+Betaal speaks Hindi or English, chosen on the first screen. `web/story/english.json` holds the English words and tags for every line in `story.json`. The scenes, timing and staging are shared. English clips are `en_<line>.mp3`, and players' choices are saved with the same mark, so the two languages never mix in the report. English stays hidden (`ENGLISH_READY` in `web/lib/story.ts`) until Manish has approved every clip. Players may answer in any language.
 
 ## Not in scope
 

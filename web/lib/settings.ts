@@ -1,4 +1,8 @@
+import type { Language } from "./story";
+
 export type Settings = {
+  /** What Betaal speaks. It's chosen on the first screen, because a tale can't change halfway. */
+  language: Language;
   /** How loud Betaal is, up to 1. The studio levelled the lines, so nothing goes above that. */
   voices: number;
   /** How loud the wind and footsteps are, up to 1. */
@@ -14,7 +18,7 @@ export type Settings = {
   large: boolean;
 };
 
-export const DEFAULTS: Settings = { voices: 1, forest: 1, music: 0.7, graphics: "auto", brightness: 1, camera: "auto", words: "both", large: false };
+export const DEFAULTS: Settings = { language: "hi", voices: 1, forest: 1, music: 0.7, graphics: "auto", brightness: 1, camera: "auto", words: "both", large: false };
 /** The game is played by ear, so his voice can be soft but never off. */
 export const QUIETEST = 0.1, DARKEST = 0.7, BRIGHTEST = 1.6;
 
@@ -30,6 +34,7 @@ export function parse(stored: string | null): Settings {
   };
   const oneOf = <T extends string>(key: keyof Settings, ...allowed: T[]) => allowed.find(a => a === was[key]) ?? (DEFAULTS[key] as T);
   return {
+    language: oneOf("language", "hi", "en"),
     voices: number("voices", QUIETEST, 1),
     forest: number("forest", 0, 1),
     music: number("music", 0, 1),

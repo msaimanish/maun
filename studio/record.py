@@ -2,6 +2,7 @@
 python record.py --scene heads headsRiddle     one or more scenes
 python record.py --all                         every line that still needs a take
 python record.py --only h3                     new takes of one line, even if it's approved
+python record.py --english                     the English lines that still need a take
 It says what it will cost and waits for a yes. Then run review.py to listen and approve."""
 import argparse
 import base64
@@ -25,6 +26,14 @@ class Take:
     seconds: float
     warnings: list
     request_id: str
+
+def script(folder=STORY):
+    """Every line of the game. An English line is its Hindi twin with other words, and its name starts with en_."""
+    story, english = (json.loads((folder / f"{name}.json").read_text("utf-8")) for name in ("story", "english"))
+    return story + [{**line, "id": f"en_{line['id']}", "text": english[line["id"]]} for line in story]
+
+def is_english(line_id):
+    return line_id.startswith("en_")
 
 def load(path):
     return [json.loads(l) for l in path.read_text("utf-8").splitlines()] if path.exists() else []
@@ -80,7 +89,7 @@ def record_line(line, voice, takes, perform, transcribe, earlier=()):
     results, number = list(earlier), max((t["take"] for t in takes), default=0)
     while needs_another(results):
         number += 1
-        take = perform(line["text"], voice)
+        take = perform(line["text"], voice, "en-IN" if is_english(line["id"]) else "hi-IN")
         wav = OUT / "takes" / f"{line['id']}_{number}.wav"
         wav.parent.mkdir(parents=True, exist_ok=True)
         wav.write_bytes(take.wav)
@@ -106,16 +115,17 @@ def main():
     which.add_argument("--scene", nargs="+")
     which.add_argument("--all", action="store_true")
     which.add_argument("--only")
+    which.add_argument("--english", action="store_true")
     a = args.parse_args()
     if not MODEL.exists():
         raise SystemExit(f"The sound model is missing. Get it with:\ncurl -o {MODEL} {MODEL_URL}")
-    story = json.loads((STORY / "story.json").read_text("utf-8"))
+    story = script()
     voices = json.loads((STORY / "voices.json").read_text("utf-8"))
     takes, reviews = load(OUT / "takes.jsonl"), load(OUT / "reviews.jsonl")
     if a.only:
         lines = [l for l in story if l["id"] == a.only]
     else:
-        lines = to_record([l for l in story if a.all or l["scene"] in a.scene], voices, takes, reviews)
+        lines = to_record([l for l in story if is_english(l["id"]) == a.english and (a.all or a.english or l["scene"] in a.scene)], voices, takes, reviews)
     if not lines:
         raise SystemExit("Nothing to record. Everything here is approved or waiting for review.")
     count, calls, rupees = estimate(lines)

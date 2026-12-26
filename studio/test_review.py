@@ -14,6 +14,7 @@ def studio(tmp_path, monkeypatch):
         folder.mkdir()
         monkeypatch.setattr(review, name, folder)
     (review.STORY / "story.json").write_text(json.dumps([LINE]), "utf-8")
+    (review.STORY / "english.json").write_text(json.dumps({"h8": "<happy>Go on [LAUGH]"}), "utf-8")
     (review.STORY / "voices.json").write_text('{"betaal": "mukul"}')
     (review.OUT / "takes").mkdir()
     with wave.open(str(review.OUT / "takes" / "h8_1.wav"), "wb") as w:

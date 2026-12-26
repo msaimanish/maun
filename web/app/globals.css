@@ -699,7 +699,7 @@ body {
   }
   .stage[data-flat="false"] .starts {
     display: grid;
-    grid-template-columns: 17.5rem;
+    grid-template-columns: 19rem;
     justify-content: start;
   }
   .stage[data-flat="false"] .opening .premise {
@@ -745,6 +745,45 @@ body {
 }
 .stage[data-large="true"] .words > .english {
   font-size: clamp(1.45rem, 1.25rem + 1vw, 2rem);
+}
+/* When he speaks English, his words are the large ones. */
+.stage .english[data-spoken="true"] {
+  font-size: clamp(1.4rem, 1.05rem + 1.4vw, 2.2rem);
+  line-height: 1.4;
+}
+.stage[data-large="true"] .english[data-spoken="true"] {
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 3rem);
+}
+.opening fieldset {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  font-size: 1.125rem;
+}
+.opening legend {
+  float: left; /* so that it can sit beside its choices */
+  white-space: nowrap;
+}
+.opening .picks {
+  flex: 0 1 13rem;
+  margin: 0;
+}
+.opening .picks span {
+  text-shadow: none;
+}
+.opening .picks input:not(:checked) + span {
+  background: rgb(0 0 0 / 0.5);
+}
+@media (min-aspect-ratio: 11/10) {
+  .stage[data-flat="false"] .opening fieldset {
+    width: 19rem;
+    justify-content: space-between;
+  }
+  .stage[data-flat="false"] .opening .picks {
+    flex: 1;
+  }
 }
 .stage[data-large="true"] .rule {
   font-size: 1.5rem;

@@ -2,7 +2,7 @@ import { music, MUSIC_RATE } from "../lib/music";
 import { place } from "../lib/place";
 import { CLOSED, isTestClip, lips, type Mouth } from "../lib/lips";
 import { gainFor } from "../lib/loudness";
-import { lineById, plain } from "../lib/story";
+import { clipFor, lineById, saidIn, type Language } from "../lib/story";
 import type { Player } from "../lib/tale";
 import { forestEcho, toneFix } from "../lib/tone";
 import { walkSound } from "../lib/walkSound";
@@ -28,7 +28,7 @@ export class Voice implements Player {
   private end = () => {};
   private steps: GainNode | null = null; // wind and footsteps, always running but usually silent
 
-  constructor() {
+  constructor(private language: Language = "hi") {
     this.voices.connect(this.context.destination);
     this.forest.connect(this.context.destination);
     this.band.connect(this.context.destination);
@@ -41,7 +41,7 @@ export class Voice implements Player {
 
   prepare(lineId: string) {
     if (this.clips.has(lineId)) return;
-    const clip = this.load(`/audio/${lineId}.mp3`);
+    const clip = this.load(clipFor(lineId, this.language));
     this.clips.set(lineId, clip);
     void clip.then(sound => sound || this.clips.delete(lineId)); // so it can be tried again
   }
@@ -49,7 +49,7 @@ export class Voice implements Player {
   async play(lineId: string, pos?: string): Promise<void> {
     const line = lineById(lineId);
     this.prepare(lineId);
-    await this.start(this.clips.get(lineId)!, pos ?? line.pos, plain(line.text), { test: isTestClip(lineId) });
+    await this.start(this.clips.get(lineId)!, pos ?? line.pos, saidIn(lineId, this.language), { test: isTestClip(lineId) });
   }
 
   async playData(base64Mp3: string, pos: string, text = ""): Promise<void> {

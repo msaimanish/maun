@@ -33,3 +33,8 @@ def test_whispers_are_judged_by_voicing_because_yamnet_misses_them():
 
 def test_shouts_are_left_to_a_person():
     assert expected_sounds("<shout>जवाब दो, विक्रम!") == []
+
+def test_a_tag_word_that_belongs_to_the_line_is_not_a_leak():
+    line = "<happy>You want to laugh, don't you? [LAUGH] Go on."
+    assert not leaked_tag("You want to laugh, don't you? Go on.", line)
+    assert leaked_tag("Happy. You want to laugh, don't you?", line)

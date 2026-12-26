@@ -30,8 +30,9 @@ def _plain(text):
 def word_match(script, heard):
     return SequenceMatcher(None, _plain(script), _plain(heard), autojunk=False).ratio()
 
-def leaked_tag(heard):
-    return any(w in TAG_WORDS for w in _plain(heard).split())
+def leaked_tag(heard, script=""):
+    """A tag was read aloud. "You want to laugh" is fine if the line says so."""
+    return bool(TAG_WORDS & set(_plain(heard).split()) - set(_plain(script).split()))
 
 def expected_sounds(script):
     return [name for name in (t.strip("<>[]") for t in TAG.findall(script)) if name in SOUND_CLASSES]
@@ -41,7 +42,7 @@ def judge(script, heard, sound_scores, min_words=0.85, min_sound=0.10):
     problems = []
     if word_match(script, heard) < min_words:
         problems.append("words")
-    if leaked_tag(heard):
+    if leaked_tag(heard, script):
         problems.append("tag_read_aloud")
     for sound in expected_sounds(script):
         enough = MIN_WHISPER if sound == "whisper" else min_sound

@@ -22,7 +22,7 @@ function Slider({ name, label, min, max }: SliderProps) {
 }
 
 type PickProps<K extends keyof All> = { name: K; label: string; options: [value: All[K], label: string][]; hint?: string };
-function Pick<K extends keyof All>({ name, label, options, hint }: PickProps<K>) {
+export function Pick<K extends keyof All>({ name, label, options, hint }: PickProps<K>) {
   const value = useSettings()[name];
   return (
     <fieldset>
@@ -72,7 +72,7 @@ export function Settings({ onOpen, onClose, flat }: { onOpen: () => void; onClos
             </>
           )}
           <div className="ends">
-            <button type="button" className="again" onClick={() => settings.set(DEFAULTS)}>Reset</button>
+            <button type="button" className="again" onClick={() => settings.set({ ...DEFAULTS, language: settings.get().language })}>Reset</button>
             <button type="button" className="done" onClick={() => box.current?.close()}>Done</button>
           </div>
         </div>

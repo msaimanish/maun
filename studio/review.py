@@ -3,17 +3,16 @@ Approve puts the clip in the game. Redo asks record.py for new takes next time i
 import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from record import OUT, ROOT, STORY, append, current_takes, load, verdict
+from record import OUT, ROOT, STORY, append, current_takes, load, script, verdict
 from sounds import level, read_wav, to_mp3
 
 AUDIO = ROOT / "web" / "public" / "audio"
 PORT = 8765
 
 def story_and_takes():
-    story = json.loads((STORY / "story.json").read_text("utf-8"))
     voices = json.loads((STORY / "voices.json").read_text("utf-8"))
     takes = load(OUT / "takes.jsonl")
-    return [(line, current_takes(line, voices[line["role"]], takes)) for line in story]
+    return [(line, current_takes(line, voices[line["role"]], takes)) for line in script(STORY)]
 
 def page_data():
     reviews, rows = load(OUT / "reviews.jsonl"), []

@@ -38,7 +38,7 @@ def save_answer(choice):
     append(OUT / "heard.jsonl", {"kind": q["kind"], **clip, "answer": answer})
 
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Second listen</title><style>
+<title>Listening test</title><style>
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;background:#03060b;color:#f6efe2;font:18px/1.5 Georgia,"Kohinoor Devanagari",serif;padding:24px;box-sizing:border-box}
 #words{font-size:24px;margin:20px 0 4px;color:#cfc4b0}#ask{font-size:clamp(28px,5vw,42px);margin:0 0 20px}
 button,input{font:inherit;color:inherit;background:none;border:1px solid #f6b04e;border-radius:6px;padding:8px 18px}button{cursor:pointer}
@@ -69,7 +69,7 @@ async function answer(text){
   if(busy||!text.trim())return;busy=true;
   const reply=await fetch("/answer",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({n,answer:text})}).catch(()=>null);
   busy=false;
-  if(!reply?.ok){$("count").textContent="That wasn't saved. Is relisten.py still running?";return}
+  if(!reply?.ok){$("count").textContent="That wasn't saved. Is the Python program still running?";return}
   all[n].answer=text.trim();
   const later=all.findIndex((q,i)=>i>n&&!q.answer),any=all.findIndex(q=>!q.answer);
   if(later<0&&any<0){audio.pause();count();return}
@@ -86,15 +86,22 @@ addEventListener("keydown",e=>{
 fetch("/data").then(r=>r.json()).then(d=>{all=d;n=Math.max(0,d.findIndex(q=>!q.answer));show()});
 </script></html>"""
 
+def clip_bytes(n):
+    asked = questions()
+    return matrix.wav_path(asked[n]["clip"]).read_bytes() if n < len(asked) else None
+
 class SecondListen(Handler):
+    """The page and its answers. blind.py uses the same page with other questions."""
+    data, save, clip = staticmethod(page_data), staticmethod(save_answer), staticmethod(clip_bytes)
+
     def do_GET(self):
         clip = re.fullmatch(r"/clip/(\d{1,3})", self.path)
         if self.path == "/":
             self.reply(200, PAGE, "text/html; charset=utf-8")
         elif self.path == "/data":
-            self.reply(200, json.dumps(page_data(), ensure_ascii=False), "application/json")
-        elif clip and int(clip[1]) < len(questions()):
-            self.reply(200, matrix.wav_path(questions()[int(clip[1])]["clip"]).read_bytes(), "audio/wav")
+            self.reply(200, json.dumps(self.data(), ensure_ascii=False), "application/json")
+        elif clip and (sound := self.clip(int(clip[1]))):
+            self.reply(200, sound, "audio/wav")
         else:
             self.reply(404, "Not found")
 
@@ -103,7 +110,7 @@ class SecondListen(Handler):
         if self.path != "/answer" or self.headers.get("content-type") != "application/json":
             return self.reply(404, "Not found")
         try:
-            save_answer(json.loads(self.rfile.read(int(self.headers.get("content-length", 0)))))
+            self.save(json.loads(self.rfile.read(int(self.headers.get("content-length", 0)))))
             self.reply(200, "Saved")
         except ValueError as e:
             self.reply(400, str(e))

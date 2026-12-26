@@ -1,27 +1,24 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { wordOf } from "../../components/Whisper";
-import { wilson, type Row } from "../../lib/stats";
-import { lineById } from "../../lib/story";
-
-type Results = { whisper: Row[]; rhyme: Row[]; grief: Row[] };
+import { wilson, type Results, type Row } from "../../lib/stats";
+import { lineById, wordOf, type Language } from "../../lib/story";
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 const score = ({ right, total, low, high }: Omit<Row, "name" | "mistakenFor">) => `${right} of ${total} (${percent(low)} to ${percent(high)})`;
 
-function nameOf(id: string): string {
-  if (!id.startsWith("grief_")) return `${wordOf(id)} (${lineById(id).en})`;
+function nameOf(id: string, language: Language): string {
+  if (!id.startsWith("grief_")) return language === "en" ? wordOf(id, "en") : `${wordOf(id, "hi")} (${lineById(id).en})`;
   const [, voice, feeling] = id.split("_");
   return `Voice ${Number(voice) + 1}, ${feeling}`;
 }
 
-function Test({ title, guessing, rows }: { title: string; guessing: string; rows: Row[] }) {
+function Test({ title, guessing, rows, language }: { title: string; guessing: string; rows: Row[]; language: Language }) {
   const right = rows.reduce((n, r) => n + r.right, 0), total = rows.reduce((n, r) => n + r.total, 0);
   const [low, high] = wilson(right, total);
   return (
     <section>
-      <h2>{title}</h2>
+      <h3>{title}</h3>
       {total === 0 ? <p>No players have reached this test yet.</p> : (
         <>
           <p><strong>{score({ right, total, low, high })}</strong> chose correctly. Guessing gets {guessing}.</p>
@@ -30,9 +27,9 @@ function Test({ title, guessing, rows }: { title: string; guessing: string; rows
             <tbody>
               {rows.map(r => (
                 <tr key={r.name}>
-                  <td>{nameOf(r.name)}</td>
+                  <td>{nameOf(r.name, language)}</td>
                   <td>{score(r)}</td>
-                  <td>{Object.entries(r.mistakenFor).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${nameOf(id)}: ${n}`).join("; ") || "Nothing"}</td>
+                  <td>{Object.entries(r.mistakenFor).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${nameOf(id, language)}: ${n}`).join("; ") || "Nothing"}</td>
                 </tr>
               ))}
             </tbody>
@@ -44,7 +41,7 @@ function Test({ title, guessing, rows }: { title: string; guessing: string; rows
 }
 
 export function Report() {
-  const [results, setResults] = useState<Results | null>(null);
+  const [results, setResults] = useState<Record<Language, Results> | null>(null);
   const [problem, setProblem] = useState("");
 
   async function open(e: FormEvent<HTMLFormElement>) {
@@ -66,9 +63,14 @@ export function Report() {
       {results ? (
         <>
           <p>Each range shows where the true rate probably lies, 95% of the time. Fewer players make it wider.</p>
-          <Test title="The whispered word" guessing="1 in 6 (17%)" rows={results.whisper} />
-          <Test title="The rhyming word, on the second night" guessing="1 in 6 (17%)" rows={results.rhyme} />
-          <Test title="The real grief" guessing="1 in 3 (33%)" rows={results.grief} />
+          {(["hi", "en"] as const).map(language => (
+            <section key={language}>
+              <h2>{language === "hi" ? "In Hindi" : "In English"}</h2>
+              <Test title="The whispered word" guessing="1 in 6 (17%)" rows={results[language].whisper} language={language} />
+              <Test title="The rhyming word, on the second night" guessing="1 in 6 (17%)" rows={results[language].rhyme} language={language} />
+              <Test title="The real grief" guessing="1 in 3 (33%)" rows={results[language].grief} language={language} />
+            </section>
+          ))}
         </>
       ) : (
         <form onSubmit={open}>

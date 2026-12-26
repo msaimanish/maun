@@ -1,14 +1,13 @@
-import { lineById } from "../lib/story";
+import { lineById, wordOf, type Language } from "../lib/story";
 import type { Choice } from "../lib/tale";
 import { GRIEF_PLACES } from "./Grief";
-import { wordOf } from "./Whisper";
 
 const FEELINGS: Record<string, string> = { happy: "glad", angry: "angry" };
 
-function result({ test, shown, target, picked }: Choice): string {
+function result({ test, shown, target, picked }: Choice, language: Language): string {
   const right = picked === target;
   if (test === "whisper") {
-    const name = (id: string) => `${wordOf(id)} (${lineById(id).en})`;
+    const name = (id: string) => (language === "en" ? `"${wordOf(id, "en").toLowerCase()}"` : `${wordOf(id, "hi")} (${lineById(id).en})`);
     return right ? `He whispered ${name(target)}, and you heard it.` : `He whispered ${name(target)}. You touched ${name(picked)}.`;
   }
   const place = (id: string) => GRIEF_PLACES[shown.indexOf(id)].toLowerCase();
@@ -16,15 +15,17 @@ function result({ test, shown, target, picked }: Choice): string {
   return `The real grief was ${place(target)}. The man you touched, ${place(picked)}, was ${FEELINGS[picked.split("_")[2]]}.`;
 }
 
+type Props = { title: string; choices: Choice[]; language: Language; onSecondNight?: () => void };
+
 /** How the first or second night ended. A player who wins the first can carry him again. */
-export function Ending({ title, choices, onSecondNight }: { title: string; choices: Choice[]; onSecondNight?: () => void }) {
+export function Ending({ title, choices, language, onSecondNight }: Props) {
   return (
     <div className="ending">
       <h1>{title}</h1>
       {choices.length > 0 && (
         <>
           <h2>What your ears told you</h2>
-          <ul>{choices.map(c => <li key={c.test}>{result(c)}</li>)}</ul>
+          <ul>{choices.map(c => <li key={c.test}>{result(c, language)}</li>)}</ul>
         </>
       )}
       {onSecondNight && (
