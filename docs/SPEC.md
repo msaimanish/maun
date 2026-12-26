@@ -58,7 +58,7 @@ The player wears headphones. The story plays out in a 3D night forest behind the
 | 6 | `warning` | silent | He tells the King who is waiting for him. One trick. |
 | 7 | `freed` | none | Ending |
 
-The torch rules are the same, and there's no way to lose. Last night's belief stays in the page and is gone after a reload. Until its lines are recorded and approved, only the development version offers this night.
+The torch rules are the same, and there's no way to lose. Last night's belief stays in the page and is gone after a reload.
 
 **Without a microphone,** the full game still works. Answers are typed, the silence rule is off, and the screen says so. In the final riddle a text box tempts them, and leaving it empty for 12 seconds wins. Anyone can go on without answering the browser's microphone question.
 

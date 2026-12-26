@@ -18,8 +18,6 @@ import { Voice } from "./Voice";
 import { Whisper } from "./Whisper";
 
 const DEVELOPING = process.env.NODE_ENV === "development";
-/** Its lines aren't recorded yet, so players can't reach it. */
-const SECOND_NIGHT = DEVELOPING;
 const ENDINGS: Partial<Record<Scene, string>> = {
   won: "Your silence won", lost: "Betaal flew back to his tree", freed: "Betaal walks beside you now",
 };
@@ -344,7 +342,7 @@ export function Stage() {
       <div className="words">
         {view.over && (quick
           ? <QuickEnding words={words} own={view.attack !== null} onFull={() => goOn("full")} />
-          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} onSecondNight={SECOND_NIGHT && scene === "won" ? () => goOn("second") : undefined} />)}
+          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
             <p className="hindi" lang="hi">{words.hi}</p>
