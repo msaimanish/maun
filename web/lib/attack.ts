@@ -104,7 +104,7 @@ const HINDI_RULES = `
 const TELUGU_RULES = `
 - Never use anyone's name.
 - Keep the King's own terms. If he said "the one who", say "the one who" ("ఎవరైతే"), never "the woman who" or "the man who".
-- "te": one or two short spoken Telugu sentences in Telugu script, under 150 characters. Say it the way people talk, with words like "మొదట నువ్వు ... అన్నావు" or "నువ్వు ... అంటున్నావు". Everyday words, never bookish ones, and correct grammar. Speak to the King as "నువ్వు", never "మీరు", and as a man. If you call him anything, call him "రాజా". No English words, tags or brackets.
+- "te": one or two short spoken Telugu sentences in Telugu script, under 150 characters. Say it the way people talk, with words like "నువ్వు ... అన్నావు" or "నువ్వు ... అంటున్నావు". Everyday words, never bookish ones, and correct grammar. Speak to the King as "నువ్వు", never "మీరు", and as a man. If you call him anything, call him "రాజా". No English words, tags or brackets.
 - "en": the same line in English, for subtitles, with nothing added or left out. If "te" ends with a question, so does "en".
 - "emotion": one of happy, angry, whisper, confused.
 - Attack the ideas, never the person. No insults, religion, caste or politics.

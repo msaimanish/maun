@@ -2,7 +2,7 @@
   <a href="https://maun-five.vercel.app/"><img src="docs/images/hero.jpg" alt="Betaal the ghost hangs upside down from a banyan tree in front of a full moon. Title: Maun. Stay silent while the ghost tells his tales. Answer only when he asks."></a>
 </p>
 
-<h3 align="center">A five-minute voice game in Hindi and English, played with your voice and your silence</h3>
+<h3 align="center">A five-minute voice game in Hindi, English and Telugu, played with your voice and your silence</h3>
 
 <p align="center">
   <a href="https://maun-five.vercel.app/"><b>Play Maun</b></a><br>

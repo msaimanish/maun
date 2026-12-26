@@ -137,6 +137,8 @@ test("the writer is asked for Telugu, with an English subtitle that is checked",
     const [rules, , schema] = askJson.mock.calls.at(-1)!;
     expect(rules).toMatch(/^te: ".*[\u0C00-\u0C7F]/m); // the example
     expect(rules).toContain("నువ్వు");
+    // "First you said" accuses him of changing his mind, so it's only for when he has.
+    expect(rules.includes("మొదట")).toBe(kind === "contradiction");
     expect(rules).not.toMatch(/Hindi|"?hi"?:|[\u0900-\u097F]/);
     expect(schema.properties.lines.items.required).toEqual(["emotion", "te", "en"]);
     const [state, questions] = yesEach.mock.calls.at(-1)!;

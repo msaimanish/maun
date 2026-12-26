@@ -1,6 +1,6 @@
 import { BufferAttribute, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, ShaderChunk, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import type { Mouth } from "../../lib/lips";
-import { belt, hem, skirt } from "./cloth";
+import { belt, hem, skirt, upended } from "./cloth";
 import { paint } from "./paint";
 import { skinColour, type Move, type People } from "./people";
 import { spring, type Spring } from "./home";
@@ -60,6 +60,9 @@ export class BetaalDoll {
   private hair: { lock: Group; seed: number; axis: Vector3 }[] = [];
   private lift = 0;
   private rag: SkinnedMesh;
+  /** Whether his legs carry the red cloth, or his back does because he is upside down. */
+  private hangs: (down: boolean) => void;
+  private down = false;
   readonly eyes: MeshBasicMaterial;
   private balls: Mesh[] = [];
   private mouth: Mouth = { open: 0, round: 0, wide: 0 };
@@ -114,10 +117,12 @@ export class BetaalDoll {
     }), 1));
     // Upside down it falls towards his chest, as cloth would.
     rag.morphTargetsRelative = true;
-    rag.morphAttributes.position = [new BufferAttribute(Float32Array.from({ length: torn.count * 3 }, (_, k) => {
-      const i = Math.floor(k / 3), drop = waist - torn.getY(i);
-      return k % 3 === 1 ? drop * 1.9 : k % 3 === 2 ? drop * 0.1 : 0;
-    }), 3), ...[0, 2].map(axis => new BufferAttribute(Float32Array.from({ length: torn.count * 3 }, (_, k) => {
+    const over = upended(people, SHAPE, rag, waist), { skinIndex, skinWeight } = rag.attributes;
+    this.hangs = down => {
+      rag.setAttribute("skinIndex", down ? over.skinIndex : skinIndex);
+      rag.setAttribute("skinWeight", down ? over.skinWeight : skinWeight);
+    };
+    rag.morphAttributes.position = [over.move, ...[0, 2].map(axis => new BufferAttribute(Float32Array.from({ length: torn.count * 3 }, (_, k) => {
       const drop = waist - torn.getY(Math.floor(k / 3));
       return k % 3 === axis ? drop * drop * 2.2 : 0;
     }), 3))];
@@ -226,6 +231,7 @@ export class BetaalDoll {
     // Upside down, his hair falls the other way.
     this.lift = damp(this.lift, mode === "hang" ? 2.85 : mode === "fly" ? 1.2 : 0, 4, dt);
     this.rag.morphTargetInfluences![0] = Math.min(1, this.lift / 2.85);
+    if (this.down !== this.lift > 1.7) this.hangs((this.down = !this.down));
     for (const { lock, seed, axis } of this.hair) lock.quaternion.setFromAxisAngle(axis, this.lift + Math.sin(time * 1.6 + seed) * 0.07).premultiply(this.back);
 
     this.sweep = damp(this.sweep, riding ? 0.12 : 0, 4, dt);

@@ -8,7 +8,7 @@ export type Language = "hi" | "en" | "te";
 /** Players can choose English once every English clip has been approved. A test checks they are all there. */
 export const ENGLISH_READY = true;
 /** The same, for Telugu. */
-export const TELUGU_READY = false;
+export const TELUGU_READY = true;
 
 export type Line = {
   id: string;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Euler, Quaternion, Vector3, type Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { inside, KNEEL, sash, skirt } from "../components/world/cloth";
+import { inside, KNEEL, sash, skirt, upended } from "../components/world/cloth";
 import { LOOKS } from "../components/world/looks";
 import { open, type Shape } from "../components/world/people";
 import { Person } from "../components/world/person";
@@ -90,6 +90,20 @@ describe("clothes", () => {
     for (let i = 0; i < g.count; i++) if (Math.abs(g.getY(i) - 0.6) < 0.03) cloth.push(g.getX(i));
     for (const i of index) if (Math.abs(body[i * 3 + 1] - 0.6) < 0.03) skin.push(body[i * 3]);
     expect(widest(cloth)).toBeGreaterThan(widest(skin));
+  });
+  it("fall round his belly, not through it, when he hangs upside down", () => {
+    const waist = people.person("ghost").joints.thighL[1] + 0.07, g = skirt(people, "ghost", { kind: "dhoti", top: waist, hem: 0.6 }), { move, skinWeight, skinIndex } = upended(people, "ghost", g, waist);
+    const body = people.at("ghost"), torso = [...new Set(people.index("torso"))], at = g.attributes.position;
+    for (let i = 0; i < at.count; i += 7) {
+      const x = at.getX(i) + move.getX(i), y = at.getY(i) + move.getY(i), z = at.getZ(i) + move.getZ(i), a = Math.atan2(x, z);
+      // How far his body reaches this way at this height.
+      const skin = Math.max(0, ...torso.filter(k => Math.abs(body[k * 3 + 1] - y) < 0.012 && Math.abs(Math.atan2(Math.sin(a - Math.atan2(body[k * 3], body[k * 3 + 2])), Math.cos(a - Math.atan2(body[k * 3], body[k * 3 + 2])))) < 0.08).map(k => Math.hypot(body[k * 3], body[k * 3 + 2])));
+      expect(Math.hypot(x, z)).toBeGreaterThan(skin);
+      expect([0, 1, 2, 3].reduce((sum, c) => sum + skinWeight.getComponent(i, c), 0)).toBeCloseTo(1, 4);
+    }
+    // The end of the cloth goes with his back, not his legs.
+    const legs = ["thighL", "thighR"].map(name => people.names.indexOf(name)), low = Array.from({ length: at.count }, (_, i) => i).filter(i => at.getY(i) < waist - 0.2);
+    expect(low.every(i => [0, 1, 2, 3].reduce((sum, c) => sum + (legs.includes(skinIndex.getComponent(i, c)) ? skinWeight.getComponent(i, c) : 0), 0) < 0.5)).toBe(true);
   });
   it("cross from the left shoulder to the right hip", () => {
     const g = sash(people, "man", { wide: 0.1, off: 0.01 }).attributes.position;

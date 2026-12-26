@@ -87,6 +87,33 @@ export function skirt(people: People, shape: Shape, { kind, top, hem }: Skirt): 
   });
 }
 
+/**
+ * The same skirt when he hangs by his feet. It drops from his waist towards his chest, so it has to go round his belly
+ * and bend with his back, not with his legs. Gives how far each point moves, and the bones that carry it there.
+ */
+export function upended(people: People, shape: Shape, skirt: BufferGeometry, waist: number) {
+  const at = skirt.attributes.position, body = people.at(shape), trunk = [...new Set(people.index("torso"))], rings = new Map<number, number[]>();
+  const ring = (y: number) => {
+    const row = Math.round(y / 0.02);
+    if (!rings.has(row)) rings.set(row, girdle(people, shape, row * 0.02, ["torso"], 0.03));
+    return rings.get(row)!;
+  };
+  const move = new Float32Array(at.count * 3), bones: number[] = [], weights: number[] = [], carry = ["hips", "spine", "chest", "thighL", "thighR"];
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), z = at.getZ(i), drop = waist - at.getY(i), y = waist + drop * 0.9, a = Math.atan2(x, z);
+    const [u, w] = lie(ring(y), a, 0.014 + drop * 0.07), wider = Math.hypot(u, w) > Math.hypot(x, z + drop * 0.1);
+    move.set([wider ? u - x : 0, drop * 1.9, wider ? w - z : drop * 0.1], i * 3);
+    let near = trunk[0], best = Infinity;
+    for (const k of trunk) {
+      const off = (body[k * 3] - u) ** 2 + (body[k * 3 + 1] - y) ** 2 + (body[k * 3 + 2] - w) ** 2;
+      if (off < best) [near, best] = [k, off];
+    }
+    const held = carry.map(name => [people.names.indexOf(name), people.weightOn(near, name)] as const).sort((p, q) => q[1] - p[1]).slice(0, 4), all = held.reduce((sum, [, n]) => sum + n, 0) || 1;
+    held.forEach(([bone, n]) => { bones.push(bone); weights.push(n / all); });
+  }
+  return { move: new BufferAttribute(move, 3), skinIndex: new BufferAttribute(new Uint8Array(bones), 4), skinWeight: new Float32BufferAttribute(weights, 4) };
+}
+
 /** How the legs turn when someone kneels, in radians. */
 export const KNEEL = { thigh: -0.12, shin: 1.68, foot: 0.75, out: 0.08 };
 
