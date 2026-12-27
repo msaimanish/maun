@@ -5,9 +5,10 @@ import { AnswerClip } from "../lib/answer";
 import type { Answer, Riddle } from "../lib/beliefs";
 import { progress } from "../lib/chapters";
 import { homeView, LEAVING, onEyes, type HomeView, type Item } from "../lib/home";
-import { ruleFor, type Mode, type Scene } from "../lib/game";
+import { ruleFor, type Mode, type Scene, type State } from "../lib/game";
 import { keepsake } from "../lib/keepsake";
 import { hasMusic } from "../lib/music";
+import { putOut, record, sayRecord } from "../lib/record";
 import { fetchDetector, saving, whenIdle } from "../lib/preload";
 import { named, type Language } from "../lib/story";
 import { CLOSED } from "../lib/lips";
@@ -103,6 +104,7 @@ export function Stage() {
   const [leaving, setLeaving] = useState(false); // the home screen is going black
   const [pointed, setPointed] = useState<number | null>(null); // the grieving man under the pointer
   const [beliefs, setBeliefs] = useState<string[]>([]); // what he has learned, for the ending card
+  const [went, setWent] = useState(""); // how it went, in a sentence
   const game = useRef<Game | null>(null);
   const homeVoice = useRef<Voice | null>(null); // the wind, music and laugh of the home screen. A tale takes it over
   const quiet = useRef(() => {}); // cancels the laugh that is still to come
@@ -141,11 +143,20 @@ export function Stage() {
     voice.speakIn(language);
     voice.setVolume(voices, forest, music);
     setNight(mode === "second" ? "second" : "begin");
+    setWent("");
     const play = startPlay(mode);
-    let saved = 0;
+    let saved = 0, lost = 0, was: State | null = null;
     const tale = new Tale(voice, now => {
       setView(now);
       progress.reach(now.state.scene);
+      const { state } = now;
+      if (was) lost += putOut(was, state);
+      // Only a whole night counts. The second always begins at its own first scene.
+      if (was && was !== state && (state.scene === "won" || state.scene === "freed") && (!from || from === "secondIntro") && state.mode !== "quick") {
+        setWent(sayRecord(lost, record.get()[state.mode]));
+        record.add(state.mode, lost);
+      }
+      was = state;
       if (from) return; // someone who has heard the clips before would spoil the results
       for (; saved < now.choices.length; saved++) {
         const choice = now.choices[saved];
@@ -432,7 +443,7 @@ export function Stage() {
   const behind = (
     <>
       {theatre}
-      <Settings box={settingsBox} flat={flat} gear={view !== null} onOpen={openSettings} onClose={closed} />
+      <Settings box={settingsBox} flat={flat} gear={view !== null} onKnock={view === null && entered ? () => homeVoice.current?.knock() : undefined} onOpen={openSettings} onClose={closed} />
       <div className="curtain" data-down={leaving} />
     </>
   );
@@ -479,7 +490,7 @@ export function Stage() {
       <div className="words" data-long={(words?.said || words?.en || "").length > 100}>
         {view.over && (quick
           ? <QuickEnding words={words} own={view.attack !== null} language={language} keep={keep} onFull={() => goOn("full")} />
-          : <Ending title={ENDINGS[scene] ?? ""} choices={view.choices} language={language} keep={keep} onHome={home} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
+          : <Ending title={ENDINGS[scene] ?? ""} went={went} choices={view.choices} language={language} keep={keep} onHome={home} onSecondNight={scene === "won" ? () => goOn("second") : undefined} />)}
         {words && !secret && !view.over && (
           <>
             {words.said && <p className="said" lang={language}>{words.said}</p>}

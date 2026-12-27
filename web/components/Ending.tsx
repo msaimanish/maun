@@ -18,13 +18,14 @@ function result({ test, shown, target, picked }: Choice, language: Language): st
   return `The real grief was ${place(target)}. The man you touched, ${place(picked)}, was ${FEELINGS[picked.split("_")[2]]}.`;
 }
 
-type Props = { title: string; choices: Choice[]; language: Language; keep: Keepsake | null; onSecondNight?: () => void; onHome: () => void };
+type Props = { title: string; /** How many torches it cost, or nothing. */ went?: string; choices: Choice[]; language: Language; keep: Keepsake | null; onSecondNight?: () => void; onHome: () => void };
 
 /** How the first or second night ended. A player who wins the first can carry him again. */
-export function Ending({ title, choices, language, keep, onSecondNight, onHome }: Props) {
+export function Ending({ title, went, choices, language, keep, onSecondNight, onHome }: Props) {
   return (
     <div className="ending">
       <h1>{title}</h1>
+      {went && <p className="premise">{went}</p>}
       {choices.length > 0 && (
         <>
           <h2>What your ears told you</h2>

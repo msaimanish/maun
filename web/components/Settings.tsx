@@ -1,7 +1,8 @@
 "use client";
 
-import { useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { BRIGHTEST, DARKEST, DEFAULTS, QUIETEST, settings, type Settings as All } from "../lib/settings";
+import { KNOCKS } from "../lib/knock";
 import { LANGUAGES } from "../lib/story";
 import { Panel } from "./Panel";
 
@@ -42,10 +43,44 @@ export function Pick<K extends keyof All>({ name, label, options, hint }: PickPr
   );
 }
 
-type Props = { box: RefObject<HTMLDialogElement | null>; onOpen: () => void; onClose: () => void; flat: boolean; /** The home screen has its own way in. */ gear: boolean };
+type Props = { box: RefObject<HTMLDialogElement | null>; onOpen: () => void; onClose: () => void; flat: boolean; /** The home screen has its own way in. */ gear: boolean; /** Plays the headphone check, where that is possible. */ onKnock?: () => void };
+
+const never = () => () => {};
+function onFullScreen(tell: () => void) {
+  document.addEventListener("fullscreenchange", tell);
+  return () => document.removeEventListener("fullscreenchange", tell);
+}
+/** iPhones can't show a page in full screen, so there the choice is left out. */
+function FullScreen() {
+  const can = useSyncExternalStore(never, () => document.fullscreenEnabled === true, () => false);
+  const on = useSyncExternalStore(onFullScreen, () => document.fullscreenElement !== null, () => false);
+  if (!can) return null;
+  return (
+    <button type="button" className="again" onClick={() => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>
+      {on ? "Leave full screen" : "Full screen"}
+    </button>
+  );
+}
+
+/** Says which ear each knock should be in, while it plays. */
+function Headphones({ onKnock }: { onKnock: () => void }) {
+  const [step, setStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (step === null) return;
+    const timer = setTimeout(() => setStep(step + 1), step < KNOCKS.length - 1 ? (KNOCKS[step + 1].at - KNOCKS[step].at) * 1000 : 1000);
+    return () => clearTimeout(timer);
+  }, [step]);
+  const playing = step !== null && step < KNOCKS.length;
+  return (
+    <div className="headphones">
+      <button type="button" className="again" disabled={playing} onClick={() => { onKnock(); setStep(0); }}>Check your headphones</button>
+      <p role="status">{playing ? (KNOCKS[step].side < 0 ? "Left ear" : "Right ear") : step === null ? "" : "If they were the wrong way round, swap them."}</p>
+    </div>
+  );
+}
 
 /** The tale waits while this is open, and nothing the player says counts. */
-export function Settings({ box, onOpen, onClose, flat, gear }: Props) {
+export function Settings({ box, onOpen, onClose, flat, gear, onKnock }: Props) {
   const { language } = useSettings();
   return (
     <>
@@ -59,6 +94,7 @@ export function Settings({ box, onOpen, onClose, flat, gear }: Props) {
         <Slider name="voices" label="Betaal's voice" min={QUIETEST} max={1} />
         <Slider name="forest" label="Wind and footsteps" min={0} max={1} />
         <Slider name="music" label="Music" min={0} max={1} />
+        {onKnock && <Headphones onKnock={onKnock} />}
         {language !== "en" && <Pick name="words" label="Words on screen" options={[["both", `${LANGUAGES[language].label} and English`], ["english", "English only"]]} />}
         <Pick name="large" label="Size of the words" options={[[false, "Normal"], [true, "Large"]]} />
         {!flat && (
@@ -72,6 +108,7 @@ export function Settings({ box, onOpen, onClose, flat, gear }: Props) {
           </>
         )}
         <div className="ends">
+          <FullScreen />
           <button type="button" className="again" onClick={() => settings.set({ ...DEFAULTS, language: settings.get().language })}>Reset</button>
           <button type="button" className="done" onClick={() => box.current?.close()}>Done</button>
         </div>

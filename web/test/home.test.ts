@@ -132,17 +132,17 @@ describe("the home screen's black", () => {
 });
 
 describe("while nobody touches anything", () => {
-  it("something small happens every 10 to 15 seconds", () => {
+  it("something small happens every 7 to 11 seconds", () => {
     const starts: number[] = [];
     for (let t = 0, was = false; t < 200; t += 0.05) {
       const now = happeningAt(t) !== null;
       if (now && !was) starts.push(t);
       was = now;
     }
-    expect(starts[0]).toBeCloseTo(10, 0);
+    expect(starts[0]).toBeCloseTo(5, 0);
     starts.slice(1).forEach((t, i) => {
-      expect(t - starts[i]).toBeGreaterThan(9.9);
-      expect(t - starts[i]).toBeLessThan(15.1);
+      expect(t - starts[i]).toBeGreaterThan(6.9);
+      expect(t - starts[i]).toBeLessThan(11.1);
     });
   });
 

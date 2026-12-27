@@ -161,7 +161,7 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - `lib/staging.ts` says who stands where for every line. It has no 3D code in it, so it can be tested.
 - **The picture must never give away a test.** The three grieving men are identical, and every whispered word gets the same scene.
 - Losing a torch makes the whole forest darker. Winning brings the morning.
-- White words with torchlight as the only colour, one typeface. If a browser can't draw 3D, the words appear on a black page and the game still works.
+- White words with torchlight as their only colour, one typeface. The night behind them is indigo and wine red, like dyed cloth. Manish asked for richer colours on 27 December. The tales get half of it, so faces and clothes keep their own. If a browser can't draw 3D, the words appear on a black page and the game still works.
 - The screen doesn't repeat the rules. Betaal gives them in the intro, and Manish removed "Stay silent" and "Speak now" on 26 December. A line at the bottom appears only for what the player couldn't know, such as being offline, needing headphones or having no microphone.
 - Slow devices get fewer pixels, and anyone who asks for reduced motion gets a still camera.
 - One settings panel, which Manish asked for on 26 December: the volume of the voices, the forest and the music, Betaal's words with English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
@@ -177,10 +177,12 @@ create table choices (id bigserial primary key, play_id uuid not null references
 
 On 26 December Manish asked for a home screen that feels like a game's title screen, not a slide. The 3D forest is the picture, and the interface is only words over its dark side. `lib/home.ts` holds the menu's choices and says what the world shows for each. The world reads that as `moment.home`.
 
-1. **Loading.** Black, with the name and three torches that light with the real progress.
+1. **Loading.** The word मौन fills with fire as far as the loading has really got, a bar says the same in numbers, and three torches light on the way. One line at a time says how to play. Every movement here is a change of position or opacity, which the browser can animate while the page is busy. The menu opens as soon as the home screen can be drawn. The people for the tales are finished behind it.
 2. **The gate.** When everything is ready, the torches stay lit and the screen invites the player in: "Put on headphones, then touch anywhere or press any key." Browsers allow no sound before a tap, so this one starts it. The black lifts over 1.5 seconds. Someone coming back from a tale doesn't see the gate again.
 3. **The menu.** Begin, Quick Play, The second night, Chapters, Settings and About. A small flame marks one choice and a few words beside it say what it is. The mouse, the arrow keys, Tab and Enter all work, and a finger needs one tap. The world answers whatever the player points at and rests when they stop. Until the first night is won, the second is shown closed, with the reason. Chapters appear once one is reached.
 4. **Leaving.** The menu fades and the scene goes black over 1.2 seconds, then the tale starts from the black. If the browser asks for the microphone, that step waits over the scene first, and "Play without it" is always there.
+
+**Small life.** Marigold petals fall, fireflies blink and fire wakes in the cracks of the stone word. Every 7 to 11 seconds something small happens: a shooting star, a bat, a gust, far lightning or a tilt of his head. The cold second night has no petals and no fire.
 
 **What the player is told, and where.**
 
@@ -215,6 +217,14 @@ Betaal speaks Hindi, English or Telugu, chosen on the first screen. Manish asked
 - The words that rhyme in Telugu aren't the Hindi ones, so `web/lib/story.ts` also says what they mean.
 - A live attack in Telugu follows the Hindi rules: Telugu script only, the familiar "నువ్వు", the same lengths and the same checks. The code also refuses the polite "మీరు".
 - Telugu letters come from Tiro Telugu, the sister of the Hindi typeface. The browser fetches it only when there is Telugu on the screen.
+
+## Small upgrades
+
+Manish asked for more on 27 December. None of these sends anything.
+
+- **Your best night.** The ending says how many torches he put out, next to the player's best night. A torch counts whether a voice or an answer without a reason lost it. Only whole nights count, and the record stays in the browser.
+- **Headphone check.** In Settings on the home screen, a knock by the left ear and then the right, while the screen says which. The game is played by ear, and he whispers on one side.
+- **Full screen.** In Settings, wherever the browser allows it.
 
 ## Chapters and the ending card
 

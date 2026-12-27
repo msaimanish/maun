@@ -251,18 +251,20 @@ export function forest(surfaces: Surfaces): Forest {
 export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
   return new Mesh(new SphereGeometry(90, 40, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() }, rim: { value: 0.996 }, flash: { value: 0 } },
+    uniforms: { dawn: { value: 0 }, time: { value: 0 }, moon: { value: new Vector3(0.16, 0.2, -1).normalize() }, rim: { value: 0.996 }, flash: { value: 0 }, rich: { value: 0 }, star: { value: -1 } },
     vertexShader: `varying vec3 vWay; void main(){ vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-    fragmentShader: `uniform float dawn, time, rim, flash; uniform vec3 moon; varying vec3 vWay;
+    fragmentShader: `uniform float dawn, time, rim, flash, rich, star; uniform vec3 moon; varying vec3 vWay;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float a=hash(vec3(i,1.)), b=hash(vec3(i+vec2(1,0),1.)), c=hash(vec3(i+vec2(0,1),1.)), d=hash(vec3(i+vec2(1,1),1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
       void main(){
         vec3 d = normalize(vWay); float h = clamp(d.y, 0., 1.);
         vec3 night = mix(vec3(.022,.062,.085), vec3(.004,.008,.024), pow(h,.45));
         vec3 day = mix(vec3(1.5,.52,.16), vec3(.16,.2,.42), pow(h,.42));
+        // Indigo above and wine red where it meets the trees, like dyed cloth.
+        night = mix(night, mix(mix(vec3(.118,.032,.058), vec3(.032,.032,.105), smoothstep(0.,.3,h)), vec3(.008,.008,.04), smoothstep(.22,.9,h)), rich);
         vec3 cell = floor(d*170.); float s = hash(cell);
-        float star = step(.9978, s) * (1.-smoothstep(.12,.5,length(fract(d*170.)-.5))) * (.5+.5*sin(time*2.+s*900.));
-        night += star * vec3(.75,.85,1.) * smoothstep(.04,.3,h);
+        float twinkle = step(.9978, s) * (1.-smoothstep(.12,.5,length(fract(d*170.)-.5))) * (.5+.5*sin(time*2.+s*900.));
+        night += twinkle * vec3(.75,.85,1.) * smoothstep(.04,.3,h);
         float m = dot(d, moon), small = .004/(1.-rim), disc = smoothstep(rim-.0002,rim+.0002,m);
         vec2 face = (d.xy-moon.xy)*30.*sqrt(small)+7.; float seas = noise(face)*.5 + noise(face*2.3)*.26 + noise(face*6.1)*.15 + noise(face*14.)*.09; seas += (noise(face*31.)-.5)*.1*(1.-min(1.,small));
         float edge = clamp((1.-m)/(1.-rim+.0001), 0., 1.); // it darkens towards its rim, because it's a ball
@@ -273,9 +275,12 @@ export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
         float puff = noise(drift)*.5 + noise(drift*2.1+4.)*.27 + noise(drift*4.3+9.)*.15 + noise(drift*9.1)*.08;
         float cloud = smoothstep(.46,.74, puff) * smoothstep(.36,.08,abs(d.y-.17));
         night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.34,.25,.15)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*mix(.8,.8*small,disc));
+        // A shooting star, through the open sky beside the word: a bright head with a tail that thins out behind it.
+        if (star >= 0.) { vec2 run = normalize(vec2(-.75,-.66)), off = d.xy - vec2(-.043,.344) - run*star*.24; float along = dot(off, -run), side = abs(dot(off, vec2(-run.y, run.x)));
+          night += vec3(1.9,1.7,1.3) * smoothstep(max(.0003,.0022*(1.-along/.12)),0.,side) * smoothstep(-.004,.0,along) * pow(max(0., 1.-along/.12), 2.) * smoothstep(0.,.12,star) * smoothstep(1.,.85,star) * step(0.,-d.z); }
         // Far trees along the horizon, so the forest never seems to end.
         float way = atan(d.x, d.z), tops = .012 + .036*noise(vec2(way*9.,2.)) + .026*noise(vec2(way*31.,5.)) + .012*noise(vec2(way*110.,8.));
-        float wood = smoothstep(tops+.006, tops-.006, d.y); night = mix(night, vec3(.006,.017,.022) + vec3(.012,.026,.03)*smoothstep(.09,-.02,d.y), wood);
+        float wood = smoothstep(tops+.006, tops-.006, d.y); night = mix(night, mix(vec3(.006,.017,.022), vec3(.012,.008,.024), rich) + mix(vec3(.012,.026,.03), vec3(.04,.014,.032), rich)*smoothstep(.09,-.02,d.y), wood);
         vec3 sun = day + vec3(3.2,1.7,.6)*pow(max(dot(d, normalize(vec3(0.,.09,-1.))),0.),260.) + vec3(.7,.25,.05)*pow(max(dot(d, normalize(vec3(0.,.05,-1.))),0.),9.);
         sun += vec3(.5,.18,.12)*cloud*.6; sun = mix(sun, vec3(.3,.12,.07), wood*.8);
         night += flash*vec3(.3,.42,.6)*(.25+.75*puff)*(1.-wood)*exp(-pow((way-2.85)*1.6, 2.)); // far lightning, inside the clouds

@@ -1,4 +1,5 @@
 import { ember } from "../lib/ember";
+import { knock, KNOCKS } from "../lib/knock";
 import { afterPause } from "../lib/laugh";
 import { music, MUSIC_RATE } from "../lib/music";
 import { place } from "../lib/place";
@@ -134,6 +135,17 @@ export class Voice implements Player {
 
   stop() {
     this.end();
+  }
+
+  /** Knocks by the left ear and then the right one. It ignores the volume of the forest, or a quiet forest would fail the check. */
+  knock() {
+    const { sampleRate, currentTime } = this.context, sound = knock(sampleRate), buffer = this.context.createBuffer(1, sound.length, sampleRate);
+    buffer.copyToChannel(sound, 0);
+    for (const { at, side } of KNOCKS) {
+      const source = new AudioBufferSourceNode(this.context, { buffer });
+      source.connect(new StereoPannerNode(this.context, { pan: side })).connect(this.context.destination);
+      source.start(currentTime + at);
+    }
   }
 
   pause() {

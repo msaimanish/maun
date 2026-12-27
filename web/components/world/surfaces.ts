@@ -70,14 +70,14 @@ type Name = keyof typeof RECIPES;
 export type Surfaces = Record<Name, { map: Texture; normalMap: Texture }> & { dispose(): void };
 
 /** Draws every rough surface once, on the graphics card, when the game opens. So only the skin needs picture files. */
-export function bake(renderer: WebGLRenderer): Surfaces {
+export async function bake(renderer: WebGLRenderer): Promise<Surfaces> {
   const scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), square = new Mesh(new PlaneGeometry(2, 2));
   const textures: Texture[] = [], made = {} as Surfaces, sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   scene.add(square);
   square.frustumCulled = false;
   for (const name of Object.keys(RECIPES) as Name[]) {
     const { size: [w, h], bump, code } = RECIPES[name];
-    const draw = (main: string, colour: boolean) => {
+    const draw = async (main: string, colour: boolean) => {
       const colorSpace = colour ? SRGBColorSpace : NoColorSpace, target = new WebGLRenderTarget(w, h, { depthBuffer: false, colorSpace });
       const material = new ShaderMaterial({
         depthTest: false, depthWrite: false, uniforms: { size: { value: new Vector2(w, h) } },
@@ -87,10 +87,11 @@ export function bake(renderer: WebGLRenderer): Surfaces {
       square.material = material;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
       material.dispose();
       // Read back once, because only an ordinary texture can be reused at several sizes.
       const pixels = new Uint8Array(w * h * 4);
-      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+      await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h, pixels); // the page keeps moving meanwhile
       target.dispose();
       const texture = Object.assign(new DataTexture(pixels, w, h), {
         colorSpace, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: sharp, needsUpdate: true,
@@ -100,12 +101,11 @@ export function bake(renderer: WebGLRenderer): Surfaces {
     };
     const slope = (bump * 512) / 100;
     made[name] = {
-      map: draw("gl_FragColor = vec4(surface(vUv).rgb, 1.);", true),
-      normalMap: draw(`vec2 e = 1.5/size; float x = surface(vUv+vec2(e.x,0.)).a - surface(vUv-vec2(e.x,0.)).a, y = surface(vUv+vec2(0.,e.y)).a - surface(vUv-vec2(0.,e.y)).a;
+      map: await draw("gl_FragColor = vec4(surface(vUv).rgb, 1.);", true),
+      normalMap: await draw(`vec2 e = 1.5/size; float x = surface(vUv+vec2(e.x,0.)).a - surface(vUv-vec2(e.x,0.)).a, y = surface(vUv+vec2(0.,e.y)).a - surface(vUv-vec2(0.,e.y)).a;
         gl_FragColor = vec4(normalize(vec3(-x*${slope.toFixed(2)}, -y*${slope.toFixed(2)}, 1.))*.5+.5, 1.);`, false),
     };
   }
-  renderer.setRenderTarget(null);
   square.geometry.dispose();
   made.dispose = () => textures.forEach(t => t.dispose());
   return made;

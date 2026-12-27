@@ -24,6 +24,7 @@ import { limb, points } from "./shape";
 import { bake, fabric, type Surfaces } from "./surfaces";
 import { blinkAt, FOV, glanceAt, Home, WORD_Z } from "./home";
 import { HomeSet } from "./homeSet";
+import { rest, Warmer } from "./warmer";
 
 export type Moment = {
   line: string | null;
@@ -68,7 +69,7 @@ const LAMPS = 18, rad = MathUtils.degToRad;
 const HOME_TORCHES: [x: number, z: number][] = [[TREE[0] + 3, -0.1], [TREE[0] + 3.7, -1.9], [TREE[0] - 3.4, -1.6]];
 const HOME_MOON = new Vector3(0.34, 0.23, -1).normalize(), HOME_RIM = 0.991;
 const STALE = 5; // after this long without moving, the pointer is forgotten
-const NIGHT = new Color("#0a1c24"), ICE = new Color("#6aa9e6"), MORNING = new Color("#c9764a");
+const NIGHT = new Color("#0a1c24"), DUSK = new Color("#1c0f26"), VIOLET = new Color("#a48cf0"), ICE = new Color("#6aa9e6"), MORNING = new Color("#c9764a");
 
 type Travelling = Flight & { spot: HeadSpot | undefined; lands: boolean };
 
@@ -123,18 +124,34 @@ export class World {
   private sharpness = new Sharpness(1);
   private ready = false;
   private turn = 0;
+  private sharpen = false; // the next cut may draw more pixels
   private jumped = true; // the scene has changed since the last picture
   private picture: Picture;
   private size = new Vector2(1, 1);
   private watcher: ResizeObserver;
 
-  /** Throws if the browser can't draw 3D. */
-  constructor(private canvas: HTMLCanvasElement, private options: Options) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  /** Builds the world a piece at a time, so the page never freezes. It fails if the browser can't draw 3D, and stops early if nobody wants it any more. */
+  static async open(canvas: HTMLCanvasElement, options: Options, unwanted: () => boolean): Promise<World | null> {
+    const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; // asking costs time
+    const surfaces = await bake(renderer);
+    await rest();
+    const woods = forest(surfaces);
+    await rest();
+    const betaal = new BetaalDoll(surfaces, options.people);
+    await rest();
+    if (!unwanted()) return new World(canvas, options, { renderer, surfaces, forest: woods, betaal });
+    surfaces.dispose();
+    renderer.dispose();
+    return null;
+  }
+
+  private constructor(private canvas: HTMLCanvasElement, private options: Options, made: { renderer: WebGLRenderer; surfaces: Surfaces; forest: Forest; betaal: BetaalDoll }) {
     this.picture = options.picture;
-    this.surfaces = bake(this.renderer);
-    this.betaal = new BetaalDoll(this.surfaces, options.people);
-    this.forest = forest(this.surfaces);
+    this.renderer = made.renderer;
+    this.surfaces = made.surfaces;
+    this.betaal = made.betaal;
+    this.forest = made.forest;
     this.lens = new Lens(this.scene, this.camera);
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -147,15 +164,16 @@ export class World {
     const { setSize } = this.bloom;
     this.bloom.setSize = (w, h) => setSize.call(this.bloom, w / 2, h / 2);
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, brightness: { value: 1 }, fade: { value: 1 }, dawn: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, brightness: { value: 1 }, fade: { value: 1 }, dawn: { value: 0 }, rich: { value: 0 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, fade, dawn, brightness; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, fade, dawn, brightness, rich; varying vec2 vUv;
         void main(){ gl_FragColor = texture2D(tDiffuse, vUv);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           vec3 c = pow(gl_FragColor.rgb, vec3(1./brightness)); vec2 q = vUv-.5;
           float grey = dot(c, vec3(.3,.59,.11));
-          c = mix(c, c*vec3(.86,1.04,1.1), (1.-smoothstep(0.,.35,grey))*(1.-dawn)*.8);
+          c = mix(c, c*mix(vec3(.86,1.04,1.1), vec3(1.,.93,1.2), rich), (1.-smoothstep(0.,.35,grey))*(1.-dawn)*.8);
+          c = mix(vec3(grey), c, 1.+.13*rich) * mix(vec3(1.), vec3(1.05,1.,.93), rich*smoothstep(.3,.8,grey));
           c *= mix(1., smoothstep(.98,.28,length(q*vec2(1.,.92))), .8);
           c += (fract(sin(dot(vUv*vec2(913.7,517.3)+fract(time)*7., vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
           gl_FragColor = vec4(c*(1.-fade), 1.); }`,
@@ -242,8 +260,9 @@ export class World {
     window.addEventListener("keydown", this.hurry);
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
+    this.warmer = new Warmer(this.renderer, this.scene, [this.moon, this.key, this.hemi, this.flash, ...this.torches.map(t => t.light)]);
     this.adjust(options.picture);
-    this.frame = requestAnimationFrame(this.tick);
+    void this.build();
   }
 
   /** Applies the player's settings. "auto" starts sharp, and watchSpeed eases it off if it has to. */
@@ -276,39 +295,58 @@ export class World {
     this.resize();
   }
 
-  /** Builds one person or thing in each frame, so the loading screen keeps moving. */
-  private build() {
-    const all = EVERYONE.length + THINGS.length + 2, name = EVERYONE.find(n => !this.dolls.has(n)), thing = THINGS.find(n => !this.things.has(n));
-    if (name) this.doll(name);
-    else if (thing) this.thing(thing);
-    else if (!this.preparing) {
-      this.preparing = true;
-      void this.lens.prepare(this.renderer).catch(() => {}).then(() => { this.prepared = true; });
-    } else if (this.prepared) {
-      this.step(0.001); // puts everything in its place
-      this.unveil();
-      this.pace();
-      this.ready = true;
-      this.last = 0;
+  /**
+   * Gets the home screen ready and makes the people for the tales meanwhile. The menu opens as soon as the home screen can
+   * be drawn, and the people are prepared behind it, the King first.
+   */
+  private async build() {
+    const { warmer, options, scene, bloom, known } = this, unwanted = () => this.gone, all = [...EVERYONE, ...THINGS], home = Warmer.drawable(scene);
+    warmer.prepare(scene);
+    warmer.effects([this.lens.material, bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial], this.grade.material);
+    const parts = new Map<Name | Prop, Object3D[]>();
+    for (const [i, name] of all.entries()) {
+      await rest();
+      if (this.gone) return;
+      if (i < EVERYONE.length) {
+        const { root, head } = this.doll(name as Name);
+        parts.set(name, [root, head]);
+      } else parts.set(name, [this.thing(name as Prop).root]);
+      options.onPeople(((i + 1) / all.length) * 0.45);
     }
-    this.options.onPeople(this.ready ? 1 : (this.dolls.size + this.things.size + Number(this.prepared)) / all);
-  }
-  private preparing = false;
-  private prepared = false;
+    await warmer.ready(share => options.onPeople(0.45 + share * 0.45), unwanted);
+    for (let i = 0; i < home.length; i += 12) {
+      await rest();
+      if (this.gone) return;
+      warmer.draw(home.slice(i, i + 12));
+      options.onPeople(0.9 + (i / home.length) * 0.09);
+    }
+    this.step(0.001); // puts everything in its place
+    this.pace();
+    this.jumped = this.ready = true;
+    this.frame = requestAnimationFrame(this.tick);
+    options.onPeople(1);
 
-  /** Draws everything once behind the loading screen, hidden things too. Otherwise the picture would freeze when each first appears. */
-  private unveil() {
-    const hidden: Object3D[] = [], culled: Object3D[] = [];
-    this.scene.traverse(o => {
-      if (!o.visible) hidden.push(o);
-      if (o.frustumCulled) culled.push(o);
-      o.visible = true;
-      o.frustumCulled = false;
-    });
-    this.draw(true);
-    hidden.forEach(o => { o.visible = false; });
-    culled.forEach(o => { o.frustumCulled = true; });
+    for (const name of all) {
+      for (const part of parts.get(name)!) {
+        await rest(20);
+        if (this.gone) return;
+        warmer.prepare(part);
+      }
+      await warmer.ready(() => {}, unwanted);
+      const things = parts.get(name)!.flatMap(Warmer.drawable);
+      for (let i = 0; i < things.length; i += 8) {
+        await rest(20);
+        if (this.gone) return;
+        warmer.draw(things.slice(i, i + 8));
+        this.jumped = true; // that used the shadows
+      }
+      known.add(name);
+    }
   }
+  private gone = false;
+  /** Who and what can be drawn without a pause. The others stay out of sight. */
+  private known = new Set<Name | Prop>();
+  private warmer: Warmer;
 
   /** The two shadows take turns, because nobody can see that each is one frame old. */
   private draw(both = this.jumped) {
@@ -328,6 +366,7 @@ export class World {
   }
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.frame);
     window.removeEventListener("pointermove", this.follow);
     window.removeEventListener("pointerdown", this.hurry);
@@ -341,6 +380,7 @@ export class World {
     });
     this.surfaces.dispose();
     this.lens.dispose();
+    this.warmer.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }
@@ -418,7 +458,6 @@ export class World {
     this.frame = requestAnimationFrame(this.tick);
     const passed = this.last ? now - this.last : 16;
     this.last = now;
-    if (!this.ready) return this.build();
     this.watchSpeed(passed);
     // Small steps, so the story keeps up with the voices even when drawing is slow.
     for (let left = Math.min(0.6, passed / 1000); left > 0.001; left -= 0.05) this.step(Math.min(0.05, left));
@@ -429,7 +468,9 @@ export class World {
   private watchSpeed(ms: number) {
     if (ms > 250 || this.picture.graphics === "best") return; // in the background, or asked for the best
     const change = this.sharpness.frame(ms);
-    if (change === "size") this.resize();
+    // Growing takes a moment, so it waits for a cut, where nobody can see it.
+    if (change === "size" && this.sharpness.ratio > this.renderer.getPixelRatio()) this.sharpen = true;
+    else if (change === "size") this.resize();
     else if (change && this.lens.fine) this.lens.fine = false;
     else if (change) this.bloom.enabled = false;
   }
@@ -440,6 +481,8 @@ export class World {
     const cut = scene.place !== this.place || Boolean(home) !== this.atHome;
     if (cut) {
       this.jumped = true;
+      if (this.sharpen) this.resize();
+      this.sharpen = false;
       this.fade = this.place ? 1 : this.fade;
       this.held = this.atHome && !home ? 1.5 : 0;
       this.atHome = Boolean(home);
@@ -466,6 +509,7 @@ export class World {
     home.step(dt, seen);
     this.homeSet.fit(aspect);
     this.homeSet.update(dt, time, home.mood, home.lightning, home.bat);
+    this.sky.material.uniforms.star.value = home.star;
     this.fade = home.black;
   }
 
@@ -503,6 +547,7 @@ export class World {
       doll.tells = name === lead;
       doll.calm = this.picture.calm;
       doll.update(dt, this.time, Boolean(spot?.walks));
+      if (!this.known.has(name)) doll.root.visible = false;
       const man = SUITORS.indexOf(name);
       if (man >= 0) {
         const lit = grieving && this.moment.lit === man;
@@ -653,7 +698,7 @@ export class World {
         thing.root.position.z = damp(thing.root.position.z, at[1], 3, dt);
       }
       thing.size = cut ? (at ? 1 : 0) : damp(thing.size, at ? 1 : 0, 3.4, dt);
-      thing.root.visible = thing.size > 0.02;
+      thing.root.visible = thing.size > 0.02 && this.known.has(name);
       if (name === "temple" || name === "eyes") thing.root.position.y = name === "temple" ? (thing.size - 1) * 4.6 : 0;
       else thing.root.scale.setScalar(thing.size);
       if (thing.root.visible) thing.update?.(this.time, dt);
@@ -731,10 +776,14 @@ export class World {
       this.sky.material.uniforms.flash.value = 0;
     }
     if (this.atHome) this.lightHome();
+    // The night is indigo and wine. The tales get half of it, so faces and clothes keep their own colours.
+    const rich = this.atHome ? 1 - 0.75 * this.home.mood.cold.at : 0.5 * (1 - this.dawn);
+    this.sky.material.uniforms.rich.value = this.grade.uniforms.rich.value = rich;
+    this.moon.color.lerp(VIOLET, rich * 0.4);
     this.sky.material.uniforms.dawn.value = this.dawn;
     this.sky.material.uniforms.time.value = time;
     const fog = this.scene.fog as FogExp2;
-    fog.color.copy(NIGHT).lerp(MORNING, this.dawn);
+    fog.color.copy(NIGHT).lerp(DUSK, rich * 0.8).lerp(MORNING, this.dawn);
     fog.density = 0.043 - this.dawn * 0.02;
     const { drawn, warm } = this.muggu.material.uniforms;
     drawn.value = cut ? 0 : damp(drawn.value, near, 0.9, dt);

@@ -127,6 +127,21 @@ body {
   margin-top: 0.35rem;
   color: #c9c1b4;
 }
+.headphones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1rem;
+}
+.headphones .again {
+  margin: 0;
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.settings .headphones p {
+  color: var(--flame);
+}
 .slider {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -485,12 +500,14 @@ body {
 .torch {
   position: relative;
 }
-.torch svg {
+.torch .wood {
   height: 100%;
   overflow: visible;
 }
-.torch svg .flames {
-  transform-origin: 30px 75px;
+.torch .flames {
+  position: absolute;
+  inset: 0 0 auto;
+  transform-origin: 50% 50%;
   transition: transform 0.12s ease-out;
 }
 .torches[data-stirred="true"] .flames {
@@ -518,7 +535,11 @@ body {
   fill: #2b1a10;
 }
 .flame {
-  transform-origin: 30px 75px;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transform-origin: 50% 93.75%; /* the foot of the fire */
+  will-change: transform;
   animation: flicker 1.7s ease-in-out infinite alternate;
   transition: opacity 0.4s;
 }
@@ -554,7 +575,7 @@ body {
   100% { opacity: 0; transform: translateY(-20px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flame, .torch[data-lit="false"] .smoke { animation: none; }
+  .flame, .heat, .sparks i, .torch[data-lit="false"] .smoke { animation: none; }
   .glow, .flame { transition: none; }
 }
 /* The 3D world fills the page. The words sit below the actors, like subtitles. */
@@ -693,7 +714,7 @@ body {
   font-size: 1.5rem;
 }
 
-/* The loading screen. Its torches light one by one, then it waits for a tap and lifts off the forest. */
+/* The loading screen. Fire climbs the word, then it waits for a tap and lifts off the forest. */
 .loading {
   position: absolute;
   z-index: 2;
@@ -701,10 +722,10 @@ body {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: clamp(0.75rem, 3dvh, 1.5rem);
   padding: 1rem 1.5rem;
+  overflow: hidden;
   text-align: center;
-  background: #000;
+  background: radial-gradient(120% 75% at 50% 112%, #4a1420, #1d0d24 42%, #070610 78%, #000);
   transition: opacity 1.5s ease, visibility 0s 1.5s;
 }
 .loading[data-ready="true"] {
@@ -715,19 +736,101 @@ body {
   visibility: hidden;
   pointer-events: none;
 }
-.loading .name {
-  font-size: clamp(3.25rem, 2rem + 9dvh, 7rem);
-  line-height: 1;
-}
 .presents {
-  margin-bottom: 0.6rem;
   font-size: 1.125rem;
-  color: #c9c1b4;
+  color: #d9c9c0;
   animation: appear 1.6s ease-out 0.3s backwards;
+}
+.burning {
+  position: relative;
+  margin-bottom: -0.3em;
+  font-size: clamp(5rem, 27dvh, 15rem);
+  line-height: 1.5;
+}
+.burning p {
+  padding: 0 0.08em; /* the line on top is wider than the letters */
+  color: #3b2430;
+}
+/* Two layers slide in opposite directions by the same amount, so the fire rises and the letters stay where they are. */
+.risen, .risen p {
+  transition: transform 0.6s ease-out;
+  will-change: transform;
+}
+.risen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateY(var(--rest));
+}
+.risen p {
+  color: transparent;
+  background: linear-gradient(0deg, #8f1d14 22%, var(--ember) 36%, var(--flame) 58%, var(--core) 80%);
+  background-clip: text;
+  transform: translateY(calc(-1 * var(--rest)));
+}
+.heat {
+  position: absolute;
+  z-index: -1;
+  inset: -20% -35%;
+  background: radial-gradient(closest-side, rgb(217 72 15 / 0.42), rgb(143 29 60 / 0.16) 55%, transparent);
+  animation: breathe 2.8s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from { opacity: 0.45; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.05); }
+}
+.sparks {
+  position: absolute;
+  inset: 0;
+}
+.sparks i {
+  position: absolute;
+  left: var(--x);
+  bottom: 22%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--flame);
+  box-shadow: 0 0 10px 2px rgb(217 72 15 / 0.8);
+  opacity: 0;
+  animation: rise var(--slow) linear var(--wait) infinite;
+}
+@keyframes rise {
+  0% { opacity: 0; transform: none; }
+  15% { opacity: 1; }
+  70% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(var(--drift), clamp(-17rem, -34dvh, -9rem)) scale(0.3); }
+}
+.loading .name {
+  font-size: clamp(1.5rem, 1rem + 2dvh, 2.25rem);
+  line-height: 1.2;
+  color: var(--core);
+}
+@media (max-height: 30rem) {
+  .loading :is(.presents, .name, .torches) { display: none; }
+}
+/* What to do, one line at a time. */
+.how {
+  display: grid;
+  margin-top: 1.5rem;
+  font-size: 1.125rem;
+  color: #e6dad2;
+}
+.how li {
+  grid-area: 1 / 1;
+  opacity: 0;
+  animation: turn 12s linear infinite;
+}
+.how li:nth-child(2) { animation-delay: 4s; }
+.how li:nth-child(3) { animation-delay: 8s; }
+@keyframes turn {
+  0% { opacity: 0; }
+  4%, 30% { opacity: 1; }
+  34%, 100% { opacity: 0; }
 }
 /* Both take the same room, so nothing jumps when it's ready. */
 .progress, .invite {
-  min-height: 7.5rem;
+  min-height: 9rem;
 }
 .progress {
   width: min(24rem, 80vw);
@@ -798,7 +901,8 @@ body {
 .stage .loading .torches {
   position: static;
   width: 15rem;
-  height: clamp(5rem, 19dvh, 8rem);
+  height: clamp(3.5rem, 13dvh, 6.5rem);
+  margin: clamp(0.5rem, 2.5dvh, 1.5rem) 0;
 }
 .stage .loading .glow {
   display: block;
@@ -863,6 +967,7 @@ body {
   animation: arrive 0.7s ease-out calc(0.45s + var(--n, 0) * 0.07s) backwards;
 }
 .menu header h1 {
+  color: var(--core);
   font-size: 3.4em;
   line-height: 1;
 }
@@ -947,23 +1052,25 @@ body {
 }
 .mark {
   position: absolute;
-  left: -1.75em;
+  left: -2em;
   top: 50%;
-  width: 1.05em;
-  overflow: visible;
-  filter: drop-shadow(0 0 0.5em rgb(217 72 15 / 0.9));
+  width: 1.45em;
   opacity: 0;
   transform: translateY(-50%) scale(0.3, 0);
   transform-origin: 50% 100%;
   transition: transform 0.2s ease-in, opacity 0.2s;
 }
+.mark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.6em;
+  background: radial-gradient(closest-side, rgb(217 72 15 / 0.75), transparent);
+}
 [data-marked="true"] .mark {
   opacity: 1;
   transform: translateY(-58%) scale(1.15);
   transition: transform 0.28s cubic-bezier(0.2, 1.5, 0.5, 1), opacity 0.1s;
-}
-.mark .flame {
-  transform-origin: 30px 75px;
 }
 .menu fieldset {
   --n: 7;

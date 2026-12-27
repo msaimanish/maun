@@ -9,9 +9,9 @@ export const sharper = (now: number, frame: number, least: number) =>
   Math.max(least, now * Math.min(0.9, Math.max(0.6, Math.sqrt(17 / frame))));
 
 /** The sharpness to start with, from how long one frame took. About a third of a frame costs the same at any size,
- *  and 11 of the 16 milliseconds leave room for busier scenes. */
+ *  and 9 of the 16 milliseconds leave room for the page and for busier scenes. */
 export const fitting = (ms: number, at: number, full: number) =>
-  Math.min(full, Math.max(0.8, at * Math.sqrt(Math.max(0, (11 / ms - 1 / 3) * 1.5))));
+  Math.min(full, Math.max(0.8, at * Math.sqrt(Math.max(0, (9 / ms - 1 / 3) * 1.5))));
 
 /** Picks how sharp the picture is, from how long the frames take. */
 export class Sharpness {

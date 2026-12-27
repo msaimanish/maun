@@ -314,7 +314,7 @@ export class Doll {
     person.crown(new Mesh(once(`head ${shape}`, () => people.cut(shape, whole, { moves: [...MOVES, "nod"], face: true })), skin), true, true);
     person.crown(new Mesh(once(`teeth ${shape}`, () => people.cut(shape, people.index("teeth"), { moves: MOVES, face: true, push: (_, p) => p.add(v(0, 0, -0.0028)) })), new MeshPhysicalMaterial({ color: "#cfc2a6", roughness: 0.3, clearcoat: 0.6 })), true);
     person.crown(new Mesh(once(`tongue ${shape}`, () => people.cut(shape, people.index("tongue"), { moves: MOVES, face: true })), new MeshStandardMaterial({ color: "#6e2620", roughness: 0.45 })), true);
-    person.crown(new Mesh(once(`lashes ${shape}`, () => people.cut(shape, people.index("lashes"), { moves: MOVES, face: true })), new MeshStandardMaterial({ color: "#0a0605", roughness: 0.8, side: 2, transparent: true, opacity: woman ? 0.85 : 0.4 })), true);
+    person.crown(new Mesh(once(`lashes ${shape}`, () => people.cut(shape, people.index("lashes"), { moves: MOVES, face: true })), new MeshStandardMaterial({ color: "#0a0605", roughness: 0.8, side: 2, forceSinglePass: true, transparent: true, opacity: woman ? 0.85 : 0.4 })), true);
 
     const white = new MeshPhysicalMaterial({ map: eyeTexture(look.iris ?? "#6a3a1a"), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 });
     for (const side of [1, -1]) {

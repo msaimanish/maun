@@ -138,11 +138,11 @@ export function wordAt(aspect: number): { x: number; y: number; wide: number } {
   return { x: (left + right.x) / 2, y: right.y, wide };
 }
 
-export type Happening = "tilt" | "bat" | "gust" | "lightning";
-const HAPPENINGS: Happening[] = ["bat", "tilt", "gust", "lightning", "tilt", "bat", "lightning", "gust"];
-/** Something small happens every 10 to 15 seconds while the player only looks. */
+export type Happening = "tilt" | "bat" | "gust" | "lightning" | "star";
+const HAPPENINGS: Happening[] = ["star", "tilt", "bat", "gust", "lightning", "star", "tilt", "gust", "bat", "lightning"];
+/** Something small happens every 7 to 11 seconds while the player only looks. */
 export function happeningAt(idle: number): { what: Happening; since: number } | null {
-  for (let i = 0, start = 10; start <= idle; start += 10 + ((i * 7) % 5) + 1, i++) if (idle - start < 5) return { what: HAPPENINGS[i % HAPPENINGS.length], since: idle - start };
+  for (let i = 0, start = 5; start <= idle; start += 7 + ((i * 7) % 5), i++) if (idle - start < 5) return { what: HAPPENINGS[i % HAPPENINGS.length], since: idle - start };
   return null;
 }
 /** Far lightning: two soft pulses, never a strobe. */
@@ -187,6 +187,8 @@ export class Home {
   lightning = 0;
   /** Seconds since a bat took off, or nothing. */
   bat: number | null = null;
+  /** How far a shooting star has gone, from 0 to 1, or -1. */
+  star = -1;
   private view: HomeView = "gate";
   private since = 0;
   /** Seconds into the flight in. */
@@ -204,6 +206,7 @@ export class Home {
     this.black = 1;
     this.lightning = 0;
     this.bat = null;
+    this.star = -1;
     this.hurry = 1;
     this.flown = this.flownFrom = seen.calm ? ARRIVAL : view === "gate" ? 0 : SHORT;
     const mood = seen.calm ? { ...moodFor(view, true), word: 0 } : { ...moodFor("gate", false) };
@@ -251,6 +254,7 @@ export class Home {
     if (view === "menu" && !flying) mood.smile += grinAt(this.since);
     const now = calm || leaving ? null : happeningAt(this.idle);
     this.bat = now?.what === "bat" ? now.since : null;
+    this.star = now?.what === "star" && now.since < 1.1 ? now.since / 1.1 : -1;
     this.lightning = now?.what === "lightning" ? lightningAt(now.since) : 0;
     if (now?.what === "tilt") Object.assign(mood, { tilt: tiltAt(now.since), smile: 1 });
     if (now?.what === "gust") mood.wind += 2.6 * ease(0, 0.8, now.since) * (1 - ease(2.4, 4.6, now.since));

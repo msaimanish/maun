@@ -23,14 +23,14 @@ function burns(material: Material, { shown, sway }: Veil, hangs: [top: number, h
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: Shader, renderer) => {
     before.call(material, shader, renderer);
-    Object.assign(shader.uniforms, { shown, sway });
+    Object.assign(shader.uniforms, { shown, sway, hangs: { value: hangs } });
     const swings = hangs ? `
-      { float low = clamp((${hangs[0].toFixed(3)} - position.y) / ${(hangs[0] - hangs[1]).toFixed(3)}, 0., 1.); low *= low;
+      { float low = clamp((hangs.x - position.y) / (hangs.x - hangs.y), 0., 1.); low *= low;
         transformed.xz += low * (sway.xz + sway.y * vec2(position.z, -position.x)); }` : "";
-    shader.vertexShader = `varying vec3 vVeil; uniform vec3 sway;\n${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvVeil = position;${swings}`)}`;
+    shader.vertexShader = `varying vec3 vVeil; uniform vec3 sway; uniform vec2 hangs;\n${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvVeil = position;${swings}`)}`;
     shader.fragmentShader = `${NOISE}\n${shader.fragmentShader.replace("#include <emissivemap_fragment>", BURN)}`;
   };
-  material.customProgramCacheKey = () => `${key} veil ${hangs ?? ""}`;
+  material.customProgramCacheKey = () => `${key} veil ${hangs ? "hangs" : ""}`;
 }
 
 /** Covers everything one person is made of. Materials that others use too, such as gold, are copied first. */

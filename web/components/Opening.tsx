@@ -6,6 +6,7 @@ import { LANGUAGES, offered } from "../lib/story";
 import { useReached } from "./Chapters";
 import { Pick } from "./Settings";
 import { Signature } from "./Signature";
+import { Fire } from "./Torches";
 
 const SPOKEN = offered(process.env.NODE_ENV === "development");
 const MOVES: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -83,7 +84,7 @@ export function Opening({ gone, onChoose, onLook, onMove }: Props) {
                 onClick={() => choose(entry)} onPointerEnter={e => hover(entry, e)}
                 onFocus={e => { if (e.currentTarget.matches(":focus-visible")) point(entry); }}
               >
-                <Flame />
+                <i className="mark"><Fire /></i>
                 <span>{entry.name}</span>
                 <small id={`about-${entry.item}`}>{entry.about}</small>
               </button>
@@ -95,18 +96,5 @@ export function Opening({ gone, onChoose, onLook, onMove }: Props) {
       <p className="fine">Every voice is AI-generated. The game saves which words and figures you touch, never who you are.</p>
       <Signature />
     </section>
-  );
-}
-
-/** Lights beside the choice that Enter would take. */
-function Flame() {
-  return (
-    <svg className="mark" viewBox="8 2 44 76" aria-hidden="true">
-      <g className="flame">
-        <path fill="var(--ember)" d="M30 4 C35 22 50 32 50 52 C50 66 41 75 30 75 C19 75 10 66 10 52 C10 40 18 36 20 24 C25 28 28 20 30 4Z" />
-        <path fill="var(--flame)" d="M31 26 C34 38 43 44 43 57 C43 67 37 73 30 73 C23 73 17 67 17 57 C17 48 24 46 25 38 C28 40 30 35 31 26Z" />
-        <path fill="var(--core)" d="M30 48 C32 54 36 57 36 63 C36 69 33 72 30 72 C27 72 24 69 24 63 C24 58 29 55 30 48Z" />
-      </g>
-    </svg>
   );
 }

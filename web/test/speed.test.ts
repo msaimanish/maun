@@ -19,8 +19,8 @@ test("frames that keep missing their turn count, even when most of them don't", 
 });
 test("it starts at a sharpness this computer can manage", () => {
   expect(fitting(3, 1, 1.5)).toBe(1.5);
-  expect(fitting(11, 1, 1.5)).toBeCloseTo(1);
-  expect(fitting(14, 1, 1.5)).toBeLessThan(0.9);
+  expect(fitting(9, 1, 1.5)).toBeCloseTo(1); // almost half of each frame stays free, for the page and for busier scenes
+  expect(fitting(11, 1, 1.5)).toBeLessThan(0.9);
   expect(fitting(80, 1, 1.5)).toBe(0.8);
 });
 

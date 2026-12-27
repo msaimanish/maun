@@ -4,6 +4,7 @@ import {
 } from "three";
 import { Embers } from "./fire";
 import { BRANCH } from "./forest";
+import { Petals } from "./petals";
 import { WORD_SHAPE, WORD_Z, wordAt, type Mood } from "./home";
 import { softTexture } from "./paint";
 import { dice, limb, taper, v } from "./shape";
@@ -76,6 +77,8 @@ export class HomeSet {
   private rangoli: Mesh<PlaneGeometry, ShaderMaterial>;
   private sparks = new Embers(300, [8, 7, 4], [4.6, 1.6, 0.3], 40);
   private blown = 0;
+  private flies = new Embers(90, [9, 2.6, 5], [1.5, 2.1, 0.3], 15);
+  private petals = new Petals(54);
   private picture?: Texture;
   private gone = false;
 
@@ -163,7 +166,9 @@ export class HomeSet {
 
     this.sparks.points.position.set(BRANCH.x + 4, 0.9, -0.4);
     this.sparks.points.rotation.z = 1.25; // they fly across, not up
-    this.root.add(this.sparks.points);
+    this.flies.points.position.set(BRANCH.x, 0.15, -0.6);
+    this.petals.mesh.position.set(BRANCH.x, 0, 0);
+    this.root.add(this.sparks.points, this.flies.points, this.petals.mesh);
   }
 
   private letters() {
@@ -198,6 +203,8 @@ export class HomeSet {
           vec3 silver = mix(vec3(.5,.7,.76), vec3(.26,.5,.95), cold);
           vec3 c = silver*(.1 + .2*big + 1.25*moon*moon*moon) * (.45 + 1.1*grit) * (1. - .75*crack) + vec3(.6,.22,.05)*rim*.22*(1.-cold);
           c *= mix(.3, 1.15, smoothstep(.12,.72,vUv.y)) * (1. + flash*2.6);
+          // Fire still burns inside the cracks. It wakes in a slow wave, from left to right.
+          c += vec3(3.4,.8,.1) * crack * here * (.12 + .88*pow(.5+.5*sin(time*1.1 - vUv.x*7.), 3.)) * (1.-cold);
           c += silver*2.4*here*(1.-here);
           gl_FragColor = vec4(c, alpha); }`,
     });
@@ -206,7 +213,7 @@ export class HomeSet {
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
       fragmentShader: `uniform sampler2D map; uniform float shown, cold, flash, time; varying vec2 vUv; ${NOISE}
         void main(){ vec2 at = vUv*vec2(4.,3.); float smoke = fbm(at*1.4 + vec2(time*.05, -time*.07)); float g = texture2D(map, vUv + (smoke-.5)*.05).b;
-          gl_FragColor = vec4(mix(vec3(.16,.27,.31), vec3(.08,.24,.42), cold) * g*g*(.35+1.1*smoke) * shown * (.75+flash*2.), 1.); }`,
+          gl_FragColor = vec4(mix(vec3(.34,.15,.2), vec3(.08,.2,.46), cold) * g*g*(.35+1.1*smoke) * shown * (.75+flash*2.), 1.); }`,
     });
     const slab = new Mesh(slabs, face), halo = new Mesh(plane, glow);
     slab.frustumCulled = false;
@@ -223,6 +230,7 @@ export class HomeSet {
   /** Less smoke and mist, for slower devices. */
   thin(on: boolean) {
     this.word.halo.visible = !on;
+    this.petals.thin(on);
     this.mist.forEach(({ sprite }, i) => { sprite.visible = !on || i % 2 === 0; });
   }
 
@@ -264,6 +272,8 @@ export class HomeSet {
     this.rangoli.material.uniforms.warm.value = 1.6;
     this.blown += dt * (1 + 9 * mood.sparks.at);
     this.sparks.update(this.blown, Math.min(1, mood.sparks.at * 1.1));
+    this.flies.update(time * 0.45, Math.max(0, 1 - mood.cold.at));
+    this.petals.update(this.sway, mood.wind.at, Math.max(0, 1 - mood.cold.at));
   }
 
   dispose() {

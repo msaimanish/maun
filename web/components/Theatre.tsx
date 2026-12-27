@@ -36,17 +36,20 @@ export function Theatre({ moment, mouth, onFail, onShare }: Props) {
     let files = 0;
     const step = () => { if (!gone) share.current?.(shareOf(++files, 0)); };
     const code = import("./world/World").then(world => (step(), world));
-    Promise.all([code, import("./world/people").then(p => p.loadPeople(step))]).then(([{ World }, people]) => {
+    Promise.all([code, import("./world/people").then(p => p.loadPeople(step))]).then(async ([{ World }, people]) => {
       if (gone) return;
-      world.current = new World(here, {
+      const made = await World.open(here, {
         people,
         mouth: () => speaker.current(),
         picture: picture.current,
         onPeople: made => share.current?.(shareOf(FILES, made)),
         // The grief buttons sit over the three men, wherever the camera puts them.
         onMen: places => places.forEach((x, i) => here.parentElement?.style.setProperty(`--man-${i}`, x.toFixed(4))),
-      });
-      world.current.show(latest.current);
+      }, () => gone);
+      if (gone) return made?.dispose();
+      world.current = made;
+      made?.adjust(picture.current); // in case the settings changed meanwhile
+      made?.show(latest.current);
     }).catch(e => {
       console.warn("The 3D world didn't start:", e);
       if (!gone) lost();

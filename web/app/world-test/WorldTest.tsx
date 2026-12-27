@@ -23,8 +23,11 @@ export function WorldTest() {
 
   useEffect(() => {
     let gone = false;
-    void Promise.all([import("../../components/world/World"), import("../../components/world/people").then(p => p.loadPeople())]).then(([{ World }, people]) => {
-      if (!gone) (window as unknown as { world: World }).world = world.current = new World(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, mouth: () => voice.current?.mouth() ?? CLOSED, onMen() {}, onPeople() {} });
+    void Promise.all([import("../../components/world/World"), import("../../components/world/people").then(p => p.loadPeople())]).then(async ([{ World }, people]) => {
+      if (gone) return;
+      const made = await World.open(canvas.current!, { people, picture: { graphics: "auto", brightness: 1, calm: false }, mouth: () => voice.current?.mouth() ?? CLOSED, onMen() {}, onPeople() {} }, () => gone);
+      if (gone) return made?.dispose();
+      Object.assign(window, { world: (world.current = made) });
     }).catch(e => setProblem(String(e)));
     void import("../../components/world/betaal").then(({ HOLD }) => Object.assign(window, { hold: HOLD })); // to adjust his grip from the console
     return () => {

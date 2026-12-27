@@ -63,12 +63,8 @@ export class Lens extends Pass {
     this.quad.render(renderer);
   }
 
-  /** Has the browser prepare every material before it is needed, without freezing the page meanwhile. */
-  async prepare(renderer: WebGLRenderer) {
-    renderer.setRenderTarget(this.shot); // a material is prepared for where it will be drawn
-    const done = renderer.compileAsync(this.scene, this.camera);
-    renderer.setRenderTarget(null);
-    await done;
+  get material() {
+    return this.quad.material as ShaderMaterial;
   }
 
   /** Off for slow computers, which then only get the picture. */

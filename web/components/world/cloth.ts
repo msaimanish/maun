@@ -1,4 +1,4 @@
-import { BufferAttribute, Euler, Float32BufferAttribute, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshStandardMaterialParameters, Vector2, type Vector3 } from "three";
+import { BufferAttribute, Color, Euler, type IUniform, Float32BufferAttribute, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshStandardMaterialParameters, Vector2, type Vector3 } from "three";
 import { CLOTH_HEIGHT } from "./paint";
 import type { Part, People, Shape } from "./people";
 import { limb, v, wrap } from "./shape";
@@ -339,21 +339,24 @@ export function woven(s: Surfaces, colour: string, border: string, more: MeshSta
   const { across = 60, band = 0.02, metal = 0.75, over = 0, ...rest } = more;
   const m = new MeshStandardMaterial({ color: colour, roughness: 0.82, normalMap: bumps(s.weave, across), normalScale: new Vector2(0.14, 0.14), side: 2, ...rest });
   return hem(m, `
-    float rib = smoothstep(${(band * 0.22).toFixed(4)}, ${(band * 0.3).toFixed(4)}, vEdge) * (1. - smoothstep(${band.toFixed(4)}, ${(band * 1.08).toFixed(4)}, vEdge));
-    vec3 trim = vec3(${new MeshStandardMaterial({ color: border }).color.toArray().map(n => n.toFixed(4)).join(",")});
+    float rib = smoothstep(band * .22, band * .3, vEdge) * (1. - smoothstep(band, band * 1.08, vEdge));
     diffuseColor.rgb = mix(diffuseColor.rgb, trim, rib);`, `
-    metalnessFactor = mix(metalnessFactor, ${metal.toFixed(2)}, rib); roughnessFactor = mix(roughnessFactor, .42, rib);`, undefined, over);
+    metalnessFactor = mix(metalnessFactor, metal, rib); roughnessFactor = mix(roughnessFactor, .42, rib);`, undefined,
+    { over: { value: over }, band: { value: band }, metal: { value: metal }, trim: { value: new Color(border) } });
 }
+type Dye = { over: IUniform<number>; band: IUniform<number>; metal: IUniform<number>; trim: IUniform<Color> };
+const plain = (): Dye => ({ over: { value: 0 }, band: { value: 0 }, metal: { value: 0 }, trim: { value: new Color() } });
 
 /** Cuts a surface off where its \`edge\` drops below zero, and lets the caller colour it by distance from that edge. */
-export function hem<M extends MeshStandardMaterial | MeshPhysicalMaterial>(m: M, colour = "", shine = "", cut = "if (vEdge < 0.) discard;", over = 0): M {
+export function hem<M extends MeshStandardMaterial | MeshPhysicalMaterial>(m: M, colour = "", shine = "", cut = "if (vEdge < 0.) discard;", dye = plain()): M {
   m.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float edge; varying float vEdge;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = edge;")
-      .replace("#include <project_vertex>", over ? `#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mvPosition.xyz * (1. - ${over.toFixed(3)} / length(mvPosition.xyz)), 1.);` : "#include <project_vertex>");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vEdge;")
+    Object.assign(shader.uniforms, dye);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float edge; varying float vEdge; uniform float over;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = edge;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nif (over > 0.) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1. - over / length(mvPosition.xyz)), 1.);");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vEdge; uniform float band, metal; uniform vec3 trim;")
       .replace("#include <map_fragment>", `#include <map_fragment>\n${cut}\n${colour}`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${shine}`);
   };
-  m.customProgramCacheKey = () => cut + colour + shine + over;
+  m.customProgramCacheKey = () => cut + colour + shine;
   return m;
 }
