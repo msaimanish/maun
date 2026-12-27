@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeView } from "../lib/home";
-import { ARRIVAL, arrivalAt, blackAt, blinkAt, eyeOf, FOV, happeningAt, Home, LEFT, LIFTED, shotFor, TRUNK, WORD_SHAPE, WORD_Z, wordAt, type Seen, type Shot } from "../components/world/home";
+import { ARRIVAL, arrivalAt, blackAt, blinkAt, eyeOf, FOV, glideAt, happeningAt, Home, LEFT, LIFTED, shotFor, tallness, TRUNK, WALK, walkerAt, WORD_SHAPE, WORD_Z, wordAt, type Seen, type Shot } from "../components/world/home";
 
 const VIEWS: HomeView[] = ["menu", "begin", "quick", "second", "chapters", "settings"];
 const SCREENS = { laptop: 1280 / 720, wide: 21 / 9, tablet: 4 / 3, phone: 375 / 812 };
@@ -34,7 +34,7 @@ describe("the home screen's camera", () => {
       expect(left, name).toBeGreaterThan(aspect > 1 ? 0.32 : 0.02);
       expect(right, name).toBeLessThan(1);
       expect(left, name).toBeGreaterThan(onScreen(rest, aspect, TRUNK)[0]); // not behind his tree
-      expect(right - left, name).toBeGreaterThan(0.45); // and still giant
+      expect(right - left, name).toBeGreaterThan(0.42); // and still giant
       expect(top, name).toBeGreaterThan(0);
       expect(bottom, name).toBeLessThan(aspect > 1 ? 1 : 0.55);
     }
@@ -54,8 +54,8 @@ describe("the home screen's camera", () => {
       run(home, 4, seen(view));
       expect(Math.hypot(...at(home).map((n, i) => n - rest[i])), view).toBeGreaterThan(0.3);
     }
-    run(home, 6, seen("menu"));
-    at(home).forEach((n, i) => expect(Math.abs(n - rest[i])).toBeLessThan(0.08));
+    run(home, 3, seen("menu"));
+    at(home).forEach((n, i) => expect(Math.abs(n - rest[i])).toBeLessThan(0.35)); // it is gliding again
   });
 
   it("never jumps, however fast the player changes their mind", () => {
@@ -132,6 +132,50 @@ describe("the home screen's black", () => {
 });
 
 describe("while nobody touches anything", () => {
+  it("the camera glides slowly round him and the word stays on the screen", () => {
+    expect(Object.values(glideAt(0)).map(Math.abs)).toEqual([0, 0, 1]);
+    let was = glideAt(0), widest = 0;
+    for (let t = 0; t < 120; t += 0.1) {
+      const now = glideAt(t);
+      expect(Math.abs(now.from - was.from)).toBeLessThan(0.25); // degrees in a tenth of a second
+      widest = Math.max(widest, Math.abs(now.from));
+      was = now;
+      for (const [name, aspect] of Object.entries(SCREENS)) {
+        const { x, y, wide } = wordAt(aspect), rest = shotFor("menu", aspect, false), glide = glideAt(t, tallness(aspect));
+        const shot = { ...rest, from: rest.from + glide.from, up: rest.up + glide.up, far: rest.far * glide.far };
+        expect(onScreen(shot, aspect, [x + wide / 2, y, WORD_Z])[0], name).toBeLessThan(1.01);
+        expect(onScreen(shot, aspect, [x - wide / 2, y, WORD_Z])[0], name).toBeGreaterThan(aspect > 1 ? 0.2 : 0);
+      }
+    }
+    expect(widest).toBeGreaterThan(4);
+  });
+
+  it("the King walks past with his torch, between the word and the tree, one way and then the other", () => {
+    const ways: number[] = [];
+    for (let t = 0, was = false; t < 130; t += 0.1) {
+      const now = walkerAt(t);
+      if (now && !was) {
+        ways.push(now.way);
+        expect(onScreen(shotFor("menu", SCREENS.laptop, false), SCREENS.laptop, [now.x, 1, WALK])[0] * now.way).toBeLessThan(now.way > 0 ? -0.02 : -1.02); // he starts out of sight
+      }
+      was = now !== null;
+    }
+    expect(ways.length).toBeGreaterThan(2);
+    ways.slice(1).forEach((way, i) => expect(way).toBe(-ways[i]));
+    expect(WALK).toBeGreaterThan(WORD_Z + 0.4);
+    expect(WALK).toBeLessThan(TRUNK[2] - 0.8);
+  });
+
+  it("nobody walks past once a night is chosen, or with the camera still", () => {
+    const home = rested();
+    run(home, 8, seen("menu"));
+    expect(home.walker).not.toBeNull();
+    run(home, 0.1, seen("leaving"));
+    expect(home.walker).toBeNull();
+    const still = rested({ calm: true });
+    run(still, 40, seen("menu", { calm: true }), () => expect(still.walker).toBeNull());
+  });
+
   it("something small happens every 7 to 11 seconds", () => {
     const starts: number[] = [];
     for (let t = 0, was = false; t < 200; t += 0.05) {

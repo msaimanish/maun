@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type FocusEvent } from "react";
-import { entries, stepTo, type Entry, type HomeView, type Item } from "../lib/home";
+import { entries, NIGHTS, stepTo, type Entry, type HomeView, type Item } from "../lib/home";
 import { LANGUAGES, offered } from "../lib/story";
 import { useReached } from "./Chapters";
 import { Pick } from "./Settings";
@@ -76,8 +76,8 @@ export function Opening({ gone, onChoose, onLook, onMove }: Props) {
         <p>Maun means silence, and you may speak only when the ghost asks.</p>
       </header>
       <nav aria-label="Menu" onBlur={blur} onPointerLeave={() => { if (!byKeyboard()) onLook("menu"); }}>
-        <ul className="entries">
-          {list.map((entry, i) => (
+        {([["nights", list.slice(0, NIGHTS)], ["help", list.slice(NIGHTS)]] as const).map(([name, part]) => <ul key={name} className={`entries ${name}`}>
+          {part.map(entry => [entry, list.indexOf(entry)] as const).map(([entry, i]) => (
             <li key={entry.item} data-item={entry.item} data-marked={i === at} style={{ "--n": i } as React.CSSProperties}>
               <button
                 type="button" aria-disabled={entry.closed} aria-describedby={`about-${entry.item}`}
@@ -90,11 +90,12 @@ export function Opening({ gone, onChoose, onLook, onMove }: Props) {
               </button>
             </li>
           ))}
-        </ul>
+        </ul>)}
       </nav>
-      {SPOKEN.length > 1 && <Pick name="language" label="Betaal speaks" options={SPOKEN.map(l => [l, LANGUAGES[l].label])} />}
-      <p className="fine">Every voice is AI-generated. The game saves which words and figures you touch, never who you are.</p>
-      <Signature />
+      <footer>
+        {SPOKEN.length > 1 && <Pick name="language" label="Betaal speaks" options={SPOKEN.map(l => [l, LANGUAGES[l].label])} />}
+        <Signature />
+      </footer>
     </section>
   );
 }

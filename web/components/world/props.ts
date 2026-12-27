@@ -53,8 +53,8 @@ function river(): Thing {
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec2 p = vUv*vec2(9.,24.); float w = n(p+vec2(sin(time*.4),-time*1.4))*.6+n(p*2.2+vec2(0.,-time*2.3))*.4;
         float edge = vUv.x + (n(vec2(vUv.y*9.,3.))-.5)*.16; float bank = smoothstep(0.,.13,edge)*smoothstep(1.,.87,edge)*smoothstep(0.,.1,vUv.y)*smoothstep(1.,.85,vUv.y);
-        vec3 c = mix(vec3(.005,.05,.075), vec3(.02,.12,.15), w) + vec3(1.,.72,.36)*pow(smoothstep(.62,.95,w),2.)*.9;
-        c += vec3(.5,.8,.8)*(1.-smoothstep(0.,.05,abs(edge-.13)))*.12;
+        vec3 c = mix(vec3(.004,.016,.024), vec3(.014,.042,.055), w) + vec3(1.,.6,.26)*pow(smoothstep(.6,.95,w),2.)*.75;
+        c += vec3(.75,.6,.42)*(1.-smoothstep(0.,.05,abs(edge-.13)))*.12;
         gl_FragColor = vec4(c, bank); }`,
   });
   const root = new Group(), water = new Mesh(new PlaneGeometry(2.3, 11).rotateX(-Math.PI / 2), material);
@@ -125,9 +125,9 @@ function prints(): Thing {
   const sand = new Mesh(new CircleGeometry(2.1, 48).rotateX(-Math.PI / 2).scale(1, 1, 0.55), new MeshStandardMaterial({
     transparent: true, roughness: 1, side: DoubleSide, map: paint(256, 256, pen => {
       const g = pen.createRadialGradient(128, 128, 20, 128, 128, 128);
-      g.addColorStop(0, "rgb(214 170 104 / 1)");
-      g.addColorStop(0.65, "rgb(200 152 90 / 0.9)");
-      g.addColorStop(1, "rgb(180 130 70 / 0)");
+      g.addColorStop(0, "rgb(158 116 70 / 1)");
+      g.addColorStop(0.65, "rgb(146 104 62 / 0.9)");
+      g.addColorStop(1, "rgb(130 90 52 / 0)");
       pen.fillStyle = g;
       pen.fillRect(0, 0, 256, 256);
     }),

@@ -19,8 +19,8 @@ async function draw({ title, beliefs, reply }: Keepsake): Promise<Blob | null> {
   canvas.width = WIDE;
   canvas.height = HIGH;
   const pen = canvas.getContext("2d")!;
-  const font = getComputedStyle(document.body).fontFamily;
-  await document.fonts.load(`40px ${font}`).catch(() => {});
+  const font = getComputedStyle(document.body).fontFamily, painted = getComputedStyle(document.querySelector("h1") ?? document.body).fontFamily;
+  await Promise.all([font, painted].map(name => document.fonts.load(`40px ${name}`))).catch(() => {});
   pen.fillStyle = "#03060b";
   pen.fillRect(0, 0, WIDE, HIGH);
   await picture("/card.jpg").then(back => pen.drawImage(back, 0, 0, WIDE, HIGH), () => {});
@@ -33,8 +33,8 @@ async function draw({ title, beliefs, reply }: Keepsake): Promise<Blob | null> {
 
   pen.textBaseline = "top";
   let y = 52;
-  const write = (text: string, size: number, colour: string, after: number, most = 3) => {
-    pen.font = `${size}px ${font}`;
+  const write = (text: string, size: number, colour: string, after: number, most = 3, name = font) => {
+    pen.font = `${size}px ${name}`;
     pen.fillStyle = colour;
     const all = wrap(text, COLUMN, t => pen.measureText(t).width), lines = all.slice(0, most);
     if (all.length > most) lines[most - 1] += "…";
@@ -44,7 +44,7 @@ async function draw({ title, beliefs, reply }: Keepsake): Promise<Blob | null> {
     }
     y += after;
   };
-  write(title, 54, "#fff", 26, 2);
+  write(title, 54, "#fff", 26, 2, painted);
   write("Betaal learned what I believe:", 28, "#ffb238", 10);
   const size = beliefs.length > 2 ? 34 : 40;
   for (const belief of beliefs) write(belief, size, "#fff", 12, 2);

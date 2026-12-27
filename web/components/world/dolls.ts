@@ -64,6 +64,12 @@ const HANDS = {
   // A club comes out of the fist beside the thumb: back over the shoulder, then down on a head.
   lift: hand([0.34, 0.6, 0.3], [1, 0.1, -0.2], [0.05, 0.75, 0.6], [-1, 0, 0]),
   blow: hand([-0.1, 0.4, 0.5], [0.9, -0.6, 0], [-0.1, -0.5, 0.85], [-1, 0, 0]),
+  // For someone who only stands there: a hand on the hip, both hands together in front, or both behind the back.
+  waist: hand([0.24, -0.6, 0.12], [1, -0.1, -0.5], [-0.75, -0.55, 0.35], [-0.6, 0.1, -0.8]),
+  clasp: hand([-0.1, -0.7, 0.4], [1, -0.4, -0.5], [-0.75, -0.6, 0.3], [-0.2, 0.1, -1]),
+  behind: hand([0.02, -0.78, -0.3], [1, -0.1, -0.35], [-0.85, -0.5, -0.1], [0.1, 0, -1]),
+  // Round a pole that stands beside him.
+  staff: hand([0.3, -0.42, 0.5], [0.8, -0.7, -0.5], [-0.25, 0.1, 1], [-1, 0, 0]),
   hook: hand([0.36, -0.88, 0.17], [1, 0, -0.8], [-1, -0.12, 0.12], [-0.1, 0, -1]),
   hip: hand([0.3, -0.72, 0.42], [1, -0.2, -0.8], [-0.1, -0.35, 1], [-1, -0.15, -0.1]),
   under: hand([0, -0.5, 0.52], [0.6, -1, -0.3], [-0.8, 0.05, 0.8], [-0.1, 1, 0.1], 0.1),
@@ -72,7 +78,9 @@ const HANDS = {
   heart: hand([-0.2, -0.42, 0.42], [1, -0.7, 0.1], [-0.95, 0.35, 0.1], [0, 0, -1]),
 };
 /** How straight and close together the fingers are. Hands that hold something keep their own shape. */
-const FLAT: Partial<Record<HandName, number>> = { palms: 1, face: 1, down: 0.45, give: 0.6, out: 0.6, high: 0.45, laid: 0.45, tell: 0.5, heart: 0.7 };
+const FLAT: Partial<Record<HandName, number>> = { palms: 1, face: 1, down: 0.45, give: 0.6, out: 0.6, high: 0.45, laid: 0.45, tell: 0.5, heart: 0.7, waist: 0.6, clasp: 0.8, behind: 0.6 };
+/** The ways to stand, and nothing means arms down. The first ones are the commonest. */
+const RESTS: (HandName | null)[] = ["clasp", "waist", "behind", "clasp", null];
 const CALM = { lean: 0, sink: 0, kneel: 0, nod: 0, flat: 0, twist: 0, sad: 0, frown: 0, worry: 0, shut: 0, mouth: 0 };
 const POSES: Record<Pose, Angles> = {
   stand: { ...CALM, left: "down", right: "down" },
@@ -160,6 +168,8 @@ export class Doll {
   target: { x: number; z: number; face: number; pose: Pose; here: boolean; holds?: Held } = { x: 0, z: 0, face: 0, pose: "stand", here: false };
   /** Someone is on his back. */
   carries = false;
+  /** A torch on a long pole in his left hand. */
+  staff = false;
   /** The one everybody listens to or hears about. This one glances there now and then. */
   watch: Vector3 | null = null;
   /** The story is about this one right now, so he moves as if he were telling it. */
@@ -515,6 +525,11 @@ export class Doll {
     for (const side of SIDES) this.setArm(side, "down");
   }
 
+  /** Where the pole in his hand touches the ground. It lifts a little with every step. */
+  pole(at: Vector3) {
+    this.person.palm("L").getWorldPosition(at).setY(0.16 + 0.05 * Math.abs(this.springs.stride.at));
+  }
+
   get moving() {
     return Math.hypot(this.target.x - this.root.position.x, this.target.z - this.root.position.z) > 0.04;
   }
@@ -588,8 +603,10 @@ export class Doll {
     if (holds && !(pose === "raise" && side === "R")) return "under";
     if (this.armed === "club" && side === "R" && (pose === "raise" || pose === "strike")) return pose === "raise" ? "lift" : "blow";
     if (this.armed && side === "R") return pose === "raise" ? "over" : pose === "strike" ? "chop" : pose === "fallen" ? "laid" : this.carries ? "hip" : "guard";
+    if (this.staff && side === "L") return "staff";
     if (this.carries && side === "L" && (pose === "stand" || pose === "offer")) return "hook";
     if (pose === "stand" && side === this.gesture && !this.armed) return this.toHeart ? "heart" : "tell";
+    if (pose === "stand" && !this.armed && this.rests && this.walker.speed < 0.2 && (this.rests !== "waist" || side === this.hipside)) return this.rests;
     return POSES[pose][side === "L" ? "left" : "right"];
   }
 
@@ -701,6 +718,9 @@ export class Doll {
   private beat = new Sometimes(Math.random, 0.45, 1.2);
   private blinks = new Sometimes(Math.random, 1.4, 6);
   private dart = new Sometimes(Math.random, 0.5, 2.8);
+  private nod = new Sometimes(Math.random, 2.2, 6);
+  private rests: HandName | null = null;
+  private hipside: Side = "R";
   private leg = Math.random() < 0.5 ? -1 : 1;
   private watching = false;
   private wander = 0;
@@ -711,7 +731,13 @@ export class Doll {
   /** The small things that show somebody is alive, each at its own uneven pace. */
   private live(dt: number, time: number) {
     const { walker, springs, watch, now } = this, { accent } = springs;
-    if (this.idle.due(time)) this.leg = -this.leg;
+    if (this.idle.due(time)) {
+      this.leg = -this.leg;
+      // Now and then he finds another way to stand, with his weight on the leg below that hand.
+      if (Math.random() < 0.6) this.rests = this.calm || this.name === "goddess" ? null : RESTS[Math.floor(Math.random() * RESTS.length)];
+      this.hipside = this.leg > 0 ? "L" : "R";
+    }
+    if (this.nod.due(time) && watch && !this.tells && !this.calm && now.flat < 0.1) accent.speed += 0.7 + Math.random() * 0.5;
     if (this.glance.due(time)) {
       this.watching = Math.random() < 0.68;
       this.wander = (Math.random() - 0.5) * (this.calm ? 0.1 : 0.34);
@@ -787,7 +813,7 @@ export class Doll {
 
     // The weight goes over whichever foot is on the ground, and shifts now and then when he only stands.
     const over = feet.L.step < 1 ? -1 : feet.R.step < 1 ? 1 : 0, low = Math.max(now.kneel, now.sink);
-    const sway = springs.sway.to(over ? over * (carries ? 0.042 : 0.03) : walking > 0.3 ? 0 : this.leg * 0.02 * (1 - low), over ? 8 : 3.2, 0.9, dt) * up;
+    const sway = springs.sway.to(over ? over * (carries ? 0.042 : 0.03) : walking > 0.3 ? 0 : this.leg * 0.03 * (1 - low), over ? 8 : 3.2, 0.9, dt) * up;
     const stride = springs.stride.to((left.z - right.z) * walking * (1 - now.kneel), 11, 1, dt);
 
     const burden = carries ? 0.05 + 0.03 * walking : 0;
@@ -904,7 +930,7 @@ export class Doll {
       s.at.y += Math.abs(stride) * 0.05 * arm.swings + this.breath * 0.006 + this.shake * 0.012 + springs.accent.at * (side === "L" ? 0.8 : 1) * arm.stress;
       person.reach(side, s);
       const holding = side === "R" && this.armed !== null;
-      person.grip(side, holding ? 1 : name === "down" ? 0.28 + 0.1 * drift(time * 0.7, this.seed - way) : touching ? 0 : 0.08);
+      person.grip(side, holding || name === "staff" ? 1 : name === "down" ? 0.28 + 0.1 * drift(time * 0.7, this.seed - way) : touching ? 0 : 0.08);
       arm.flat = damp(arm.flat, holding ? 0 : FLAT[name] ?? 0, 6, dt);
       for (const m of this.skins) m.morphTargetInfluences![m.morphTargetDictionary![side === "L" ? "flatL" : "flatR"]] = arm.flat;
       if (this.spare) this.spareArm(side, way, time, dt);

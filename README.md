@@ -22,7 +22,8 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
 ## What you can play
 
 <p align="center">
-  <img src="docs/images/home.jpg" width="800" alt="The home screen. Betaal hangs from a banyan in front of the word Maun carved in stone, beside a menu with Begin, Quick Play, The second night, Chapters, Settings and About.">
+  <img src="docs/images/home.jpg" width="800" alt="The home screen. Betaal hangs from a banyan in front of the word Maun carved in stone, and King Vikram walks past with a torch that lights the letters. The choices are Begin, Quick Play, The second night, Chapters, Settings and About.">
+  <br><sub>Wait a moment on the home screen, and King Vikram walks past with a torch. Betaal notices.</sub>
 </p>
 
 | Choice | What it is |
@@ -36,7 +37,7 @@ The old Vikram and Betaal stories turn out to be a very good test of a voice mod
 Betaal speaks Hindi, English or Telugu. His lips follow the sound of his voice, and quiet, uneasy music plays underneath. When a night ends, the game tells you how many torches he put out and remembers your best night.
 
 <p align="center">
-  <img src="docs/images/loading.jpg" width="800" alt="The loading screen. The word Maun, written in Hindi, is half filled with fire above three torches, one of them lit, and a bar at 56 percent.">
+  <img src="docs/images/loading.jpg" width="800" alt="The loading screen. The word Maun, written in Hindi, is half filled with fire above three torches, one of them lit, and a bar at 58 percent.">
   <br><sub>While it loads, fire climbs the word as far as the loading has really got.</sub>
 </p>
 
@@ -51,6 +52,8 @@ Betaal speaks Hindi, English or Telugu. His lips follow the sound of his voice, 
 | **You spoke.** Fewer torches means a darker forest. Lose the last one and that part of the night starts again. | **Morning.** The final riddle has no answer. Only silence wins. |
 
 Everything you see is drawn by code in the browser. The bark, soil, clothes and jewellery are made in code. The people start from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models, and the floor is a muggu, drawn in rice flour.
+
+**How it is lit.** Each place has one fire and one moon that never move. The camera goes around them, so shadows stay where they belong from one shot to the next. When a torch goes out, that light is really gone.
 
 **How it stays smooth.** A graphics card needs a small program for every kind of surface, and a new visitor's browser has to make each one. The game asks for them all early, in the background, so the page never freezes to wait for one. The menu opens once the home screen is ready, and the people for the tales are finished behind it. Then the game times a few frames on your computer and picks a sharpness it can draw smoothly.
 

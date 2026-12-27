@@ -41,6 +41,8 @@ export function onEyes(laugh: () => void, page: Pick<Window, "addEventListener" 
   return cancel;
 }
 
+/** The first three choices are the game. The rest are help. */
+export const NIGHTS = 3;
 /** The choices on the menu. A night that hasn't been earned is shown closed, with the reason. */
 export function entries(reached: readonly Scene[]): Entry[] {
   const closed = !reached.includes("secondIntro");

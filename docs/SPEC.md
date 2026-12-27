@@ -161,7 +161,9 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - `lib/staging.ts` says who stands where for every line. It has no 3D code in it, so it can be tested.
 - **The picture must never give away a test.** The three grieving men are identical, and every whispered word gets the same scene.
 - Losing a torch makes the whole forest darker. Winning brings the morning.
-- White words with torchlight as their only colour, one typeface. The night behind them is indigo and wine red, like dyed cloth. Manish asked for richer colours on 27 December. The tales get half of it, so faces and clothes keep their own. If a browser can't draw 3D, the words appear on a black page and the game still works.
+- White words with torchlight as their only colour. Titles and choices are in Yatra One, drawn like hand-painted signs. What Betaal says is in Tiro, like a printed storybook. Everything else is in Mukta, which stays clear when small. Manish asked for better fonts on 27 December. The night behind them is indigo and wine red, like dyed cloth. Manish asked for richer colours on 27 December. The tales get half of it, so faces and clothes keep their own. If a browser can't draw 3D, the words appear on a black page and the game still works.
+- **One light for each place.** Manish noticed on 27 December that the light changed from shot to shot. `components/world/rig.ts` now fixes where the fire and the moon stand in each place, and the camera moves around them, so a shadow never changes sides. The silver moonlight comes from the moon in the sky. The rangoli catches light and shadow like the ground it lies on, everyone has a soft shadow at their feet, and every flame lights the ground below it.
+- People who are only listening stand in their own way, with their hands together, behind them or on a hip. They shift their weight and nod.
 - The screen doesn't repeat the rules. Betaal gives them in the intro, and Manish removed "Stay silent" and "Speak now" on 26 December. A line at the bottom appears only for what the player couldn't know, such as being offline, needing headphones or having no microphone.
 - Slow devices get fewer pixels, and anyone who asks for reduced motion gets a still camera.
 - One settings panel, which Manish asked for on 26 December: the volume of the voices, the forest and the music, Betaal's words with English or English only, larger words, brightness, graphics and camera. The tale waits while it's open, and nothing said then counts. The voices can't be turned down to nothing, because the game measures them. Settings stay in the player's browser and are never sent.
@@ -171,16 +173,18 @@ create table choices (id bigserial primary key, play_id uuid not null references
 - **One voice.** `lib/tone.ts` measures each story line's bass and treble and turns them up to 4.5 decibels towards his usual tone, then gives them all the same soft echo. The test clips play exactly as they were made.
 - **Music.** `lib/music.ts` makes a low drone with far temple bells. It has its own volume, leaves when he asks a riddle, and is silent in the listening tests.
 - Never play a sudden sound louder than the tale. Shouts are level-matched.
-- Say on screen that the voices are AI-generated.
+- Say on screen, in About, that the voices are AI-generated.
 
 ## The home screen
 
-On 26 December Manish asked for a home screen that feels like a game's title screen, not a slide. The 3D forest is the picture, and the interface is only words over its dark side. `lib/home.ts` holds the menu's choices and says what the world shows for each. The world reads that as `moment.home`.
+On 26 December Manish asked for a home screen that feels like a game's title screen, not a slide. The 3D forest is the picture, and the interface is only words in its four corners. `lib/home.ts` holds the menu's choices and says what the world shows for each. The world reads that as `moment.home`.
 
 1. **Loading.** The word मौन fills with fire as far as the loading has really got, a bar says the same in numbers, and three torches light on the way. One line at a time says how to play. Every movement here is a change of position or opacity, which the browser can animate while the page is busy. The menu opens as soon as the home screen can be drawn. The people for the tales are finished behind it.
 2. **The gate.** When everything is ready, the torches stay lit and the screen invites the player in: "Put on headphones, then touch anywhere or press any key." Browsers allow no sound before a tap, so this one starts it. The black lifts over 1.5 seconds. Someone coming back from a tale doesn't see the gate again.
-3. **The menu.** Begin, Quick Play, The second night, Chapters, Settings and About. A small flame marks one choice and a few words beside it say what it is. The mouse, the arrow keys, Tab and Enter all work, and a finger needs one tap. The world answers whatever the player points at and rests when they stop. Until the first night is won, the second is shown closed, with the reason. Chapters appear once one is reached.
+3. **The menu.** The title is at the top left and the nights are below it: Begin, Quick Play and The second night. Chapters, Settings and About are at the top right, with the languages and the credit below them. On a phone they are all in one list under the picture. A small flame marks one choice and a few words beside it say what it is. The mouse, the arrow keys, Tab and Enter all work, and a finger needs one tap. The world answers whatever the player points at and rests when they stop. Until the first night is won, the second is shown closed, with the reason. Chapters appear once one is reached.
 4. **Leaving.** The menu fades and the scene goes black over 1.2 seconds, then the tale starts from the black. If the browser asks for the microphone, that step waits over the scene first, and "Play without it" is always there.
+
+**The King walks past.** Seven seconds after the menu settles, and then every 27 seconds, King Vikram walks between the tree and the stone word with a torch. The letters light up as he passes, and Betaal turns, reaches for him and grins. The camera glides slowly around them all. With a still camera, neither happens.
 
 **Small life.** Marigold petals fall, fireflies blink and fire wakes in the cracks of the stone word. Every 7 to 11 seconds something small happens: a shooting star, a bat, a gust, far lightning or a tilt of his head. The cold second night has no petals and no fire.
 
@@ -188,8 +192,8 @@ On 26 December Manish asked for a home screen that feels like a game's title scr
 
 | Fact | Where |
 |---|---|
-| The voices are AI-generated | on the menu at all times, and in About |
-| The game saves which words and figures they touch, never who they are | on the menu at all times, and in About |
+| The voices are AI-generated | in About. Manish took it off the menu on 27 December |
+| The game saves which words and figures they touch, never who they are | in About |
 | Only clips with a voice leave the device, Sarvam turns them into words, and the game doesn't store them | when the browser asks for the microphone, and in About |
 | Wear headphones | at the gate, and in About |
 

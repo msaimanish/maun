@@ -8,7 +8,7 @@ vi.mock("../lib/brand", async load => {
   const MAKER = { name: "Someone Else", link: "https://example.com/else" };
   return { ...real, MAKER, SIGNATURE: real.SIGNATURE.replace(real.MAKER.name, MAKER.name), CARD_LINE: real.CARD_LINE.replace(real.MAKER.name, MAKER.name) };
 });
-vi.mock("next/font/google", () => ({ Tiro_Devanagari_Hindi: () => ({}), Tiro_Telugu: () => ({}) }));
+vi.mock("next/font/google", () => ({ Mukta: () => ({}), Tiro_Devanagari_Hindi: () => ({}), Tiro_Telugu: () => ({}), Yatra_One: () => ({}) }));
 
 const html = (element: ReactElement) => renderToStaticMarkup(element);
 
@@ -31,6 +31,12 @@ test("every credit takes the name from one place", async () => {
     expect(page, place).not.toContain("Manish");
   }
   expect(places.menu).toContain('href="https://example.com/else"');
+  // The notes about voices and saving are on the About page, so the menu stays clean.
+  expect(places.menu).not.toContain("AI-generated");
+  expect(places.about).toContain("AI-generated");
+  // The nights come first and the help second, in the order the arrow keys follow.
+  expect(places.menu.match(/data-item="\w+"/g)).toEqual(["begin", "quick", "second", "settings", "about"].map(item => `data-item="${item}"`));
+  expect(places.menu.indexOf("nights")).toBeLessThan(places.menu.indexOf("help"));
 });
 
 test("the page's details name the maker", async () => {

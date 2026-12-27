@@ -268,13 +268,13 @@ export function sky(): Mesh<SphereGeometry, ShaderMaterial> {
         float m = dot(d, moon), small = .004/(1.-rim), disc = smoothstep(rim-.0002,rim+.0002,m);
         vec2 face = (d.xy-moon.xy)*30.*sqrt(small)+7.; float seas = noise(face)*.5 + noise(face*2.3)*.26 + noise(face*6.1)*.15 + noise(face*14.)*.09; seas += (noise(face*31.)-.5)*.1*(1.-min(1.,small));
         float edge = clamp((1.-m)/(1.-rim+.0001), 0., 1.); // it darkens towards its rim, because it's a ball
-        vec3 lune = mix(vec3(1.08,.76,.43), vec3(.95,.68,.38), min(1.,small)) * (1.-.62*smoothstep(.4,.66,seas)) * (.45+.55*sqrt(1.-edge*.96));
-        night += vec3(.12,.15,.14)*pow(max(m,0.),50.*small) + vec3(.2,.14,.07)*pow(max(m,0.),420.*small);
+        vec3 lune = mix(vec3(1.02,.98,.9), vec3(.86,.86,.84), min(1.,small))*mix(vec3(1.), vec3(.8,.72,.8), rich*rich) * (1.-.62*smoothstep(.4,.66,seas)) * (.45+.55*sqrt(1.-edge*.96));
+        night += vec3(.12,.15,.14)*pow(max(m,0.),50.*small) + vec3(.13,.15,.19)*pow(max(m,0.),420.*small);
         night = mix(night, lune, disc);
         vec2 drift = d.xy*vec2(5.,17.)+vec2(time*.012,0.);
         float puff = noise(drift)*.5 + noise(drift*2.1+4.)*.27 + noise(drift*4.3+9.)*.15 + noise(drift*9.1)*.08;
         float cloud = smoothstep(.46,.74, puff) * smoothstep(.36,.08,abs(d.y-.17));
-        night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.34,.25,.15)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*mix(.8,.8*small,disc));
+        night = mix(night, night*.3 + vec3(.012,.026,.032) + vec3(.24,.26,.32)*pow(max(m,0.),90.)*(1.-cloud*.6), cloud*mix(.8,.8*small,disc));
         // A shooting star, through the open sky beside the word: a bright head with a tail that thins out behind it.
         if (star >= 0.) { vec2 run = normalize(vec2(-.75,-.66)), off = d.xy - vec2(-.043,.344) - run*star*.24; float along = dot(off, -run), side = abs(dot(off, vec2(-run.y, run.x)));
           night += vec3(1.9,1.7,1.3) * smoothstep(max(.0003,.0022*(1.-along/.12)),0.,side) * smoothstep(-.004,.0,along) * pow(max(0., 1.-along/.12), 2.) * smoothstep(0.,.12,star) * smoothstep(1.,.85,star) * step(0.,-d.z); }

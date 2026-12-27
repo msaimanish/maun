@@ -5,7 +5,7 @@ import { Torches } from "./Torches";
 
 const NOT_KEYS = ["Tab", "Escape", "Shift", "Control", "Alt", "Meta", "CapsLock"];
 const HOW = ["Stay silent while he tells his tales.", "When he asks, answer aloud and say why.", "Listen closely. He whispers in one ear."];
-const LETTERS = 77; // the letters fill this much of their line, from the top
+const LETTERS = 66; // the letters fill this much of their line, from the top
 /** Where each spark rises from, across the word, and how fast. */
 const SPARKS = Array.from({ length: 14 }, (_, i) => ({ "--x": `${(i * 37 + 9) % 100}%`, "--slow": `${2.6 + ((i * 7) % 5) * 0.55}s`, "--wait": `${-((i * 13) % 17) * 0.31}s`, "--drift": `${((i * 29) % 7) - 3}rem` }) as CSSProperties);
 

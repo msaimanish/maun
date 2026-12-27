@@ -1,12 +1,13 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, type Texture,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, type Texture, Vector3,
 } from "three";
 import { Embers } from "./fire";
 import { BRANCH } from "./forest";
 import { Petals } from "./petals";
 import { WORD_SHAPE, WORD_Z, wordAt, type Mood } from "./home";
 import { softTexture } from "./paint";
+import { embered } from "./rangoli";
 import { dice, limb, taper, v } from "./shape";
 import type { Surfaces } from "./surfaces";
 
@@ -31,7 +32,7 @@ function letters(family: string): DataTexture {
   const scale = Math.min((WIDE * ROOM) / wide, (TALL * ROOM) / tall);
   pen.fillStyle = pen.strokeStyle = "#fff";
   pen.lineJoin = "round";
-  pen.lineWidth = 5; // a little heavier, so the thin strokes survive the weather
+  pen.lineWidth = 2;
   pen.setTransform(scale, 0, 0, scale, (WIDE - wide * scale) / 2 + left * scale, (TALL - tall * scale) / 2 + up * scale);
   for (const [text, x] of [["मौ", 0], ["न", join + gap]] as const) {
     pen.fillText(text, x, 0);
@@ -82,7 +83,7 @@ export class HomeSet {
   private picture?: Texture;
   private gone = false;
 
-  constructor(surfaces: Surfaces, rangoli: Mesh<PlaneGeometry, ShaderMaterial>) {
+  constructor(surfaces: Surfaces, pattern: Texture) {
     this.word = this.letters();
     this.root.add(this.word.root);
 
@@ -154,11 +155,7 @@ export class HomeSet {
     this.bat.scale.setScalar(0.75);
     this.root.add(this.bat);
 
-    this.rangoli = new Mesh(rangoli.geometry, rangoli.material.clone());
-    // The same drawing, but in light: gold, with a slow wave of fire running outwards.
-    Object.assign(this.rangoli.material.uniforms, { map: rangoli.material.uniforms.map, beat: this.time });
-    this.rangoli.material.fragmentShader = "uniform float beat;\n" + this.rangoli.material.fragmentShader.replace("vec3(1.,.74,.45)", "vec3(1.,.56,.2)")
-      .replace("vec3(3.,1.4,.3)*hot", "vec3(3.,1.4,.3)*(hot + .75*pow(.5+.5*sin(r*7.-beat*1.6), 7.))");
+    this.rangoli = new Mesh(new PlaneGeometry(9.6, 9.6).rotateX(-Math.PI / 2), embered(pattern, this.time));
     this.rangoli.scale.setScalar(0.3);
     this.rangoli.position.set(BRANCH.x + 0.1, 0.05, 0.6);
     this.rangoli.renderOrder = 1;
@@ -172,16 +169,16 @@ export class HomeSet {
   }
 
   private letters() {
-    const root = new Group(), plane = new PlaneGeometry(1 / ROOM, 1 / WORD_SHAPE / ROOM), slabs = new InstancedBufferGeometry(), count = 14;
+    const root = new Group(), plane = new PlaneGeometry(1 / ROOM, 1 / WORD_SHAPE / ROOM), slabs = new InstancedBufferGeometry(), count = 22;
     Object.assign(slabs, { index: plane.index, attributes: plane.attributes });
     // Drawn from the back, so the front face covers the thickness behind it.
     slabs.setAttribute("deep", new InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => 1 - i / (count - 1)), 1));
     slabs.instanceCount = count;
-    const uniforms = { map: { value: null as Texture | null }, shown: { value: 0 }, cold: { value: 0 }, flash: { value: 0 }, time: this.time };
+    const uniforms = { map: { value: null as Texture | null }, shown: { value: 0 }, cold: { value: 0 }, flash: { value: 0 }, time: this.time, lantern: { value: new Vector3(0, 0, 0) } };
     const face = new ShaderMaterial({
       uniforms, transparent: true, depthWrite: true,
-      vertexShader: `attribute float deep; varying vec2 vUv; varying float vDeep; void main(){ vUv = uv; vDeep = deep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position - vec3(0.,0.,deep*.085), 1.); }`,
-      fragmentShader: `uniform sampler2D map; uniform float shown, cold, flash, time; varying vec2 vUv; varying float vDeep; ${NOISE}
+      vertexShader: `attribute float deep; varying vec2 vUv; varying float vDeep; void main(){ vUv = uv; vDeep = deep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position - vec3(0.,0.,deep*.05), 1.); }`,
+      fragmentShader: `uniform sampler2D map; uniform float shown, cold, flash, time; uniform vec3 lantern; varying vec2 vUv; varying float vDeep; ${NOISE}
         void main(){
           vec3 m = texture2D(map, vUv).rgb; if (m.r < .3) discard;
           // The thickness behind the face is only a dark shape. It shows through where the face is chipped.
@@ -205,6 +202,9 @@ export class HomeSet {
           c *= mix(.3, 1.15, smoothstep(.12,.72,vUv.y)) * (1. + flash*2.6);
           // Fire still burns inside the cracks. It wakes in a slow wave, from left to right.
           c += vec3(3.4,.8,.1) * crack * here * (.12 + .88*pow(.5+.5*sin(time*1.1 - vUv.x*7.), 3.)) * (1.-cold);
+          // The King's torch, sliding along in front of the letters.
+          vec2 away = (lantern.xy - vUv)*vec2(1.,${(1 / WORD_SHAPE).toFixed(3)}); float near = exp(-dot(away, away)*26.)*lantern.z;
+          c += vec3(2.1,.74,.17)*near*(.16 + max(0., dot(n, normalize(vec3(away*3., .28)))))*(.5 + .8*grit)*(1. - .6*crack);
           c += silver*2.4*here*(1.-here);
           gl_FragColor = vec4(c, alpha); }`,
     });
@@ -220,7 +220,7 @@ export class HomeSet {
     slab.renderOrder = 1;
     halo.position.z = -0.16;
     root.add(halo, slab);
-    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-tiro").trim() || "serif";
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-yatra").trim() || "serif";
     void document.fonts.load(`400 400px ${family}`, "मौन").catch(() => []).then(() => {
       if (!this.gone) uniforms.map.value = this.picture = letters(family);
     });
@@ -241,7 +241,7 @@ export class HomeSet {
     this.word.root.scale.setScalar(wide);
   }
 
-  update(dt: number, time: number, mood: Record<keyof Mood, { at: number }>, flash: number, bat: number | null) {
+  update(dt: number, time: number, mood: Record<keyof Mood, { at: number }>, flash: number, bat: number | null, torch: { x: number; y: number; power: number }) {
     this.sway += dt * (0.7 + mood.wind.at * 0.5);
     this.time.value = this.sway;
     this.wind.value = mood.wind.at;
@@ -250,6 +250,8 @@ export class HomeSet {
     uniforms.shown.value = shown;
     uniforms.cold.value = mood.cold.at;
     uniforms.flash.value = flash;
+    const { position: at, scale } = this.word.root, wide = scale.x / ROOM;
+    uniforms.lantern.value.set((torch.x - at.x) / wide + 0.5, ((torch.y - at.y) * WORD_SHAPE) / wide + 0.5, torch.power);
     for (const one of this.mist) {
       one.x = (one.x + dt * one.speed * (0.4 + mood.wind.at)) % 9;
       one.sprite.position.x = BRANCH.x - 4.2 + one.x;
@@ -269,7 +271,6 @@ export class HomeSet {
     }
     this.rangoli.visible = mood.rangoli.at > 0.01;
     this.rangoli.material.uniforms.drawn.value = mood.rangoli.at;
-    this.rangoli.material.uniforms.warm.value = 1.6;
     this.blown += dt * (1 + 9 * mood.sparks.at);
     this.sparks.update(this.blown, Math.min(1, mood.sparks.at * 1.1));
     this.flies.update(time * 0.45, Math.max(0, 1 - mood.cold.at));

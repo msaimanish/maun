@@ -54,12 +54,12 @@ type Pair = [wide: Shot, tall: Shot];
 const shot = (look: Point, from: number, up: number, far: number, at: [number, number], roll = 0): Shot => ({ look, from, up, far, at, roll });
 /** One shot for a wide screen, with the menu on the left, and one for a phone, with the menu below. */
 const SHOTS: Record<Exclude<HomeView, "gate" | "leaving">, Pair> = {
-  menu: [shot([X, 2.14, -0.45], -5, -3, 3, [0.74, 0.5]), shot([X, 2.36, -0.45], -3, -2, 5.5, [0.5, 0.31])],
-  begin: [shot([X, 1.9, 0.15], 3, -3, 1.4, [0.69, 0.48]), shot([X, 1.95, 0.15], 0, -3, 2.1, [0.5, 0.33])],
-  quick: [shot([X, 2.08, -0.45], 10, -6, 2.3, [0.71, 0.5], 0.06), shot([X, 2.25, -0.45], 9, -5, 4.3, [0.5, 0.32], 0.06)],
-  second: [shot([X, 2.12, -0.45], -13, 0, 3.9, [0.71, 0.5]), shot([X, 2.3, -0.45], -9, 0, 6.4, [0.5, 0.31])],
+  menu: [shot([X, 2.12, -0.45], -15, -2, 4.5, [0.7, 0.47]), shot([X, 2.36, -0.45], -3, -2, 6.2, [0.5, 0.25])],
+  begin: [shot([X, 1.9, 0.15], -4, -3, 1.75, [0.66, 0.47]), shot([X, 1.95, 0.15], 0, -3, 2.1, [0.5, 0.33])],
+  quick: [shot([X, 2.08, -0.45], -7, -6, 3, [0.7, 0.49], 0.06), shot([X, 2.25, -0.45], 9, -5, 4.3, [0.5, 0.32], 0.06)],
+  second: [shot([X, 2.12, -0.45], -24, 1, 5.6, [0.69, 0.47]), shot([X, 2.3, -0.45], -9, 0, 6.4, [0.5, 0.31])],
   chapters: [shot([X + 0.05, 0.75, 0.3], 4, 23, 3.7, [0.68, 0.43]), shot([X, 0.8, 0.4], 2, 27, 5.6, [0.5, 0.2])],
-  settings: [shot([X + 0.75, 2.12, -0.4], 8, -4, 2.9, [0.7, 0.47]), shot([X + 0.95, 2.25, -0.4], 8, -3, 5, [0.5, 0.31])],
+  settings: [shot([X + 0.2, 2.12, -0.4], -20, -4, 4, [0.7, 0.47]), shot([X + 0.95, 2.25, -0.4], 8, -3, 5, [0.5, 0.31])],
 };
 const LOOSE: Mood = { fold: 0, swing: 0, reach: 0, tilt: 0, smile: 0.35, eyes: 1, gape: 0, drop: 0, fire: 1, torches: 1, cold: 0, watchers: 0, rangoli: 0, wind: 1, sparks: 0.12, word: 1 };
 const MOODS: Record<HomeView, Partial<Mood>> = {
@@ -121,7 +121,7 @@ export function blackAt(view: HomeView, since: number, from = 0): number {
 }
 
 /** The place and size of the word, so that at rest it fills the space the menu leaves. */
-export const WORD_Z = -3.1, WORD_SHAPE = 1.72; // how much wider than tall
+export const WORD_Z = -4.3, WORD_SHAPE = 1.72; // how much wider than tall
 /** The right side of the trunk, which the letters must not go behind. */
 export const TRUNK: Point = [TREE[0] + 0.42, 2, -1.7];
 export function wordAt(aspect: number): { x: number; y: number; wide: number } {
@@ -133,9 +133,27 @@ export function wordAt(aspect: number): { x: number; y: number; wide: number } {
     const far = (WORD_Z - eye[2]) / way[2];
     return { x: eye[0] + way[0] * far, y: eye[1] + way[1] * far, far };
   };
-  const down = mix(0.42, 0.165, tall), trunk = eye[0] + ((TRUNK[0] - eye[0]) * (WORD_Z - eye[2])) / (TRUNK[2] - eye[2]);
-  const left = Math.max(trunk, through(mix(0.385, 0.06, tall), down).x), right = through(mix(0.98, 0.94, tall), down), wide = Math.min(right.x - left, 2 * right.far * lens * 0.78 * WORD_SHAPE);
+  const down = mix(0.43, 0.165, tall), trunk = eye[0] + ((TRUNK[0] - eye[0]) * (WORD_Z - eye[2])) / (TRUNK[2] - eye[2]);
+  const left = Math.max(trunk, through(mix(0.4, 0.06, tall), down).x), right = through(mix(0.93, 0.94, tall), down), wide = Math.min(right.x - left, 2 * right.far * lens * mix(0.66, 0.78, tall) * WORD_SHAPE);
   return { x: (left + right.x) / 2, y: right.y, wide };
+}
+
+/** The camera never stands still. It takes 44 seconds to go round him and back, near and low and then far and high. */
+export function glideAt(idle: number, tall = 0): Pick<Shot, "from" | "up" | "far"> {
+  const t = (idle / 44) * Math.PI * 2, start = ease(0, 4, idle) * (1 - 0.8 * tall); // a phone has no room to spare
+  return { from: -4.5 * Math.sin(t) * start, up: 2.6 * Math.sin(t * 2) * start, far: 1 - 0.07 * (1 - Math.cos(t * 2)) * start };
+}
+
+/** The line the King walks along, behind the tree and in front of the word. */
+export const WALK = -3.35;
+const PASS = 11.6, EVERY = 27, FIRST = 7, STEP = 1.02;
+/** King Vikram, looking for the ghost with a torch. Where he is, and which way he goes, or nothing. */
+export type Walker = { x: number; way: 1 | -1; /** How far across, from 0 to 1. */ part: number };
+export function walkerAt(idle: number): Walker | null {
+  const turn = Math.floor((idle - FIRST) / EVERY), since = idle - FIRST - turn * EVERY;
+  if (turn < 0 || since > PASS) return null;
+  const way = turn % 2 ? -1 : 1;
+  return { x: X - 0.1 + way * (since - PASS / 2) * STEP, way, part: since / PASS };
 }
 
 export type Happening = "tilt" | "bat" | "gust" | "lightning" | "star";
@@ -189,6 +207,8 @@ export class Home {
   bat: number | null = null;
   /** How far a shooting star has gone, from 0 to 1, or -1. */
   star = -1;
+  /** The King, while he walks past. */
+  walker: Walker | null = null;
   private view: HomeView = "gate";
   private since = 0;
   /** Seconds into the flight in. */
@@ -197,16 +217,18 @@ export class Home {
   private arriving = 0; // seconds since the black began to lift
   private hurry = 1;
   private idle = 0;
+  private watched = 0; // since he arrived, whatever the player points at
   private pulled = 0; // the camera is loose just after a change, and firm once it settles
 
   /** Starts again from black. With no gate before it, the flight in is short. */
   enter(view: HomeView, seen: Omit<Seen, "view">) {
     this.view = view;
-    this.since = this.arriving = this.idle = 0;
+    this.since = this.arriving = this.idle = this.watched = 0;
     this.black = 1;
     this.lightning = 0;
     this.bat = null;
     this.star = -1;
+    this.walker = null;
     this.hurry = 1;
     this.flown = this.flownFrom = seen.calm ? ARRIVAL : view === "gate" ? 0 : SHORT;
     const mood = seen.calm ? { ...moodFor(view, true), word: 0 } : { ...moodFor("gate", false) };
@@ -231,6 +253,10 @@ export class Home {
   private path(aspect: number, calm: boolean) {
     if (!calm && this.flown < ARRIVAL) return arrivalAt(this.flown, aspect);
     const rest = shotFor(this.view, aspect, calm);
+    if (this.view === "menu" && !calm) {
+      const { from, up, far } = glideAt(this.idle, tallness(aspect));
+      Object.assign(rest, { from: rest.from + from, up: rest.up + up, far: rest.far * far });
+    }
     return { eye: eyeOf(rest), look: rest.look, at: rest.at };
   }
 
@@ -248,6 +274,7 @@ export class Home {
     const flying = this.arrives && !calm;
     if (flying) this.flown = Math.min(ARRIVAL, this.flown + dt * this.hurry);
     this.idle = view === "menu" && !flying ? this.idle + dt : 0;
+    if (!flying && view !== "gate") this.watched += dt;
 
     const leaving = view === "leaving", mood = moodFor(view, calm);
     if (flying) Object.assign(mood, arrivalMood(this.flown));
@@ -256,6 +283,12 @@ export class Home {
     this.bat = now?.what === "bat" ? now.since : null;
     this.star = now?.what === "star" && now.since < 1.1 ? now.since / 1.1 : -1;
     this.lightning = now?.what === "lightning" ? lightningAt(now.since) : 0;
+    this.walker = calm || leaving ? null : walkerAt(this.watched);
+    if (this.walker && view === "menu") {
+      // He holds out his hands as the King goes by, and grins once he has gone.
+      const near = ease(0.25, 0.48, this.walker.part) * (1 - ease(0.62, 0.8, this.walker.part));
+      Object.assign(mood, { reach: 0.8 * near, fold: 0, smile: mood.smile + 0.6 * ease(0.6, 0.8, this.walker.part), eyes: mood.eyes + 0.5 * near });
+    }
     if (now?.what === "tilt") Object.assign(mood, { tilt: tiltAt(now.since), smile: 1 });
     if (now?.what === "gust") mood.wind += 2.6 * ease(0, 0.8, now.since) * (1 - ease(2.4, 4.6, now.since));
     if (leaving && !calm) {
@@ -269,7 +302,7 @@ export class Home {
     if (leaving) return this.film(this.eye.map(s => s.at) as Point, this.look.map(s => s.at) as Point, [mix(this.at[0].at, 0.5, 0.2), this.at[1].at], 0, 3, dt);
     const { eye, look, at } = this.path(aspect, calm), rest = shotFor(view, aspect, calm), near = calm || !pointer ? [0, 0] : pointer;
     // The camera leans with the pointer, so near and far things slide past each other.
-    const lean = (flying ? 0.3 : 1) * rest.far * 0.05, pull = flying ? 7 : calm ? 9 : view === "quick" ? mix(2.6, 4.6, this.pulled) : mix(1.7, 3.6, this.pulled);
+    const lean = (flying ? 0.3 : 1) * rest.far * 0.075, pull = flying ? 7 : calm ? 9 : view === "quick" ? mix(2.6, 4.6, this.pulled) : mix(1.7, 3.6, this.pulled);
     const shake = view === "quick" && !calm ? 0.02 : 0, drift = calm ? 0 : 0.03, t = this.since;
     this.film(
       [eye[0] + near[0] * lean + Math.sin(t * 0.31) * drift + Math.sin(t * 7.3) * shake, eye[1] - near[1] * lean * 0.5 + Math.sin(t * 0.43) * drift * 0.6 + Math.sin(t * 9.1) * shake, eye[2]],

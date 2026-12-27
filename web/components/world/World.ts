@@ -1,13 +1,13 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, CylinderGeometry, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, ShaderMaterial,
+  MeshStandardMaterial, CylinderGeometry, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene,
   SphereGeometry, Sprite, SpriteMaterial, SpotLight, Vector2, Vector3, WebGLRenderer, Euler,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Mouth } from "../../lib/lips";
-import { cueOf, HOME, isReaction, leadAt, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Tableau } from "../../lib/staging";
+import { cueOf, HOME, isReaction, leadAt, tableauAt, TREE, type Doll as Name, type HeadSpot, type Place, type Prop, type Shot, type Spot, type Tableau } from "../../lib/staging";
 import type { HomeView } from "../../lib/home";
 import { fitting, Sharpness } from "../../lib/speed";
 import { BetaalDoll, HOLD, type Acting } from "./betaal";
@@ -19,10 +19,13 @@ import { Lens } from "./lens";
 import { drift, Pull, Spring } from "./motion";
 import { mugguTexture, softTexture } from "./paint";
 import type { People } from "./people";
+import { Pools } from "./pools";
 import { PROPS, pyre, type Thing } from "./props";
+import { powder } from "./rangoli";
+import { fireAt, moonlightAt, MOONS } from "./rig";
 import { limb, points } from "./shape";
 import { bake, fabric, type Surfaces } from "./surfaces";
-import { blinkAt, FOV, glanceAt, Home, WORD_Z } from "./home";
+import { blinkAt, FOV, glanceAt, Home, WALK, WORD_Z } from "./home";
 import { HomeSet } from "./homeSet";
 import { rest, Warmer } from "./warmer";
 
@@ -60,14 +63,15 @@ const TORCHES: Record<Place, [x: number, z: number][]> = {
   tree: [[TREE[0] - 3.1, -1.5], [TREE[0] + 3, -1.6], [TREE[0] + 4.1, 0.3]],
   path: [[-1.7, -1.9], [0.2, -2.3], [2.1, -1.9]], // these keep up with the King
 };
-const MOON: Record<Place, [number, number, number]> = { tree: [-0.045, 0.045, -1], path: [0.1, 0.24, -1], clearing: [0.24, 0.27, -1] };
+/** The middle of the light, for the places that stay where they are. */
+const AIM = { tree: { x: TREE[0] + 1.2, z: -0.3 }, clearing: { x: -0.9, z: 1 } };
 /** How wide the moon is, as the cosine of half its angle. It is huge behind his tree. */
 const RIM: Record<Place, number> = { tree: 0.984, path: 0.996, clearing: 0.996 };
 const FIRES: [x: number, z: number][] = [[-11, -14], [10.5, -16], [21, -11], [31, -13], [47, -12], [-6, 21]];
-const LAMPS = 18, rad = MathUtils.degToRad;
-/** On the home screen the torches stand clear of the word. */
-const HOME_TORCHES: [x: number, z: number][] = [[TREE[0] + 3, -0.1], [TREE[0] + 3.7, -1.9], [TREE[0] - 3.4, -1.6]];
-const HOME_MOON = new Vector3(0.34, 0.23, -1).normalize(), HOME_RIM = 0.991;
+const LAMPS = 18, CROWD = 10, rad = MathUtils.degToRad;
+/** On the home screen two torches stand clear of the word. The King carries the other one. */
+const HOME_TORCHES: [x: number, z: number][] = [[TREE[0] + 4.3, -0.1], [TREE[0] - 9, WALK], [TREE[0] - 3.4, -1.6]], CARRIED = 1;
+const HOME_MOON = new Vector3(0.17, 0.11, -1).normalize(), HOME_RIM = 0.989;
 const STALE = 5; // after this long without moving, the pointer is forgotten
 const NIGHT = new Color("#0a1c24"), DUSK = new Color("#1c0f26"), VIOLET = new Color("#a48cf0"), ICE = new Color("#6aa9e6"), MORNING = new Color("#c9764a");
 
@@ -97,7 +101,9 @@ export class World {
   private moon = new DirectionalLight("#86b4cc", 1.5);
   private hemi = new HemisphereLight("#3e6878", "#6a3a1c", 0.7);
   private flash = new PointLight("#ffcf6a", 0, 16, 1.6);
-  private muggu: Mesh<PlaneGeometry, ShaderMaterial>;
+  private muggu: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  private drawn: { value: number };
+  private pools = new Pools(3 + LAMPS + FIRES.length + 2 * CROWD);
   private puffs: { sprite: Sprite; age: number }[] = [];
   private mist: Sprite[] = [];
 
@@ -212,18 +218,14 @@ export class World {
       this.torches.push({ root, light, power: 1 });
     }
 
-    this.muggu = new Mesh(new PlaneGeometry(9.6, 9.6, 1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { map: { value: mugguTexture() }, drawn: { value: 0 }, warm: { value: 1 } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-      fragmentShader: `uniform sampler2D map; uniform float drawn, warm; varying vec2 vUv;
-        void main(){ vec2 q = vUv-.5; float r = length(q)*2., a = atan(q.x,-q.y)/6.2832+.5; float ink = texture2D(map, vUv).a;
-          float edge = drawn*1.35 - r*.55 - a*.35; float on = smoothstep(0.,.05,edge); float hot = on*(1.-smoothstep(.0,.16,edge));
-          gl_FragColor = vec4((vec3(1.,.74,.45)*(.2+.62*warm*exp(-r*r*.5)) + vec3(3.,1.4,.3)*hot), ink*on*.82); }`,
-    }));
+    const pattern = mugguTexture(), rice = powder(pattern);
+    this.drawn = rice.drawn;
+    this.muggu = new Mesh(new PlaneGeometry(9.6, 9.6, 1, 1).rotateX(-Math.PI / 2), rice.material);
+    this.muggu.receiveShadow = true;
     this.muggu.position.y = 0.022;
     this.muggu.renderOrder = 1;
-    this.scene.add(this.muggu);
-    this.homeSet = new HomeSet(this.surfaces, this.muggu);
+    this.scene.add(this.muggu, this.pools.mesh);
+    this.homeSet = new HomeSet(this.surfaces, pattern);
     this.homeSet.root.visible = false;
     this.scene.add(this.homeSet.root);
     const clay = lacquer("#9a4a22"), dish = new SphereGeometry(0.1, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.55, 1);
@@ -252,7 +254,7 @@ export class World {
     }
     const halo = new Sprite(new SpriteMaterial({ map: soft, color: "#2d5560", blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
     halo.scale.setScalar(26);
-    halo.position.set(9, 11, -58);
+    halo.position.set(-14, 13, -58);
     this.scene.add(halo);
 
     window.addEventListener("pointermove", this.follow);
@@ -508,7 +510,7 @@ export class World {
     if (cut) home.enter(view, seen);
     home.step(dt, seen);
     this.homeSet.fit(aspect);
-    this.homeSet.update(dt, time, home.mood, home.lightning, home.bat);
+    this.homeSet.update(dt, time, home.mood, home.lightning, home.bat, this.carried);
     this.sky.material.uniforms.star.value = home.star;
     this.fade = home.black;
   }
@@ -517,17 +519,19 @@ export class World {
     const { line, speaking } = this.moment, grieving = cueOf(line ?? "") === "grief", lead = speaking ? leadAt(line, this.time - this.lineBegan) : null;
     const heard = lead && scene.cast[lead] ? this.dolls.get(lead)?.head.position : null;
     for (const [name, doll] of this.dolls) {
-      const spot = scene.cast[name], was = doll.target.here;
+      const past = name === "king" && this.atHome && this.known.has("king") ? this.home.walker : null;
+      const spot = past ? this.passing : scene.cast[name], was = doll.target.here;
       if (spot) {
         const walks = Boolean(spot.walks);
-        if (walks) this.walked = cut ? 0 : this.walked + dt * 0.95;
+        if (past) Object.assign(spot, { at: [past.x, WALK], face: past.way * 90 });
+        else if (walks) this.walked = cut ? 0 : this.walked + dt * 0.95;
         if (this.walked >= 22) {
           // The path starts again. He takes his rider along, and the dark hides the join.
           this.walked -= 22;
           this.betaal.root.position.x += 22;
           this.fade = Math.max(this.fade, 0.75);
         }
-        const x = spot.at[0] - (walks ? this.walked : 0);
+        const x = spot.at[0] - (walks && !past ? this.walked : 0);
         const { target } = doll;
         target.x = x;
         target.z = spot.at[1];
@@ -535,13 +539,16 @@ export class World {
         target.pose = spot.pose ?? "stand";
         target.here = true;
         target.holds = spot.holds;
-        if (!was && !cut) doll.enter();
+        if (!was && !cut && !past) doll.enter();
         if (walks) doll.root.position.x = x;
       } else {
         doll.target.here = false;
       }
-      if (name === "king") doll.carries = scene.betaal.mode === "ride";
-      if (cut) doll.place();
+      if (name === "king") {
+        doll.carries = scene.betaal.mode === "ride";
+        doll.staff = past !== null;
+      }
+      if (cut || (this.atHome && was !== doll.target.here)) doll.place();
       else if (was !== doll.target.here) this.puff(doll.root.position.x, doll.root.position.z, doll.size);
       doll.watch = name === lead ? null : heard ?? null;
       doll.tells = name === lead;
@@ -556,6 +563,9 @@ export class World {
     }
   }
   private lit = [0, 0, 0];
+  /** The King on the home screen, and the fire he carries. */
+  private passing: Spot = { at: [0, WALK], face: 90, walks: true };
+  private carried = { x: 0, y: 2.3, power: 0 };
 
   private anchor = new Vector3();
   private facing = new Quaternion();
@@ -581,6 +591,8 @@ export class World {
     const near = this.gazeAt.set(this.wanders.x, -this.wanders.y, 0.5).unproject(camera).sub(camera.position).normalize();
     near.multiplyScalar(eye.distanceTo(BRANCH) * 0.45).add(camera.position);
     if (home.stares || (!busy && Math.abs(glance[0]) < 0.06)) near.copy(camera.position);
+    // The King matters more than anything the player does.
+    if (home.walker && this.known.has("king") && !home.stares) near.copy(this.doll("king").head.position);
     target.lerp(near, cut ? 1 : 1 - Math.exp(-16 * dt));
 
     for (const key of ["fold", "reach", "tilt", "smile", "eyes", "gape", "wind"] as const) acting[key] = mood[key].at;
@@ -713,7 +725,7 @@ export class World {
     this.mist.forEach((m, i) => { m.position.x += Math.sin(this.time * 0.07 + i) * dt * 0.22; });
   }
 
-  private backlight = 1.7;
+  private backlight = 2.4;
 
   private shine(scene: Tableau, dt: number, cut: boolean) {
     const { time, moment } = this, king = this.doll("king").root.position;
@@ -723,21 +735,35 @@ export class World {
     this.torches.forEach((torch, i) => {
       const [x, z] = (this.atHome ? HOME_TORCHES : TORCHES[scene.place])[i], walks = scene.place === "path";
       torch.root.position.set(x + (walks ? king.x : 0), walks ? 0.25 + Math.sin(time * 1.3 + i * 2) * 0.08 : 0, z + (walks ? king.z : 0));
-      const wanted = i < moment.torches ? (moment.stirred ? 0.45 + Math.sin(time * 34 + i) * 0.16 : 1) : 0;
+      const held = this.atHome && i === CARRIED;
+      if (held) {
+        const on = this.home.walker !== null && this.known.has("king");
+        if (on) this.doll("king").pole(torch.root.position);
+        torch.root.visible = on;
+        this.carried.x = torch.root.position.x;
+        this.carried.y = torch.root.position.y + 2.3;
+        this.carried.power = torch.power;
+      } else torch.root.visible = true;
+      const wanted = held && !torch.root.visible ? 0 : i < moment.torches ? (moment.stirred ? 0.45 + Math.sin(time * 34 + i) * 0.16 : 1) : 0;
       torch.power = damp(torch.power, wanted, cut ? 999 : wanted ? 9 : 5, dt);
       const flicker = 0.86 + Math.sin(time * 11 + i * 5) * 0.06 + Math.sin(time * 17.3 + i * 9) * 0.08;
       torch.light.intensity = 17 * torch.power * flicker * (0.35 + 0.65 * this.light) * (1 - this.dawn * 0.6);
       this.flames.set(i, torch.root.position.x, torch.root.position.y + 2.17, torch.root.position.z, 0.82, torch.power * flicker);
       burning += torch.power / 3;
     });
+    this.pools.clear();
+    this.torches.forEach(({ root, power }) => this.pools.light(root.position.x, root.position.z, 1.5, power * 0.3 * (1 - this.dawn * 0.8)));
     const near = scene.place === "clearing" ? 1 : 0;
     for (let i = 0; i < LAMPS; i++) {
       const [x, z] = this.lamp(i);
       this.flames.set(3 + i, x, 0.09, z, 0.2, near * (0.8 + Math.sin(time * 9 + i * 3) * 0.12) * (0.35 + 0.65 * burning));
+      this.pools.light(x, z, 0.62, near * 0.5 * (0.85 + Math.sin(time * 9 + i * 3) * 0.15) * (0.35 + 0.65 * burning) * (1 - this.dawn * 0.8));
     }
     FIRES.forEach(([x, z], i) => {
-      for (let k = 0; k < 3; k++) this.flames.set(3 + LAMPS + i * 3 + k, x + (k - 1) * 0.35, 0.35, z + (k % 2) * 0.2, 1.3 + (k === 1 ? 0.7 : 0), 0.75);
+      for (let k = 0; k < 3; k++) this.flames.set(3 + LAMPS + i * 3 + k, x + (k - 1) * 0.35, 0.35, z + (k % 2) * 0.2, 1.3 + (k === 1 ? 0.7 : 0), 0.75 * (1 - this.dawn * 0.5));
+      this.pools.light(x, z, 4.6, (0.85 + Math.sin(time * 7 + i * 2.6) * 0.07 + Math.sin(time * 12.1 + i) * 0.05) * (1 - this.dawn * 0.85));
     });
+    this.ground();
     this.flames.update(time);
     this.forest.update(time);
     this.embers[0].points.position.x = scene.place === "clearing" ? 0 : king.x;
@@ -755,23 +781,24 @@ export class World {
     this.burstSparks.update(time * 3, Math.min(1, burst * 1.6 + (scene.cast.goddess ? 0.4 : 0)));
 
     // The fire in front of the actors. It is why everything darkens when a torch goes out.
-    const front = this.to.copy(this.eye).sub(this.look).setY(0).normalize();
-    this.key.position.set(this.look.x + front.x * 6 + front.z * 3.4, 5.4, this.look.z + front.z * 6 - front.x * 3.4);
-    this.key.target.position.copy(this.look);
+    // It stays where it is while the camera cuts, so a shadow never changes sides.
+    const under = scene.place === "path" ? king : AIM[scene.place];
+    this.key.position.set(...fireAt(scene.place, [king.x, king.y, king.z]));
+    this.key.target.position.set(under.x, 0.8, under.z);
     this.key.color.set("#ffc182");
-    this.key.angle = 0.62;
+    this.key.angle = 0.78;
     this.key.decay = 1.4;
     this.key.intensity = (26 + 96 * burning) * this.light * (0.95 + Math.sin(time * 9) * 0.035) * (moment.stirred ? 0.62 : 1);
-    this.moon.position.set(this.look.x + 5, 9.5, this.look.z - 9);
+    this.moon.position.set(...moonlightAt(MOONS[scene.place], [this.look.x, 0, this.look.z]));
     this.moon.target.position.set(this.look.x, 0.6, this.look.z);
     this.moon.color.set("#86b4cc").lerp(new Color("#ffb070"), this.dawn);
-    this.backlight = damp(this.backlight, moment.line === null ? 5 : 1.7, cut ? 999 : 2, dt);
+    this.backlight = damp(this.backlight, moment.line === null ? 5 : 2.4, cut ? 999 : 2, dt);
     this.moon.intensity = this.backlight + this.dawn * 3;
     this.hemi.intensity = 0.7 + this.dawn * 1.3;
     this.hemi.color.set("#3e6878").lerp(new Color("#ffc59a"), this.dawn);
     this.sky.position.set(this.eye.x, 0, this.eye.z);
     if (cut) {
-      this.sky.material.uniforms.moon.value.set(...MOON[scene.place]).normalize();
+      this.sky.material.uniforms.moon.value.set(...MOONS[scene.place]).normalize();
       this.sky.material.uniforms.rim.value = RIM[scene.place];
       this.sky.material.uniforms.flash.value = 0;
     }
@@ -785,12 +812,20 @@ export class World {
     const fog = this.scene.fog as FogExp2;
     fog.color.copy(NIGHT).lerp(DUSK, rich * 0.8).lerp(MORNING, this.dawn);
     fog.density = 0.043 - this.dawn * 0.02;
-    const { drawn, warm } = this.muggu.material.uniforms;
-    drawn.value = cut ? 0 : damp(drawn.value, near, 0.9, dt);
-    warm.value = this.light * (0.35 + 0.65 * burning);
+    this.drawn.value = cut ? 0 : damp(this.drawn.value, near, 0.9, dt);
     this.grade.uniforms.time.value = time;
     this.grade.uniforms.fade.value = this.fade;
     this.grade.uniforms.dawn.value = this.dawn;
+  }
+
+  /** The dark where somebody touches the ground. Without it, everyone seems to float. */
+  private ground() {
+    for (const { root, size, now } of this.dolls.values()) {
+      if (!root.visible) continue;
+      const lying = now.flat, wide = (0.42 + lying * 0.1) * size, back = lying * 0.55 * size, turn = root.rotation.y;
+      this.pools.shade(root.position.x - Math.sin(turn) * back, root.position.z - Math.cos(turn) * back, wide, wide + lying * 0.6 * size, turn, 0.62);
+    }
+    this.pools.done();
   }
 
   /** Low fire from one side, a hard cold moon from behind, and the rest left dark. */
@@ -802,12 +837,12 @@ export class World {
     this.key.decay = 2;
     this.key.angle = 0.75;
     this.key.intensity = 26 * fire * (0.12 + 0.88 * eyes) * (0.95 + Math.sin(this.time * 9) * 0.05);
-    this.moon.position.set(BRANCH.x - 3.2, 5, -5.5);
+    this.moon.position.set(...moonlightAt([HOME_MOON.x, HOME_MOON.y, HOME_MOON.z], [BRANCH.x, 0, -0.4]));
     this.moon.target.position.set(BRANCH.x, 1.6, -0.4);
     this.moon.color.lerp(ICE, cold);
-    this.moon.intensity = 7 + lightning * 16;
+    this.moon.intensity = 5 + lightning * 16;
     this.hemi.intensity = 0.26 + cold * 0.15 + lightning * 3;
-    this.torches.forEach(({ light }) => { light.intensity *= 0.4 * mood.torches.at; });
+    this.torches.forEach(({ light }, i) => { light.intensity *= i === CARRIED ? 1.5 : 0.4 * mood.torches.at; });
     this.flash.position.set(BRANCH.x + 0.1, 0.55, 0.7); // the rangoli lights him from below
     this.flash.intensity = Math.max(0, mood.rangoli.at) * 2.2;
     this.sky.material.uniforms.moon.value.copy(HOME_MOON);
