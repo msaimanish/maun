@@ -5,7 +5,7 @@
 <h3 align="center">A five-minute voice game in Hindi, English and Telugu, played with your voice and your silence</h3>
 
 <p align="center">
-  <a href="https://maun-five.vercel.app/"><b>Play Maun</b></a><br>
+  <a href="https://maun-five.vercel.app/"><b>Play Maun</b></a> or <a href="https://youtu.be/xJ-yL2t3_94"><b>watch the two-minute video</b></a><br>
   Wear headphones and allow the microphone. Subtitles are in English.<br>
   Short on time, or no microphone? Quick Play takes 90 seconds, and you can type.
 </p>
